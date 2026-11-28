@@ -6,12 +6,11 @@ import SwiftUI
 @main
 struct WattwalkApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @State private var store = WalkStore()
 
     var body: some Scene {
         WindowGroup {
-            NavigationStack {
-                HybridCheckView()
-            }
+            WalksHomeView(store: store)
         }
     }
 }
@@ -37,6 +36,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
             AppCheck.setAppCheckProviderFactory(AppAttestProviderFactory())
         #endif
         FirebaseApp.configure()
+        RemoteConfigService.shared.configureAndFetch()
         return true
     }
 }

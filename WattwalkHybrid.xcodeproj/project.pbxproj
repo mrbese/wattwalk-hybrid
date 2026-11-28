@@ -7,22 +7,40 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		05623BC0FDA5EF7856ED8773 /* SampleNameplate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21B6E3466FBFF4C8CCA89F2E /* SampleNameplate.swift */; };
 		13AA3CCDA62F1F71D933B7FD /* HybridAI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 154F1C01BB3384679EDB59A6 /* HybridAI.swift */; };
+		1739AE94A7AB83937074D2A7 /* Prompts.swift in Sources */ = {isa = PBXBuildFile; fileRef = DABE7CDF2E09419802C2DB58 /* Prompts.swift */; };
 		1F1E62A6DCF60F5BF3754028 /* FirebaseAILogic in Frameworks */ = {isa = PBXBuildFile; productRef = 78FFE59245201844F7838286 /* FirebaseAILogic */; };
 		1FAC45FBADDC26127BC63163 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = B5540F8E191E0AA2F534EFA7 /* FirebaseCore */; };
+		2B6F54A60C819AB71FECC283 /* LocalOCR.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10F398293893F00702723DA /* LocalOCR.swift */; };
+		2BDD628EC6AD307C7F3D8D51 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 673E6E38F74B3675A4D0740A /* Models.swift */; };
 		3038C932CEC8D6432741DB3A /* WattwalkApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FB815EAF7114A9BEFF4F456 /* WattwalkApp.swift */; };
+		479BAF5F9D1E0F150CB75081 /* WalkStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 028C275B169FAF9F5E013D54 /* WalkStore.swift */; };
+		4BF6D4D284ED6CBE119EEC0F /* WalkDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9C777AC495ED1792B8C3FAA /* WalkDetailView.swift */; };
 		5D4FA65EDF9AD7DB5C6846B9 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 8D52E47077898426A8609768 /* GoogleService-Info.plist */; };
-		5DD8276890B4AC33EF63A3F6 /* HybridCheckView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18F76FC018E42208AFBB7E39 /* HybridCheckView.swift */; };
 		64DE80A75A80AA1FD18A0C2F /* FirebaseRemoteConfig in Frameworks */ = {isa = PBXBuildFile; productRef = 27D3C625197EB08DAD265356 /* FirebaseRemoteConfig */; };
 		6E5D966A31B52FCFD559B687 /* FirebaseAppCheck in Frameworks */ = {isa = PBXBuildFile; productRef = 738975D5E0E69D4351D40FBA /* FirebaseAppCheck */; };
+		816FB7C9A964FC72253F6EAD /* CaptureSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E2B82DB2F8BAD488FB60305 /* CaptureSheet.swift */; };
+		87DB8622C1B64E5135222A44 /* RemoteConfigService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F46D514D476A6F2F6E1E4A5 /* RemoteConfigService.swift */; };
+		C7C883ACEB35A12C83EA3E4F /* SourceBadge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C9391E7EB215FEB5C755B72 /* SourceBadge.swift */; };
+		E525903F2014382C51D216D1 /* WalksHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A35D39BC727A4B00FE35EEA6 /* WalksHomeView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		028C275B169FAF9F5E013D54 /* WalkStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalkStore.swift; sourceTree = "<group>"; };
 		154F1C01BB3384679EDB59A6 /* HybridAI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HybridAI.swift; sourceTree = "<group>"; };
-		18F76FC018E42208AFBB7E39 /* HybridCheckView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HybridCheckView.swift; sourceTree = "<group>"; };
+		1F46D514D476A6F2F6E1E4A5 /* RemoteConfigService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteConfigService.swift; sourceTree = "<group>"; };
+		21B6E3466FBFF4C8CCA89F2E /* SampleNameplate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SampleNameplate.swift; sourceTree = "<group>"; };
+		2C9391E7EB215FEB5C755B72 /* SourceBadge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SourceBadge.swift; sourceTree = "<group>"; };
+		3E2B82DB2F8BAD488FB60305 /* CaptureSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureSheet.swift; sourceTree = "<group>"; };
 		4FB815EAF7114A9BEFF4F456 /* WattwalkApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WattwalkApp.swift; sourceTree = "<group>"; };
+		673E6E38F74B3675A4D0740A /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		8068462149A5273201747BA1 /* Wattwalk.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Wattwalk.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		8D52E47077898426A8609768 /* GoogleService-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = "GoogleService-Info.plist"; sourceTree = "<group>"; };
+		A35D39BC727A4B00FE35EEA6 /* WalksHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalksHomeView.swift; sourceTree = "<group>"; };
+		A9C777AC495ED1792B8C3FAA /* WalkDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalkDetailView.swift; sourceTree = "<group>"; };
+		C10F398293893F00702723DA /* LocalOCR.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalOCR.swift; sourceTree = "<group>"; };
+		DABE7CDF2E09419802C2DB58 /* Prompts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Prompts.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -51,8 +69,17 @@
 		3C68953E7176329E64EBDB94 /* App */ = {
 			isa = PBXGroup;
 			children = (
+				3E2B82DB2F8BAD488FB60305 /* CaptureSheet.swift */,
 				154F1C01BB3384679EDB59A6 /* HybridAI.swift */,
-				18F76FC018E42208AFBB7E39 /* HybridCheckView.swift */,
+				C10F398293893F00702723DA /* LocalOCR.swift */,
+				673E6E38F74B3675A4D0740A /* Models.swift */,
+				DABE7CDF2E09419802C2DB58 /* Prompts.swift */,
+				1F46D514D476A6F2F6E1E4A5 /* RemoteConfigService.swift */,
+				21B6E3466FBFF4C8CCA89F2E /* SampleNameplate.swift */,
+				2C9391E7EB215FEB5C755B72 /* SourceBadge.swift */,
+				A9C777AC495ED1792B8C3FAA /* WalkDetailView.swift */,
+				A35D39BC727A4B00FE35EEA6 /* WalksHomeView.swift */,
+				028C275B169FAF9F5E013D54 /* WalkStore.swift */,
 				4FB815EAF7114A9BEFF4F456 /* WattwalkApp.swift */,
 			);
 			path = App;
@@ -154,8 +181,17 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				816FB7C9A964FC72253F6EAD /* CaptureSheet.swift in Sources */,
 				13AA3CCDA62F1F71D933B7FD /* HybridAI.swift in Sources */,
-				5DD8276890B4AC33EF63A3F6 /* HybridCheckView.swift in Sources */,
+				2B6F54A60C819AB71FECC283 /* LocalOCR.swift in Sources */,
+				2BDD628EC6AD307C7F3D8D51 /* Models.swift in Sources */,
+				1739AE94A7AB83937074D2A7 /* Prompts.swift in Sources */,
+				87DB8622C1B64E5135222A44 /* RemoteConfigService.swift in Sources */,
+				05623BC0FDA5EF7856ED8773 /* SampleNameplate.swift in Sources */,
+				C7C883ACEB35A12C83EA3E4F /* SourceBadge.swift in Sources */,
+				4BF6D4D284ED6CBE119EEC0F /* WalkDetailView.swift in Sources */,
+				479BAF5F9D1E0F150CB75081 /* WalkStore.swift in Sources */,
+				E525903F2014382C51D216D1 /* WalksHomeView.swift in Sources */,
 				3038C932CEC8D6432741DB3A /* WattwalkApp.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -233,6 +269,8 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Wattwalk;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Wattwalk uses the camera to photograph equipment nameplates during energy audits.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Wattwalk uses your photo library to attach equipment nameplate photos to a building walk.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -323,6 +361,8 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Wattwalk;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Wattwalk uses the camera to photograph equipment nameplates during energy audits.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Wattwalk uses your photo library to attach equipment nameplate photos to a building walk.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				LD_RUNPATH_SEARCH_PATHS = (
