@@ -38,15 +38,37 @@ Four criteria, equal weight, 1 to 5 each, averaged. Ties break in this order.
 
 Organizer advice from the build session: the first 30 seconds of the video should show the customer and the use case. Keep sensitive data on device and send to the cloud only what you are comfortable sending. Both on-device and cloud paths are expected.
 
-## 4. Our angle (proposal, not decided)
+## 4. What we are building
 
-Energy auditors work in basements, mechanical rooms and roofs where signal drops. On-device first with cloud fallback is a real need there: read and log equipment offline in the field, and let the cloud do the hard reads when signal returns.
+**Audience and problem.** Commercial energy auditors doing Los Angeles EBEWE audits (a city mandate for large buildings). They walk a building and copy equipment nameplates and notes by hand, in basements, mechanical rooms and on roofs where signal is weak or gone.
+
+**The product.** One complete flow: start a building walk, capture each piece of equipment (photo plus a short note), get structured fields back (type, make, model, size, condition), review an inventory list, and end with a walk summary. No debug screens in the product or the video.
+
+**How it maps to the four criteria**
+
+| Criterion | What we build |
+| --- | --- |
+| Technological implementation (hybrid doing real work) | Two routing policies, each for a stated reason. Notes and site details: on device first (private, works offline). Photo reading: cloud first when online, for quality. Offline capture gets an on-device first pass and is queued; when signal returns the queue upgrades each item through the cloud. Every result shows a badge: answered on device or in the cloud, and why it fell back. Model names in Remote Config. App Check on every cloud call. |
+| Design (complete product) | The full walk flow above, polished, with clear states for offline, queued, upgrading and done. |
+| Potential impact (real problem, real audience) | Say the audience and the pain in the first 30 seconds of the video. Show a real-looking walk, not a toy prompt. |
+| Quality of the idea (non-obvious) | Routing that follows real field conditions, not only "fall back when offline". Privacy by design: tenant and site details never leave the phone. |
+
+**Firebase products to use:** Firebase AI Logic (required), App Check (required), Remote Config (model names and prompt variants). Only if time allows: anonymous Authentication plus Firestore to save walks.
+
+**The video moment.** The Firebase presenter could not take the phone offline in the live demo. We do: turn on airplane mode, capture an item, show the on-device result. Turn the network back on, and the queued item upgrades through the cloud on screen.
+
+**Check early:** whether Apple's on-device model accepts images on iOS 27. If not, the device handles notes and text offline, and photos wait in the queue for the cloud. The story still holds.
+
+**Stretch, only after the core works:** hands-free voice capture with the Gemini Live API (auditor's hands are full on a ladder).
+
+**Out of scope:** sync to a server of our own, accounts beyond anonymous sign-in, web app, export formats, anything from the private Wattwalk backend.
 
 ## 5. Technical notes
 
 - **iOS pattern:** check `SystemLanguageModel.default.availability`. If available, open a `LanguageModelSession` on the local model. Otherwise pass Firebase AI Logic's `geminiLanguageModel(name:)` into the same `LanguageModelSession`, so prompt and structured output code stay identical. Firebase SDK 13 has no `HybridModel` on iOS, so the app makes the routing choice itself (`HybridAI.Mode`).
 - **Routing policy is per feature:** prefer on device (cost, privacy, offline) or prefer cloud with on-device fallback (quality when online). Show which model answered.
-- **Cloud extras that score well:** server prompt templates (prompts kept in the Firebase console, out of the public repo), Remote Config for model names and prompt variants, Gemini Live API, Google Maps grounding, text-to-speech, image input.
+- **Cloud extras that score well:** Remote Config for model names and prompt variants, server prompt templates, Gemini Live API, Google Maps grounding, text-to-speech, image input.
+- **Prompts live in this repo** (in code or a `prompts/` folder), so anyone can read and run the full app. If a server prompt template is used, commit its exact text here too, with setup steps in the README.
 - **Docs:** https://firebase.google.com/docs/ai-logic/hybrid, https://firebase.google.com/docs/ai-assistance/agent-skills, the open source "Friendly Meals" sample.
 - **Build session:** https://youtu.be/lEsZMYkftiU.
 
@@ -59,13 +81,12 @@ Energy auditors work in basements, mechanical rooms and roofs where signal drops
 ## 7. Working rules
 
 - This repo will be public. No secrets, no private plans, no paths from Omer's machine, no personal data.
-- Keep the valuable parts out of the code: prompts in server prompt templates, model names in Remote Config.
+- The repo must be complete on its own: all source, prompts, assets and setup steps needed to run the app. It must not depend on the private Wattwalk repo. The only thing left out is each developer's own `GoogleService-Info.plist`.
 - No em dashes anywhere. Edit files with the Edit and Write tools. Secrets only in 1Password.
 - Commit straight to `main` after the build passes. Making the repo public, console changes, spending and submitting on Devpost need Omer's yes.
 - The private repo `mrbese/wattwalk` is reference only. Copy a piece in only when the feature needs it, and only if it is fine to publish.
 
 ## 8. Open decisions for Omer
 
-1. Which feature carries the hybrid story (section 4 is a proposal).
-2. Which iPhone the video is filmed on (needs Apple Intelligence on iOS 27).
-3. Copyright holder in the README: Omer Bese or Bonjuur, Inc. (prizes are paid to the organization if it enters).
+1. Which iPhone the video is filmed on (needs Apple Intelligence on iOS 27).
+2. Copyright holder in the README: Omer Bese or Bonjuur, Inc. (prizes are paid to the organization if it enters).

@@ -18,10 +18,10 @@ Wattwalk: a field capture app for commercial energy auditors, rebuilt from scrat
 
 ## Next steps
 
-1. Pick the feature that carries the hybrid story (the proposal is in `HACKATHON.md` section 4: auditors capturing equipment in basements and mechanical rooms with no signal; on device first, cloud for hard reads when signal returns). Confirm it with Omer before building.
+1. The feature is decided: `HACKATHON.md` section 4 (building walk, equipment capture, two routing policies, offline queue that upgrades through the cloud, source badges). Build against it; propose changes to Omer before making them.
 2. Run on a simulator, copy the App Check debug token from the console log, register it in the Firebase console (App Check, Manage debug tokens), and confirm the cloud path answers.
 3. Build the feature end to end: capture, on-device result, cloud fallback, a visible "answered on device / in the cloud" indicator, and an offline queue that retries in the cloud when the network returns.
-4. Move model names and prompt variants to Remote Config; consider Firebase server prompt templates so prompts are not in the public repo.
+4. Move model names and prompt variants to Remote Config, with in-code defaults so the app runs without any console setup. Keep every prompt in this repo.
 5. Run on a real iPhone with Apple Intelligence, record the demo video (3 minutes or less), write the Devpost text, and set up a TestFlight public link for judges.
 
 ## Build
