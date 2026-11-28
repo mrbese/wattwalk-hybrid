@@ -5,10 +5,19 @@ GoogleService-Info*.plist
 # Secrets
 .env
 .env.*
+web/.env
+web/.env.*
+!web/.env.example
 *.p8
 *.p12
 *-firebase-adminsdk-*.json
 service-account*.json
+
+# Web & Firebase CLI
+web/node_modules/
+web/dist/
+.firebase/
+*.docx
 
 # Xcode
 build/

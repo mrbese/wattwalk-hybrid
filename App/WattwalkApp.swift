@@ -1,5 +1,7 @@
 import FirebaseAppCheck
+import FirebaseAuth
 import FirebaseCore
+import FirebaseFirestore
 import OSLog
 import SwiftUI
 
@@ -12,6 +14,12 @@ struct WattwalkApp: App {
         WindowGroup {
             WalksHomeView(store: store)
         }
+    }
+}
+
+final class ProductionAppCheckProviderFactory: NSObject, AppCheckProviderFactory {
+    func createProvider(with app: FirebaseApp) -> (any AppCheckProvider)? {
+        AppAttestProvider(app: app) ?? DeviceCheckProvider(app: app)
     }
 }
 
@@ -33,10 +41,28 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
             // Firebase console under App Check > Apps > Manage debug tokens.
             AppCheck.setAppCheckProviderFactory(AppCheckDebugProviderFactory())
         #else
-            AppCheck.setAppCheckProviderFactory(AppAttestProviderFactory())
+            AppCheck.setAppCheckProviderFactory(ProductionAppCheckProviderFactory())
         #endif
         FirebaseApp.configure()
+
+        let settings = FirestoreSettings()
+        settings.cacheSettings = PersistentCacheSettings(sizeBytes: 100 * 1024 * 1024 as NSNumber)
+        Firestore.firestore().settings = settings
+
         RemoteConfigService.shared.configureAndFetch()
+
+        Task {
+            do {
+                if Auth.auth().currentUser == nil {
+                    let result = try await Auth.auth().signInAnonymously()
+                    logger.info("Signed in anonymously: \(result.user.uid, privacy: .private)")
+                }
+            } catch {
+                logger.info(
+                    "Anonymous auth skipped: \(error.localizedDescription, privacy: .public)"
+                )
+            }
+        }
         return true
     }
 }

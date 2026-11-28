@@ -3,20 +3,25 @@ import FirebaseRemoteConfig
 import Foundation
 import OSLog
 
-/// Reads cloud model names and prompt variants from Firebase Remote Config, falling back to
-/// in-code defaults so the app works without any console setup.
+/// Reads cloud model names, server prompt template IDs, confidence thresholds, and prompt variants
+/// from Firebase Remote Config, falling back to in-code defaults so the app runs without console setup.
 @MainActor
 final class RemoteConfigService {
     static let shared = RemoteConfigService()
 
     enum Keys {
         static let cloudModelName = "cloud_model_name"
+        static let dqcServerTemplateID = "dqc_server_template_id"
+        static let localConfidenceThreshold = "local_confidence_threshold"
         static let notePromptVariant = "note_prompt_variant"
         static let photoPromptVariant = "photo_prompt_variant"
+        static let pdfPromptVariant = "pdf_prompt_variant"
         static let summaryPromptVariant = "summary_prompt_variant"
     }
 
-    static let defaultCloudModelName = "gemini-4-hydrogen"
+    static let defaultCloudModelName = "gemini-4-neon"
+    static let defaultDQCServerTemplateID = "ebewe-espm-dqc-audit-v1"
+    static let defaultLocalConfidenceThreshold = 82
     static let defaultPromptVariant = "default"
 
     private let logger = Logger(subsystem: "co.wattwalk", category: "remote-config")
@@ -28,12 +33,27 @@ final class RemoteConfigService {
         stringValue(forKey: Keys.cloudModelName, fallback: Self.defaultCloudModelName)
     }
 
+    var dqcServerTemplateID: String {
+        stringValue(forKey: Keys.dqcServerTemplateID, fallback: Self.defaultDQCServerTemplateID)
+    }
+
+    var localConfidenceThreshold: Int {
+        guard FirebaseApp.app() != nil else { return Self.defaultLocalConfidenceThreshold }
+        let number = RemoteConfig.remoteConfig().configValue(forKey: Keys.localConfidenceThreshold).numberValue
+        let value = number.intValue
+        return value > 0 ? value : Self.defaultLocalConfidenceThreshold
+    }
+
     var notePromptVariant: String {
         stringValue(forKey: Keys.notePromptVariant, fallback: Self.defaultPromptVariant)
     }
 
     var photoPromptVariant: String {
         stringValue(forKey: Keys.photoPromptVariant, fallback: Self.defaultPromptVariant)
+    }
+
+    var pdfPromptVariant: String {
+        stringValue(forKey: Keys.pdfPromptVariant, fallback: Self.defaultPromptVariant)
     }
 
     var summaryPromptVariant: String {
@@ -53,8 +73,11 @@ final class RemoteConfigService {
             remoteConfig.configSettings = settings
             remoteConfig.setDefaults([
                 Keys.cloudModelName: Self.defaultCloudModelName as NSObject,
+                Keys.dqcServerTemplateID: Self.defaultDQCServerTemplateID as NSObject,
+                Keys.localConfidenceThreshold: Self.defaultLocalConfidenceThreshold as NSObject,
                 Keys.notePromptVariant: Self.defaultPromptVariant as NSObject,
                 Keys.photoPromptVariant: Self.defaultPromptVariant as NSObject,
+                Keys.pdfPromptVariant: Self.defaultPromptVariant as NSObject,
                 Keys.summaryPromptVariant: Self.defaultPromptVariant as NSObject,
             ])
             configured = true
