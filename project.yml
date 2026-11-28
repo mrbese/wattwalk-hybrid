@@ -1,0 +1,49 @@
+name: WattwalkHybrid
+options:
+  bundleIdPrefix: co.wattwalk
+  deploymentTarget:
+    iOS: "27.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    DEVELOPMENT_TEAM: 3V7T9UPYM9
+    TARGETED_DEVICE_FAMILY: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+packages:
+  Firebase:
+    url: https://github.com/firebase/firebase-ios-sdk.git
+    exactVersion: 13.1.1
+targets:
+  Wattwalk:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+      - path: Config/GoogleService-Info.plist
+        optional: true
+        buildPhase: resources
+    entitlements:
+      path: Config/Wattwalk.entitlements
+      properties:
+        com.apple.developer.devicecheck.appattest-environment: development
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: co.wattwalk.app.dev
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Wattwalk
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        CODE_SIGN_STYLE: Automatic
+    dependencies:
+      - package: Firebase
+        product: FirebaseCore
+      - package: Firebase
+        product: FirebaseAILogic
+      - package: Firebase
+        product: FirebaseAppCheck
+      - package: Firebase
+        product: FirebaseRemoteConfig

@@ -1,0 +1,397 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		13AA3CCDA62F1F71D933B7FD /* HybridAI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 154F1C01BB3384679EDB59A6 /* HybridAI.swift */; };
+		1F1E62A6DCF60F5BF3754028 /* FirebaseAILogic in Frameworks */ = {isa = PBXBuildFile; productRef = 78FFE59245201844F7838286 /* FirebaseAILogic */; };
+		1FAC45FBADDC26127BC63163 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = B5540F8E191E0AA2F534EFA7 /* FirebaseCore */; };
+		3038C932CEC8D6432741DB3A /* WattwalkApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FB815EAF7114A9BEFF4F456 /* WattwalkApp.swift */; };
+		5D4FA65EDF9AD7DB5C6846B9 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 8D52E47077898426A8609768 /* GoogleService-Info.plist */; };
+		5DD8276890B4AC33EF63A3F6 /* HybridCheckView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18F76FC018E42208AFBB7E39 /* HybridCheckView.swift */; };
+		64DE80A75A80AA1FD18A0C2F /* FirebaseRemoteConfig in Frameworks */ = {isa = PBXBuildFile; productRef = 27D3C625197EB08DAD265356 /* FirebaseRemoteConfig */; };
+		6E5D966A31B52FCFD559B687 /* FirebaseAppCheck in Frameworks */ = {isa = PBXBuildFile; productRef = 738975D5E0E69D4351D40FBA /* FirebaseAppCheck */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		154F1C01BB3384679EDB59A6 /* HybridAI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HybridAI.swift; sourceTree = "<group>"; };
+		18F76FC018E42208AFBB7E39 /* HybridCheckView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HybridCheckView.swift; sourceTree = "<group>"; };
+		4FB815EAF7114A9BEFF4F456 /* WattwalkApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WattwalkApp.swift; sourceTree = "<group>"; };
+		8068462149A5273201747BA1 /* Wattwalk.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Wattwalk.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		8D52E47077898426A8609768 /* GoogleService-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = "GoogleService-Info.plist"; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		9B7945C63526B4D308012C84 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1FAC45FBADDC26127BC63163 /* FirebaseCore in Frameworks */,
+				1F1E62A6DCF60F5BF3754028 /* FirebaseAILogic in Frameworks */,
+				6E5D966A31B52FCFD559B687 /* FirebaseAppCheck in Frameworks */,
+				64DE80A75A80AA1FD18A0C2F /* FirebaseRemoteConfig in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		2ACAB5EB12A31DA79280DEB7 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				8068462149A5273201747BA1 /* Wattwalk.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		3C68953E7176329E64EBDB94 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				154F1C01BB3384679EDB59A6 /* HybridAI.swift */,
+				18F76FC018E42208AFBB7E39 /* HybridCheckView.swift */,
+				4FB815EAF7114A9BEFF4F456 /* WattwalkApp.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		C1966AB038C974BF2B93A8E0 = {
+			isa = PBXGroup;
+			children = (
+				3C68953E7176329E64EBDB94 /* App */,
+				EAABA9EC0E2E70587C0895FB /* Config */,
+				2ACAB5EB12A31DA79280DEB7 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		EAABA9EC0E2E70587C0895FB /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				8D52E47077898426A8609768 /* GoogleService-Info.plist */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		3851E2723922FBD0FA71E426 /* Wattwalk */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 10D0BB6011E59C6F74D46953 /* Build configuration list for PBXNativeTarget "Wattwalk" */;
+			buildPhases = (
+				4ACEDF26B537CE43BB78FECC /* Sources */,
+				9E21189702F32FB93F7E28C7 /* Resources */,
+				9B7945C63526B4D308012C84 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Wattwalk;
+			packageProductDependencies = (
+				B5540F8E191E0AA2F534EFA7 /* FirebaseCore */,
+				78FFE59245201844F7838286 /* FirebaseAILogic */,
+				738975D5E0E69D4351D40FBA /* FirebaseAppCheck */,
+				27D3C625197EB08DAD265356 /* FirebaseRemoteConfig */,
+			);
+			productName = Wattwalk;
+			productReference = 8068462149A5273201747BA1 /* Wattwalk.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		0228D8C5CABAC44C7229F642 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					3851E2723922FBD0FA71E426 = {
+						DevelopmentTeam = 3V7T9UPYM9;
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = EFE4ADB38703FC81C6B7715C /* Build configuration list for PBXProject "WattwalkHybrid" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = C1966AB038C974BF2B93A8E0;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				8416D3EF0D89758A1F324809 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 2ACAB5EB12A31DA79280DEB7 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				3851E2723922FBD0FA71E426 /* Wattwalk */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		9E21189702F32FB93F7E28C7 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5D4FA65EDF9AD7DB5C6846B9 /* GoogleService-Info.plist in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		4ACEDF26B537CE43BB78FECC /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				13AA3CCDA62F1F71D933B7FD /* HybridAI.swift in Sources */,
+				5DD8276890B4AC33EF63A3F6 /* HybridCheckView.swift in Sources */,
+				3038C932CEC8D6432741DB3A /* WattwalkApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		006C00EE2A1170AF7D9845DB /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = 3V7T9UPYM9;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		3443B84079B8FE8851FEFFAC /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Config/Wattwalk.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Wattwalk;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = co.wattwalk.app.dev;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		CAB5201FE884F4126D0947D3 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = 3V7T9UPYM9;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		F73F1D210C7145ABB29BF0A1 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Config/Wattwalk.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Wattwalk;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = co.wattwalk.app.dev;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		10D0BB6011E59C6F74D46953 /* Build configuration list for PBXNativeTarget "Wattwalk" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F73F1D210C7145ABB29BF0A1 /* Debug */,
+				3443B84079B8FE8851FEFFAC /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		EFE4ADB38703FC81C6B7715C /* Build configuration list for PBXProject "WattwalkHybrid" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CAB5201FE884F4126D0947D3 /* Debug */,
+				006C00EE2A1170AF7D9845DB /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		8416D3EF0D89758A1F324809 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/firebase/firebase-ios-sdk.git";
+			requirement = {
+				kind = exactVersion;
+				version = 13.1.1;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		27D3C625197EB08DAD265356 /* FirebaseRemoteConfig */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8416D3EF0D89758A1F324809 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseRemoteConfig;
+		};
+		738975D5E0E69D4351D40FBA /* FirebaseAppCheck */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8416D3EF0D89758A1F324809 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAppCheck;
+		};
+		78FFE59245201844F7838286 /* FirebaseAILogic */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8416D3EF0D89758A1F324809 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAILogic;
+		};
+		B5540F8E191E0AA2F534EFA7 /* FirebaseCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8416D3EF0D89758A1F324809 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseCore;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 0228D8C5CABAC44C7229F642 /* Project object */;
+}

@@ -1,0 +1,23 @@
+# Firebase app config: each developer downloads their own from the Firebase console.
+Config/GoogleService-Info.plist
+GoogleService-Info*.plist
+
+# Secrets
+.env
+.env.*
+*.p8
+*.p12
+*-firebase-adminsdk-*.json
+service-account*.json
+
+# Xcode
+build/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+*.xcscmblueprint
+.swiftpm/
+.build/
+
+# macOS
+.DS_Store
