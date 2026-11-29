@@ -86,6 +86,9 @@ struct BuildingsHomeView: View {
             .sheet(isPresented: $showingAbout) {
                 AboutView(store: store)
             }
+            .task {
+                store.ensureFirebaseListenersAttached()
+            }
         }
     }
 }

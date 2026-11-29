@@ -36,6 +36,7 @@ final class BenchmarkStore {
     private let pathMonitor = NWPathMonitor()
     private let monitorQueue = DispatchQueue(label: "co.wattwalk.network-monitor")
     private var firestoreListener: ListenerRegistration?
+    private var authStateHandle: AuthStateDidChangeListenerHandle?
     private var syncedReceiptIDs: Set<UUID> = []
 
     private let encoder: JSONEncoder = {
@@ -55,6 +56,26 @@ final class BenchmarkStore {
         loadLocalBuildings()
         if startMonitors {
             startNetworkMonitor()
+            ensureFirebaseListenersAttached()
+        }
+    }
+
+    func ensureFirebaseListenersAttached() {
+        guard FirebaseApp.app() != nil else { return }
+        if authStateHandle == nil {
+            authStateHandle = Auth.auth().addStateDidChangeListener { [weak self] _, user in
+                Task { @MainActor [weak self] in
+                    guard let self else { return }
+                    if user != nil {
+                        self.attachFirestoreListener()
+                    } else {
+                        self.firestoreListener?.remove()
+                        self.firestoreListener = nil
+                    }
+                }
+            }
+        }
+        if Auth.auth().currentUser != nil, firestoreListener == nil {
             attachFirestoreListener()
         }
     }
@@ -592,7 +613,8 @@ final class BenchmarkStore {
 
     private func attachFirestoreListener() {
         firestoreListener?.remove()
-        guard FirebaseApp.app() != nil else { return }
+        firestoreListener = nil
+        guard FirebaseApp.app() != nil, Auth.auth().currentUser != nil else { return }
 
         firestoreListener = Firestore.firestore()
             .collection("buildings")
