@@ -26,6 +26,7 @@
 		87DB8622C1B64E5135222A44 /* RemoteConfigService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F46D514D476A6F2F6E1E4A5 /* RemoteConfigService.swift */; };
 		920299CC3FC9D14D091066B4 /* EBEWERulesEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC48F809676F8690D1CB9035 /* EBEWERulesEngine.swift */; };
 		9596B9F58977C13D6947B552 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = 5CFAE08C010D26D811D15DD4 /* FirebaseFirestore */; };
+		A6B6D36F7CC9FC1081F8D97E /* DesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84A901784D78E9DA5B3B6273 /* DesignSystem.swift */; };
 		AD4DDC1D352440749BC44761 /* EBEWEModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5D4D6A62D7DDFFF99D26C71 /* EBEWEModels.swift */; };
 		B063DFCB3B9FFAB442B20E46 /* SmokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8495C967551C17F9D9FD8463 /* SmokeTests.swift */; };
 		B9A1A32CAFECC8A0DB79F088 /* Step2WalkthroughView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D862BE5229D2CCC8EEA023E /* Step2WalkthroughView.swift */; };
@@ -64,6 +65,7 @@
 		7F558B1CC95B497D9125D4DF /* BenchmarkStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BenchmarkStore.swift; sourceTree = "<group>"; };
 		8068462149A5273201747BA1 /* Wattwalk.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Wattwalk.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		8495C967551C17F9D9FD8463 /* SmokeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmokeTests.swift; sourceTree = "<group>"; };
+		84A901784D78E9DA5B3B6273 /* DesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem.swift; sourceTree = "<group>"; };
 		8D52E47077898426A8609768 /* GoogleService-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = "GoogleService-Info.plist"; sourceTree = "<group>"; };
 		92E2871009F792217F4537BF /* EBEWERulesEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EBEWERulesEngineTests.swift; sourceTree = "<group>"; };
 		AB9F177653FB81EEF56346D3 /* CloudComplianceService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudComplianceService.swift; sourceTree = "<group>"; };
@@ -113,6 +115,7 @@
 				CD8962235F104D99AFE2B720 /* BuildingWorkspaceView.swift */,
 				AB9F177653FB81EEF56346D3 /* CloudComplianceService.swift */,
 				DF1B29F08D39423F191A6C6F /* DemoFixtures.swift */,
+				84A901784D78E9DA5B3B6273 /* DesignSystem.swift */,
 				B5D4D6A62D7DDFFF99D26C71 /* EBEWEModels.swift */,
 				BC48F809676F8690D1CB9035 /* EBEWERulesEngine.swift */,
 				5129918C5BA2A57767518551 /* ESPMExporter.swift */,
@@ -269,6 +272,7 @@
 				4F662F710191F6486FFF546B /* BuildingsHomeView.swift in Sources */,
 				65BF3DC1E55B49E1698828D6 /* CloudComplianceService.swift in Sources */,
 				F7F53AB489EF528F36CB3D84 /* DemoFixtures.swift in Sources */,
+				A6B6D36F7CC9FC1081F8D97E /* DesignSystem.swift in Sources */,
 				AD4DDC1D352440749BC44761 /* EBEWEModels.swift in Sources */,
 				920299CC3FC9D14D091066B4 /* EBEWERulesEngine.swift in Sources */,
 				302FF385104412B344584DD0 /* ESPMExporter.swift in Sources */,
