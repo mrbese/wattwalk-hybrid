@@ -28,6 +28,28 @@ struct Step2WalkthroughView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
+                // Live 3-Tier Hybrid Pipeline Telemetry Strip
+                HStack(spacing: 8) {
+                    WWStatTile(
+                        label: "On-Device",
+                        value: "\(building.meterScans.count)",
+                        accent: WWTheme.emerald,
+                        subtitle: "Meters ($0)"
+                    )
+                    WWStatTile(
+                        label: "Privacy Lock",
+                        value: "\(building.privacyReceipts.count)",
+                        accent: WWTheme.violet,
+                        subtitle: "0B to Cloud"
+                    )
+                    WWStatTile(
+                        label: "Cloud Audit",
+                        value: "\(building.crossCheckAudit?.findings.count ?? 0)",
+                        accent: WWTheme.cobalt,
+                        subtitle: "Findings"
+                    )
+                }
+
                 // 2A. Basement Meter & Lobby Scan (PREFER_ON_DEVICE)
                 section2AMeterCapture
 
@@ -39,23 +61,23 @@ struct Step2WalkthroughView: View {
 
                 if let onContinue {
                     Button {
-                        WWHaptics.light()
+                        WWHaptics.medium()
                         onContinue()
                     } label: {
                         HStack {
-                            Text("Continue to Step 3: Bills & DQC")
+                            Text("Continue to Bills & DQC")
                             Spacer()
                             Image(systemName: "arrow.right")
                         }
                     }
-                    .buttonStyle(WWActionButtonStyle(variant: .primary(WWTheme.brandNavy)))
+                    .buttonStyle(WWActionButtonStyle(variant: .volt))
                     .padding(.top, 2)
                 }
             }
             .padding(16)
-            .padding(.bottom, 24)
+            .padding(.bottom, 20)
         }
-        .background(WWTheme.canvas)
+        .scrollContentBackground(.hidden)
         .onChange(of: selectedMeterPhotoItem) { _, newItem in
             guard let newItem else { return }
             Task {
@@ -99,13 +121,16 @@ struct Step2WalkthroughView: View {
     // MARK: - 2A. Basement Meter & Lobby Scan
 
     private var section2AMeterCapture: some View {
-        WWCard(accentBorder: WWTheme.emerald.opacity(0.28)) {
+        WWCard(
+            accentBorder: WWTheme.emerald.opacity(0.38),
+            scanningColor: isScanningMeter ? WWTheme.volt : nil
+        ) {
             WWSectionHeader(
                 eyebrow: "2A · Field Capture",
                 title: "Basement Meter & Lobby Scan",
                 systemImage: "viewfinder.circle.fill",
                 policyTag: "PREFER_ON_DEVICE",
-                policyColor: WWTheme.emeraldDeep
+                policyColor: WWTheme.emerald
             )
 
             WWFieldContainer(label: "Vault / Meter Location") {
@@ -299,8 +324,9 @@ struct Step2WalkthroughView: View {
 
     private var section2BPrivacyGate: some View {
         WWCard(
-            accentBorder: WWTheme.violet.opacity(0.42),
-            tintFill: WWTheme.surface
+            accentBorder: WWTheme.violet.opacity(0.48),
+            tintFill: WWTheme.surface,
+            scanningColor: isRedacting ? WWTheme.violet : nil
         ) {
             WWSectionHeader(
                 eyebrow: "2B · Hardware Privacy Lock",
@@ -422,7 +448,10 @@ struct Step2WalkthroughView: View {
     // MARK: - 2C. Wi-Fi Walkthrough Video Cross-Check
 
     private var section2CCrossCheck: some View {
-        WWCard(accentBorder: WWTheme.cobalt.opacity(0.32)) {
+        WWCard(
+            accentBorder: WWTheme.cobalt.opacity(0.40),
+            scanningColor: isRunningCrossCheck ? WWTheme.cobalt : nil
+        ) {
             WWSectionHeader(
                 eyebrow: "2C · Multimodal Cloud Audit",
                 title: "Walkthrough Video Cross-Check",
@@ -701,7 +730,7 @@ private struct CrossCheckFindingCard: View {
                         Button(action: onApply) {
                             Label("1-Tap Apply Fix (\(finding.recommendedValue ?? key))", systemImage: "wand.and.stars")
                         }
-                        .buttonStyle(WWActionButtonStyle(variant: .primary(WWTheme.brandNavy)))
+                        .buttonStyle(WWActionButtonStyle(variant: .volt))
                     }
                 }
             }

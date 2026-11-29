@@ -290,23 +290,23 @@ struct Step1IntakeView: View {
 
                 if let onContinue {
                     Button {
-                        WWHaptics.light()
+                        WWHaptics.medium()
                         onContinue()
                     } label: {
                         HStack {
-                            Text("Continue to Step 2: Field Walk")
+                            Text("Continue to Field Walk")
                             Spacer()
                             Image(systemName: "arrow.right")
                         }
                     }
-                    .buttonStyle(WWActionButtonStyle(variant: .primary(WWTheme.brandNavy)))
+                    .buttonStyle(WWActionButtonStyle(variant: .volt))
                     .padding(.top, 4)
                 }
             }
             .padding(16)
-            .padding(.bottom, 24)
+            .padding(.bottom, 20)
         }
-        .background(WWTheme.canvas)
+        .scrollContentBackground(.hidden)
     }
 
     private var eligibilityHeroCard: some View {

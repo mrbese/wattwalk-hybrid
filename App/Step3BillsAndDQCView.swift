@@ -64,23 +64,23 @@ struct Step3BillsAndDQCView: View {
 
                 if let onContinue {
                     Button {
-                        WWHaptics.light()
+                        WWHaptics.medium()
                         onContinue()
                     } label: {
                         HStack {
-                            Text("Continue to Step 4: 3-Gate Filing")
+                            Text("Continue to 3-Gate Filing")
                             Spacer()
                             Image(systemName: "arrow.right")
                         }
                     }
-                    .buttonStyle(WWActionButtonStyle(variant: .primary(WWTheme.brandNavy)))
+                    .buttonStyle(WWActionButtonStyle(variant: .volt))
                     .padding(.top, 2)
                 }
             }
             .padding(16)
-            .padding(.bottom, 24)
+            .padding(.bottom, 20)
         }
-        .background(WWTheme.canvas)
+        .scrollContentBackground(.hidden)
         .fileImporter(
             isPresented: $showingPDFImporter,
             allowedContentTypes: [.pdf],
@@ -113,7 +113,10 @@ struct Step3BillsAndDQCView: View {
     // MARK: - PDF Ingestion
 
     private var pdfIngestionCard: some View {
-        WWCard(accentBorder: WWTheme.cobalt.opacity(0.32)) {
+        WWCard(
+            accentBorder: WWTheme.cobalt.opacity(0.38),
+            scanningColor: isImportingPDF ? WWTheme.cobalt : nil
+        ) {
             WWSectionHeader(
                 eyebrow: "Utility Ingestion",
                 title: "LADWP & SoCalGas Multi-Page PDF",

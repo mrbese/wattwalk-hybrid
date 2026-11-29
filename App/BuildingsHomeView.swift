@@ -4,6 +4,7 @@ import UIKit
 
 struct BuildingsHomeView: View {
     @Bindable var store: BenchmarkStore
+    @AppStorage("wattwalk.appearanceMode") private var appearanceMode: String = "dark"
     @State private var showingNewBuilding = false
     @State private var showingAbout = false
     @State private var selectedBuildingID: UUID?
@@ -14,124 +15,142 @@ struct BuildingsHomeView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                InferenceTelemetryBar(store: store, showBasementToggle: true)
+            ZStack {
+                WWTheme.canvas.ignoresSafeArea()
+                WWAmbientMesh(isOffline: !store.isOnline)
+                    .frame(height: 440)
+                    .frame(maxHeight: .infinity, alignment: .top)
+                    .mask(
+                        LinearGradient(
+                            colors: [.black, .black.opacity(0.65), .clear],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
 
-                ScrollView {
-                    VStack(spacing: 16) {
-                        // Brand Identity Header
-                        HStack(spacing: 12) {
-                            WattwalkBrandMark(size: 40)
+                VStack(spacing: 0) {
+                    InferenceTelemetryBar(store: store, showBasementToggle: true)
 
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("LA EBEWE PHASE I")
-                                    .font(.system(size: 10, weight: .bold, design: .monospaced))
-                                    .tracking(1.1)
-                                    .foregroundStyle(WWTheme.emeraldDeep)
-                                Text("Wattwalk")
-                                    .font(.system(size: 26, weight: .bold, design: .rounded))
-                                    .foregroundStyle(WWTheme.inkPrimary)
-                            }
+                    ScrollView {
+                        VStack(spacing: 18) {
+                            // Editorial Neo-Industrial Masthead
+                            HStack(alignment: .center, spacing: 12) {
+                                WattwalkBrandMark(size: 42)
 
-                            Spacer()
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text("01 / LA EBEWE PHASE I")
+                                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                        .tracking(1.3)
+                                        .foregroundStyle(WWTheme.emerald)
+                                    Text("Wattwalk")
+                                        .font(.system(size: 30, weight: .heavy, design: .rounded))
+                                        .tracking(-0.8)
+                                        .foregroundStyle(WWTheme.inkPrimary)
+                                }
 
-                            Text(store.activeWorkspaceCode)
-                                .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
-                                .padding(.horizontal, 9)
-                                .padding(.vertical, 5)
-                                .background(WWTheme.surface, in: Capsule())
-                                .overlay(
-                                    Capsule().strokeBorder(WWTheme.border, lineWidth: 1)
-                                )
-                                .foregroundStyle(WWTheme.inkSecondary)
-                        }
-                        .padding(.top, 4)
-
-                        // Judge Demo Spotlight Card
-                        judgeDemoSpotlightCard
-
-                        // Portfolio KPI Strip (when properties exist)
-                        if !store.buildings.isEmpty {
-                            HStack(spacing: 10) {
-                                WWStatTile(
-                                    label: "Properties",
-                                    value: "\(store.buildings.count)",
-                                    accent: WWTheme.inkPrimary
-                                )
-                                WWStatTile(
-                                    label: "Blockers",
-                                    value: "\(totalBlockers)",
-                                    accent: totalBlockers == 0 ? WWTheme.emeraldDeep : WWTheme.crimson
-                                )
-                                WWStatTile(
-                                    label: "Wi-Fi Queue",
-                                    value: "\(store.totalQueuedItemsCount)",
-                                    accent: store.totalQueuedItemsCount == 0 ? WWTheme.inkSecondary : WWTheme.amber
-                                )
-                            }
-                        }
-
-                        // Live Status Callout
-                        if let status = store.statusMessage {
-                            HStack(spacing: 8) {
-                                Image(systemName: "waveform.path.ecg")
-                                    .font(.system(size: 12, weight: .bold))
-                                    .foregroundStyle(WWTheme.cobalt)
-                                Text(status)
-                                    .font(.system(size: 12, weight: .medium))
-                                    .foregroundStyle(WWTheme.inkSecondary)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                Spacer(minLength: 0)
-                            }
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 9)
-                            .background(WWTheme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .strokeBorder(WWTheme.cobalt.opacity(0.22), lineWidth: 1)
-                            )
-                        }
-
-                        // Buildings Section
-                        VStack(alignment: .leading, spacing: 10) {
-                            HStack {
-                                Text("BENCHMARKING PORTFOLIO")
-                                    .font(.system(size: 11, weight: .bold, design: .monospaced))
-                                    .tracking(0.8)
-                                    .foregroundStyle(WWTheme.inkSecondary)
                                 Spacer()
-                                Text("\(store.buildings.count) total")
-                                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+
+                                Text(store.activeWorkspaceCode)
+                                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 5.5)
+                                    .glassEffect(.regular, in: Capsule())
                                     .foregroundStyle(WWTheme.inkSecondary)
                             }
-                            .padding(.horizontal, 2)
+                            .padding(.top, 4)
+                            .wwStagger(0)
 
-                            if store.buildings.isEmpty {
-                                emptyPortfolioCard
-                            } else {
-                                ForEach(store.buildings) { building in
-                                    NavigationLink(value: building.id) {
-                                        BuildingCardView(building: building)
-                                    }
-                                    .buttonStyle(.plain)
-                                    .contextMenu {
-                                        Button(role: .destructive) {
-                                            if let idx = store.buildings.firstIndex(where: { $0.id == building.id }) {
-                                                store.deleteBuildings(at: IndexSet(integer: idx))
+                            // Flighty-Style Mission Dossier Hero Card
+                            judgeDemoDossierCard
+                                .wwStagger(1)
+
+                            // Bento KPI Telemetry Row (when properties exist)
+                            if !store.buildings.isEmpty {
+                                HStack(spacing: 10) {
+                                    WWStatTile(
+                                        label: "Properties",
+                                        value: "\(store.buildings.count)",
+                                        accent: WWTheme.inkPrimary
+                                    )
+                                    WWStatTile(
+                                        label: "Blockers",
+                                        value: "\(totalBlockers)",
+                                        accent: totalBlockers == 0 ? WWTheme.emerald : WWTheme.crimson
+                                    )
+                                    WWStatTile(
+                                        label: "Wi-Fi Queue",
+                                        value: "\(store.totalQueuedItemsCount)",
+                                        accent: store.totalQueuedItemsCount == 0 ? WWTheme.inkSecondary : WWTheme.amber
+                                    )
+                                }
+                                .wwStagger(2)
+                            }
+
+                            // Live Instrument Status Readout
+                            if let status = store.statusMessage {
+                                HStack(spacing: 9) {
+                                    Image(systemName: "waveform.path.ecg")
+                                        .font(.system(size: 13, weight: .bold))
+                                        .foregroundStyle(WWTheme.cobalt)
+                                        .symbolEffect(.pulse)
+                                    Text(status)
+                                        .font(.system(size: 12, weight: .medium, design: .monospaced))
+                                        .foregroundStyle(WWTheme.inkSecondary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                    Spacer(minLength: 0)
+                                }
+                                .padding(.horizontal, 13)
+                                .padding(.vertical, 10)
+                                .background(WWTheme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                        .strokeBorder(WWTheme.cobalt.opacity(0.28), lineWidth: 1)
+                                )
+                            }
+
+                            // Portfolio Dossier List
+                            VStack(alignment: .leading, spacing: 11) {
+                                HStack {
+                                    Text("ACTIVE DOSSIERS")
+                                        .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                                        .tracking(1.2)
+                                        .foregroundStyle(WWTheme.inkSecondary)
+                                    Spacer()
+                                    Text("\(store.buildings.count) FILED")
+                                        .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                                        .foregroundStyle(WWTheme.inkSecondary)
+                                        .contentTransition(.numericText())
+                                }
+                                .padding(.horizontal, 2)
+
+                                if store.buildings.isEmpty {
+                                    emptyPortfolioCard
+                                        .wwStagger(2)
+                                } else {
+                                    ForEach(Array(store.buildings.enumerated()), id: \.element.id) { idx, building in
+                                        NavigationLink(value: building.id) {
+                                            BuildingDossierCard(building: building)
+                                        }
+                                        .buttonStyle(.plain)
+                                        .wwStagger(idx + 3)
+                                        .contextMenu {
+                                            Button(role: .destructive) {
+                                                if let match = store.buildings.firstIndex(where: { $0.id == building.id }) {
+                                                    store.deleteBuildings(at: IndexSet(integer: match))
+                                                }
+                                            } label: {
+                                                Label("Delete Property", systemImage: "trash")
                                             }
-                                        } label: {
-                                            Label("Delete Property", systemImage: "trash")
                                         }
                                     }
                                 }
                             }
                         }
+                        .padding(.horizontal, 16)
+                        .padding(.top, 8)
+                        .padding(.bottom, 32)
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
-                    .padding(.bottom, 24)
                 }
-                .background(WWTheme.canvas)
             }
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: UUID.self) { id in
@@ -141,17 +160,27 @@ struct BuildingsHomeView: View {
                 BuildingWorkspaceView(store: store, buildingID: id)
             }
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItemGroup(placement: .topBarLeading) {
                     Button {
                         WWHaptics.light()
                         showingAbout = true
                     } label: {
                         Image(systemName: "slider.horizontal.3")
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(WWTheme.inkPrimary)
                     }
                     .accessibilityLabel("Runtime & Workspace Settings")
+
+                    Button {
+                        WWHaptics.light()
+                        withAnimation(.easeInOut(duration: 0.3)) {
+                            appearanceMode = appearanceMode == "dark" ? "light" : "dark"
+                        }
+                    } label: {
+                        Image(systemName: appearanceMode == "dark" ? "sun.max.fill" : "moon.stars.fill")
+                            .contentTransition(.symbolEffect(.replace))
+                    }
+                    .accessibilityLabel("Toggle Obsidian Vault or Ceramic Daylight")
                 }
+
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         WWHaptics.light()
@@ -159,7 +188,6 @@ struct BuildingsHomeView: View {
                     } label: {
                         Label("Add Property", systemImage: "plus")
                     }
-                    .tint(WWTheme.inkPrimary)
                 }
             }
             .sheet(isPresented: $showingNewBuilding) {
@@ -174,125 +202,177 @@ struct BuildingsHomeView: View {
                 store.ensureFirebaseListenersAttached()
             }
         }
-        .tint(WWTheme.emeraldDeep)
+        .tint(WWTheme.emerald)
     }
 
-    private var judgeDemoSpotlightCard: some View {
+    // MARK: - Flighty x Teenage Engineering Mission Dossier Hero
+
+    private var judgeDemoDossierCard: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 5) {
                     HStack(spacing: 6) {
                         Image(systemName: "sparkles")
-                            .font(.system(size: 11, weight: .bold))
-                            .foregroundStyle(WWTheme.emerald)
-                        Text("1-TAP JUDGE DEMO")
+                            .font(.system(size: 10.5, weight: .bold))
+                            .foregroundStyle(WWTheme.volt)
+                            .symbolEffect(.pulse)
+                        Text("JUDGE DEMO MISSION")
                             .font(.system(size: 10, weight: .bold, design: .monospaced))
-                            .tracking(1.0)
-                            .foregroundStyle(WWTheme.emerald)
+                            .tracking(1.2)
+                            .foregroundStyle(WWTheme.volt)
                     }
 
                     Text("Wilshire Plaza Tower")
-                        .font(.system(size: 20, weight: .bold, design: .rounded))
+                        .font(.system(size: 24, weight: .heavy, design: .rounded))
+                        .tracking(-0.5)
                         .foregroundStyle(.white)
 
-                    Text("T00021 -> 999000000021 · 84,500 sq ft")
-                        .font(.system(size: 12, weight: .medium, design: .monospaced))
-                        .foregroundStyle(Color.white.opacity(0.78))
+                    Text("T00021 -> 999000000021  ·  84,500 SF")
+                        .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(Color.white.opacity(0.68))
                         .lineLimit(1)
                         .minimumScaleFactor(0.82)
                 }
 
                 Spacer()
 
-                Text("LA 90010")
-                    .font(.system(size: 10.5, weight: .bold, design: .monospaced))
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(Color.white.opacity(0.12), in: Capsule())
-                    .foregroundStyle(Color.white.opacity(0.9))
+                VStack(alignment: .trailing, spacing: 3) {
+                    Text("LA 90010")
+                        .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Color.white.opacity(0.10), in: Capsule())
+                        .foregroundStyle(.white)
+                    Text("RY 2025")
+                        .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                        .foregroundStyle(Color.white.opacity(0.45))
+                }
             }
 
-            // Balanced 2x2 Capability Grid (all 4 visible without clipping)
-            LazyVGrid(
-                columns: [
-                    GridItem(.flexible(), spacing: 7),
-                    GridItem(.flexible(), spacing: 7),
-                ],
-                spacing: 7
-            ) {
-                demoCapabilityChip("Apple FM $0", icon: "cpu.fill")
-                demoCapabilityChip("0B PII Lock", icon: "lock.shield.fill")
-                demoCapabilityChip("Video Audit", icon: "video.fill")
-                demoCapabilityChip("6-Page PDF", icon: "doc.text.fill")
+            WWPerforatedDivider(color: Color.white.opacity(0.16))
+
+            // 3-Tier Hybrid Routing Pipeline Diagram
+            HStack(spacing: 6) {
+                pipelineNode("APPLE FM", detail: "$0 Local", color: WWTheme.volt)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(Color.white.opacity(0.32))
+                pipelineNode("0B LOCK", detail: "PII Gate", color: Color(red: 0.745, green: 0.518, blue: 0.996))
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(Color.white.opacity(0.32))
+                pipelineNode("GEMINI 4", detail: "Video+PDF", color: Color(red: 0.220, green: 0.741, blue: 0.973))
             }
 
             Button {
-                WWHaptics.medium()
+                WWHaptics.heavy()
                 let demo = store.loadJudgeDemoBuilding()
                 selectedBuildingID = demo.id
             } label: {
                 HStack {
-                    Image(systemName: "play.fill")
-                        .font(.system(size: 12, weight: .bold))
-                    Text("Launch Demo Walkthrough")
-                        .font(.system(size: 14, weight: .bold))
+                    Image(systemName: "bolt.fill")
+                        .font(.system(size: 13, weight: .black))
+                    Text("Launch Field Walkthrough")
+                        .font(.system(size: 14.5, weight: .heavy))
                     Spacer()
-                    Image(systemName: "arrow.right")
-                        .font(.system(size: 13, weight: .bold))
+                    Image(systemName: "arrow.up.right")
+                        .font(.system(size: 13, weight: .black))
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 12)
-                .background(WWTheme.emerald, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .foregroundStyle(WWTheme.brandNavyDeep)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(WWActionButtonStyle(variant: .volt))
         }
         .padding(18)
-        .background(WWTheme.heroGradient, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(WWTheme.emerald.opacity(0.38), lineWidth: 1.2)
+        .background(
+            ZStack {
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [
+                                Color(red: 0.082, green: 0.094, blue: 0.125),
+                                Color(red: 0.043, green: 0.051, blue: 0.071),
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                // Subtle corner Volt glow leak
+                RadialGradient(
+                    colors: [WWTheme.volt.opacity(0.16), .clear],
+                    center: .topTrailing,
+                    startRadius: 10,
+                    endRadius: 200
+                )
+                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            }
         )
-        .shadow(color: WWTheme.brandNavy.opacity(0.22), radius: 14, x: 0, y: 6)
+        .overlay(
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .strokeBorder(
+                    LinearGradient(
+                        colors: [WWTheme.volt.opacity(0.55), Color.white.opacity(0.10), WWTheme.cobalt.opacity(0.28)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 1.25
+                )
+        )
+        .shadow(color: WWTheme.volt.opacity(0.10), radius: 22, x: 0, y: 10)
     }
 
-    private func demoCapabilityChip(_ text: String, icon: String) -> some View {
-        HStack(spacing: 5) {
-            Image(systemName: icon)
-                .font(.system(size: 10, weight: .bold))
-                .foregroundStyle(WWTheme.emerald)
-            Text(text)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(Color.white.opacity(0.92))
+    private func pipelineNode(_ title: String, detail: String, color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 4) {
+                Circle()
+                    .fill(color)
+                    .frame(width: 5.5, height: 5.5)
+                    .shadow(color: color.opacity(0.8), radius: 3)
+                Text(title)
+                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+            }
+            Text(detail)
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(Color.white.opacity(0.58))
                 .lineLimit(1)
-            Spacer(minLength: 0)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6.5)
-        .background(Color.white.opacity(0.09), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .padding(.horizontal, 9)
+        .padding(.vertical, 7)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .strokeBorder(color.opacity(0.22), lineWidth: 0.8)
+        )
     }
 
     private var emptyPortfolioCard: some View {
-        WWCard {
-            VStack(spacing: 10) {
-                Image(systemName: "building.2.fill")
-                    .font(.system(size: 30))
-                    .foregroundStyle(WWTheme.inkSecondary.opacity(0.55))
-                Text("No LA EBEWE Properties Yet")
+        WWCard(padding: 22) {
+            VStack(spacing: 12) {
+                ZStack {
+                    Circle()
+                        .fill(WWTheme.emerald.opacity(0.10))
+                        .frame(width: 54, height: 54)
+                    Image(systemName: "building.2.crop.circle")
+                        .font(.system(size: 26, weight: .semibold))
+                        .foregroundStyle(WWTheme.emerald)
+                }
+                Text("Ready for Field Capture")
                     .font(.system(size: 16, weight: .bold))
                     .foregroundStyle(WWTheme.inkPrimary)
-                Text("Launch the 1-Tap Judge Demo above or tap Add to register a covered Los Angeles building.")
-                    .font(.system(size: 13))
+                Text("Launch Wilshire Plaza Tower above to walk through offline Apple FM scans, 0B PII redaction, video cross-check, and 6-page utility PDF parsing.")
+                    .font(.system(size: 12.5))
                     .foregroundStyle(WWTheme.inkSecondary)
                     .multilineTextAlignment(.center)
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 16)
         }
     }
 }
 
-private struct BuildingCardView: View {
+// MARK: - Flighty-Style Building Dossier Card
+
+private struct BuildingDossierCard: View {
     let building: EBEWEBuilding
 
     private var passedRules: Int {
@@ -304,53 +384,56 @@ private struct BuildingCardView: View {
     }
 
     var body: some View {
-        WWCard(padding: 15) {
+        WWCard(padding: 16) {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 5) {
                     HStack(spacing: 6) {
                         Text(building.normalizedBuildingID.isEmpty ? building.rawBuildingID : building.normalizedBuildingID)
-                            .font(.system(size: 11, weight: .bold, design: .monospaced))
+                            .font(.system(size: 10.5, weight: .bold, design: .monospaced))
                             .padding(.horizontal, 7)
                             .padding(.vertical, 3)
                             .background(WWTheme.surfaceSubtle, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                            .foregroundStyle(WWTheme.inkPrimary)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    .strokeBorder(WWTheme.border, lineWidth: 0.8)
+                            )
+                            .foregroundStyle(WWTheme.emerald)
 
-                        Text(building.primaryType.displayName)
-                            .font(.system(size: 11, weight: .medium))
+                        Text(building.primaryType.displayName.uppercased())
+                            .font(.system(size: 9.5, weight: .bold, design: .monospaced))
                             .foregroundStyle(WWTheme.inkSecondary)
                             .lineLimit(1)
                     }
 
                     Text(building.buildingName)
-                        .font(.system(size: 17, weight: .bold, design: .rounded))
+                        .font(.system(size: 18, weight: .bold, design: .rounded))
+                        .tracking(-0.3)
                         .foregroundStyle(WWTheme.inkPrimary)
                         .lineLimit(1)
 
-                    Text("\(building.address), Los Angeles, CA \(building.postalCode)")
-                        .font(.system(size: 12.5))
+                    Text("\(building.address) · LA \(building.postalCode) · \(building.cbcGrossSqFt.formatted()) SF")
+                        .font(.system(size: 12))
                         .foregroundStyle(WWTheme.inkSecondary)
                         .lineLimit(1)
                 }
 
                 Spacer(minLength: 4)
 
-                ComplianceRingView(passed: passedRules, total: 17, size: 48, lineWidth: 4.5)
+                ComplianceRingView(passed: passedRules, total: 17, size: 50, lineWidth: 4.5)
             }
 
-            Divider()
-                .overlay(WWTheme.border)
+            WWPerforatedDivider()
 
             HStack(spacing: 6) {
                 WWStatusPill(
-                    text: building.blockerCount == 0 ? "0 Blockers" : "\(building.blockerCount) Blockers",
+                    text: building.blockerCount == 0 ? "0 BLOCKERS" : "\(building.blockerCount) BLOCKERS",
                     systemImage: building.blockerCount == 0 ? "checkmark.circle.fill" : "exclamationmark.triangle.fill",
-                    color: building.blockerCount == 0 ? WWTheme.emeraldDeep : WWTheme.crimson
+                    color: building.blockerCount == 0 ? WWTheme.emerald : WWTheme.crimson
                 )
 
                 if building.warningCount > 0 {
                     WWStatusPill(
-                        text: "\(building.warningCount) Warn",
-                        systemImage: "exclamationmark.circle.fill",
+                        text: "\(building.warningCount) WARN",
                         color: WWTheme.amber
                     )
                 }
@@ -365,7 +448,7 @@ private struct BuildingCardView: View {
 
                 if queuedCount > 0 {
                     WWStatusPill(
-                        text: "\(queuedCount) Queued",
+                        text: "\(queuedCount) QUEUED",
                         systemImage: "tray.full.fill",
                         color: WWTheme.amber
                     )
@@ -373,9 +456,9 @@ private struct BuildingCardView: View {
 
                 Spacer(minLength: 0)
 
-                Image(systemName: "chevron.right")
+                Image(systemName: "arrow.up.right")
                     .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(WWTheme.inkSecondary.opacity(0.55))
+                    .foregroundStyle(WWTheme.inkSecondary.opacity(0.6))
             }
         }
     }
@@ -429,7 +512,7 @@ private struct NewBuildingSheet: View {
                     Toggle("Has Physical Gas Meter", isOn: $hasGas)
                 }
             }
-            .navigationTitle("New EBEWE Building")
+            .navigationTitle("New EBEWE Property")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -453,7 +536,7 @@ private struct NewBuildingSheet: View {
                         onCreate(created)
                         dismiss()
                     }
-                    .fontWeight(.semibold)
+                    .fontWeight(.bold)
                 }
             }
         }
@@ -473,10 +556,10 @@ private struct AboutView: View {
                 VStack(spacing: 14) {
                     WWCard {
                         HStack(spacing: 12) {
-                            WattwalkBrandMark(size: 44)
+                            WattwalkBrandMark(size: 46)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Wattwalk Hybrid AI")
-                                    .font(.system(size: 18, weight: .bold, design: .rounded))
+                                    .font(.system(size: 19, weight: .heavy, design: .rounded))
                                     .foregroundStyle(WWTheme.inkPrimary)
                                 Text("Apple Foundation Models + Firebase AI Logic")
                                     .font(.system(size: 12.5))
@@ -535,8 +618,8 @@ private struct AboutView: View {
 
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("Desktop Companion URL")
-                                    .font(.system(size: 11, weight: .semibold))
+                                Text("DESKTOP COMPANION URL")
+                                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
                                     .foregroundStyle(WWTheme.inkSecondary)
                                 Text(judgeURL)
                                     .font(.system(size: 11.5, design: .monospaced))
@@ -549,10 +632,10 @@ private struct AboutView: View {
                                 WWHaptics.light()
                                 copiedURL = true
                             }
-                            .font(.system(size: 12, weight: .bold))
+                            .font(.system(size: 11.5, weight: .bold, design: .monospaced))
                             .padding(.horizontal, 10)
                             .padding(.vertical, 6)
-                            .background(WWTheme.cobalt.opacity(0.14), in: Capsule())
+                            .background(WWTheme.cobalt.opacity(0.16), in: Capsule())
                             .foregroundStyle(WWTheme.cobalt)
                         }
                     }
@@ -575,7 +658,7 @@ private struct AboutView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
-                        .fontWeight(.semibold)
+                        .fontWeight(.bold)
                 }
             }
         }
@@ -584,16 +667,14 @@ private struct AboutView: View {
     private func runtimeRow(_ label: String, value: String, healthy: Bool) -> some View {
         HStack {
             HStack(spacing: 6) {
-                Circle()
-                    .fill(healthy ? WWTheme.emerald : WWTheme.amber)
-                    .frame(width: 7, height: 7)
+                WWPulseDot(color: healthy ? WWTheme.emerald : WWTheme.amber, size: 5.5, active: healthy)
                 Text(label)
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(WWTheme.inkPrimary)
             }
             Spacer()
             Text(value)
-                .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
                 .foregroundStyle(WWTheme.inkSecondary)
                 .lineLimit(1)
         }

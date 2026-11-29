@@ -76,8 +76,8 @@ struct Step4ExportView: View {
                                 .font(.system(size: 12.5, weight: .bold))
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 8)
-                                .background(WWTheme.brandNavy, in: Capsule())
-                                .foregroundStyle(.white)
+                                .background(WWTheme.volt, in: Capsule())
+                                .foregroundStyle(WWTheme.voltInk)
                         }
                         .buttonStyle(.plain)
                     }
@@ -230,11 +230,11 @@ struct Step4ExportView: View {
                                 Spacer()
                                 Image(systemName: "square.and.arrow.up")
                             }
-                            .font(.system(size: 14, weight: .bold))
+                            .font(.system(size: 14, weight: .heavy))
                             .padding(.horizontal, 14)
                             .padding(.vertical, 12)
-                            .background(WWTheme.brandNavy, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                            .foregroundStyle(.white)
+                            .background(WWTheme.volt, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .foregroundStyle(WWTheme.voltInk)
                         }
                     }
                 }
@@ -283,9 +283,9 @@ struct Step4ExportView: View {
                 }
             }
             .padding(16)
-            .padding(.bottom, 24)
+            .padding(.bottom, 20)
         }
-        .background(WWTheme.canvas)
+        .scrollContentBackground(.hidden)
         .animation(.spring(response: 0.3, dampingFraction: 0.85), value: copiedMessage)
     }
 
@@ -293,42 +293,68 @@ struct Step4ExportView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 HStack(spacing: 6) {
-                    Image(systemName: "shield.lefthalf.filled.badge.checkmark")
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(WWTheme.emerald)
+                    WWPulseDot(color: gatesCompleted == 3 ? WWTheme.volt : WWTheme.crimson, size: 6)
                     Text("LADBS PENALTY GUARD · JUNE 1")
                         .font(.system(size: 10, weight: .bold, design: .monospaced))
-                        .tracking(0.9)
-                        .foregroundStyle(WWTheme.emerald)
+                        .tracking(1.0)
+                        .foregroundStyle(gatesCompleted == 3 ? WWTheme.volt : WWTheme.crimson)
                 }
                 Spacer()
-                Text("\(gatesCompleted)/3 Complete")
-                    .font(.system(size: 11, weight: .bold, design: .monospaced))
-                    .padding(.horizontal, 8)
+                Text("\(gatesCompleted)/3 GATES")
+                    .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                    .contentTransition(.numericText())
+                    .padding(.horizontal, 9)
                     .padding(.vertical, 4)
-                    .background(Color.white.opacity(0.12), in: Capsule())
+                    .background(Color.white.opacity(0.10), in: Capsule())
                     .foregroundStyle(.white)
             }
 
-            // Visual 3-Gate Progress Bar
+            // Segmented 3-Gate Glowing Progress Bar
             HStack(spacing: 6) {
                 ForEach(0..<3, id: \.self) { index in
                     Capsule()
-                        .fill(index < gatesCompleted ? WWTheme.emerald : Color.white.opacity(0.18))
+                        .fill(index < gatesCompleted ? WWTheme.volt : Color.white.opacity(0.14))
+                        .shadow(color: index < gatesCompleted ? WWTheme.volt.opacity(0.55) : .clear, radius: 5)
                         .frame(height: 6)
                 }
             }
 
+            WWPerforatedDivider(color: Color.white.opacity(0.15))
+
             Text("Annual fee is $64.66 ($61 + 6% surcharge) due June 1. Missing the deadline triggers a $202 fine escalating +250% to $707 after 30 days plus building permit holds.")
                 .font(.system(size: 12))
-                .foregroundStyle(Color.white.opacity(0.84))
+                .foregroundStyle(Color.white.opacity(0.78))
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(16)
-        .background(WWTheme.heroGradient, in: RoundedRectangle(cornerRadius: WWTheme.cardRadius, style: .continuous))
+        .padding(18)
+        .background(
+            ZStack {
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [
+                                Color(red: 0.082, green: 0.094, blue: 0.125),
+                                Color(red: 0.043, green: 0.051, blue: 0.071),
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                RadialGradient(
+                    colors: [(gatesCompleted == 3 ? WWTheme.volt : WWTheme.crimson).opacity(0.16), .clear],
+                    center: .topTrailing,
+                    startRadius: 10,
+                    endRadius: 180
+                )
+                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            }
+        )
         .overlay(
-            RoundedRectangle(cornerRadius: WWTheme.cardRadius, style: .continuous)
-                .strokeBorder(WWTheme.emerald.opacity(0.35), lineWidth: 1.2)
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .strokeBorder(
+                    (gatesCompleted == 3 ? WWTheme.volt : WWTheme.crimson).opacity(0.42),
+                    lineWidth: 1.25
+                )
         )
     }
 

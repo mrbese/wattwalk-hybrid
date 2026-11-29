@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Compact precision telemetry strip showing live connectivity (or Basement Offline mode),
-/// Firestore sync state, queued capture count, and the most recent Hybrid AI execution badge.
+/// Floating Liquid Glass telemetry ribbon with live radar pulse, 1-tap Vault Offline toggle,
+/// Firestore sync status, offline queue pill, and kinetic Hybrid AI inference ticker.
 struct InferenceTelemetryBar: View {
     let store: BenchmarkStore
     var showBasementToggle: Bool = false
@@ -11,69 +11,67 @@ struct InferenceTelemetryBar: View {
             HStack(spacing: 6) {
                 if showBasementToggle {
                     Button {
-                        WWHaptics.medium()
+                        WWHaptics.heavy()
                         let nextState = !store.simulateBasementOffline
                         Task { await store.setSimulateBasementOffline(nextState) }
                     } label: {
                         HStack(spacing: 5) {
-                            Circle()
-                                .fill(store.isOnline ? WWTheme.emerald : WWTheme.amber)
-                                .frame(width: 7, height: 7)
-                            Text(store.isOnline ? "Online" : (store.simulateBasementOffline ? "Basement Mode" : "Offline"))
-                                .font(.system(size: 11, weight: .bold))
+                            WWPulseDot(color: store.isOnline ? WWTheme.emerald : WWTheme.amber, size: 6)
+                            Text(store.isOnline ? "ONLINE" : (store.simulateBasementOffline ? "VAULT OFFLINE" : "OFFLINE"))
+                                .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                                .tracking(0.5)
                             Image(systemName: store.isOnline ? "wifi" : "wifi.slash")
                                 .font(.system(size: 10, weight: .bold))
+                                .contentTransition(.symbolEffect(.replace))
                         }
                         .padding(.horizontal, 10)
                         .padding(.vertical, 5)
-                        .background(
-                            (store.isOnline ? WWTheme.emerald : WWTheme.amber).opacity(store.isOnline ? 0.13 : 0.20),
-                            in: Capsule()
-                        )
+                        .glassEffect(.regular.interactive(), in: Capsule())
                         .overlay(
                             Capsule()
-                                .strokeBorder((store.isOnline ? WWTheme.emerald : WWTheme.amber).opacity(0.32), lineWidth: 1)
+                                .strokeBorder((store.isOnline ? WWTheme.emerald : WWTheme.amber).opacity(0.40), lineWidth: 1)
                         )
-                        .foregroundStyle(store.isOnline ? WWTheme.emeraldDeep : WWTheme.amber)
+                        .foregroundStyle(store.isOnline ? WWTheme.emerald : WWTheme.amber)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Toggle Simulated Basement Offline Mode")
                 } else {
                     HStack(spacing: 5) {
-                        Circle()
-                            .fill(store.isOnline ? WWTheme.emerald : WWTheme.amber)
-                            .frame(width: 7, height: 7)
-                        Text(store.isOnline ? "Online" : (store.simulateBasementOffline ? "Basement Mode" : "Offline"))
-                            .font(.system(size: 11, weight: .bold))
+                        WWPulseDot(color: store.isOnline ? WWTheme.emerald : WWTheme.amber, size: 6)
+                        Text(store.isOnline ? "ONLINE" : "OFFLINE")
+                            .font(.system(size: 10.5, weight: .bold, design: .monospaced))
                     }
                     .padding(.horizontal, 9)
-                    .padding(.vertical, 4.5)
-                    .background((store.isOnline ? WWTheme.emerald : WWTheme.amber).opacity(0.13), in: Capsule())
-                    .foregroundStyle(store.isOnline ? WWTheme.emeraldDeep : WWTheme.amber)
+                    .padding(.vertical, 5)
+                    .glassEffect(.regular, in: Capsule())
+                    .foregroundStyle(store.isOnline ? WWTheme.emerald : WWTheme.amber)
                 }
 
                 HStack(spacing: 4) {
                     Image(systemName: store.hasPendingFirestoreWrites ? "arrow.triangle.2.circlepath" : "checkmark.icloud.fill")
-                        .font(.system(size: 10, weight: .semibold))
-                    Text(store.hasPendingFirestoreWrites ? "Pending Sync" : "Synced")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.system(size: 10, weight: .bold))
+                        .symbolEffect(.pulse, isActive: store.hasPendingFirestoreWrites)
+                    Text(store.hasPendingFirestoreWrites ? "SYNCING" : "SYNCED")
+                        .font(.system(size: 10, weight: .bold, design: .monospaced))
                 }
                 .padding(.horizontal, 9)
-                .padding(.vertical, 4.5)
-                .background((store.hasPendingFirestoreWrites ? WWTheme.amber : WWTheme.cobalt).opacity(0.12), in: Capsule())
+                .padding(.vertical, 5)
+                .glassEffect(.regular, in: Capsule())
                 .foregroundStyle(store.hasPendingFirestoreWrites ? WWTheme.amber : WWTheme.cobalt)
 
                 if store.totalQueuedItemsCount > 0 {
                     HStack(spacing: 4) {
                         Image(systemName: store.isProcessingQueue ? "arrow.up.circle.fill" : "tray.full.fill")
                             .font(.system(size: 10, weight: .bold))
-                        Text("\(store.totalQueuedItemsCount) Queued")
-                            .font(.system(size: 11, weight: .bold))
-                            .monospacedDigit()
+                            .symbolEffect(.pulse, isActive: true)
+                        Text("\(store.totalQueuedItemsCount) QUEUED")
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .contentTransition(.numericText())
                     }
                     .padding(.horizontal, 9)
-                    .padding(.vertical, 4.5)
-                    .background(WWTheme.amber.opacity(0.18), in: Capsule())
+                    .padding(.vertical, 5)
+                    .background(WWTheme.amber.opacity(0.22), in: Capsule())
+                    .overlay(Capsule().strokeBorder(WWTheme.amber.opacity(0.45), lineWidth: 1))
                     .foregroundStyle(WWTheme.amber)
                 }
 
@@ -82,23 +80,20 @@ struct InferenceTelemetryBar: View {
 
             if let telemetry = store.lastTelemetry {
                 TelemetryBadge(telemetry: telemetry, compact: true)
-                    .transition(.opacity.combined(with: .move(edge: .top)))
+                    .transition(.asymmetric(
+                        insertion: .move(edge: .top).combined(with: .opacity),
+                        removal: .opacity
+                    ))
             }
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 8)
-        .background(WWTheme.surface)
-        .overlay(alignment: .bottom) {
-            Rectangle()
-                .fill(WWTheme.border)
-                .frame(height: 1)
-        }
-        .animation(.spring(response: 0.3, dampingFraction: 0.85), value: store.lastTelemetry)
-        .animation(.easeInOut(duration: 0.2), value: store.isOnline)
+        .padding(.vertical, 7)
+        .animation(.spring(response: 0.35, dampingFraction: 0.82), value: store.lastTelemetry)
+        .animation(.easeInOut(duration: 0.25), value: store.isOnline)
     }
 }
 
-/// Signature Hybrid AI telemetry pill color-coded by true execution engine and privacy boundary.
+/// Signature kinetic Hybrid AI telemetry badge color-coded by true hardware/cloud engine.
 struct TelemetryBadge: View {
     let telemetry: InferenceTelemetry
     var compact: Bool = false
@@ -110,17 +105,17 @@ struct TelemetryBadge: View {
                     Image(systemName: iconName)
                         .font(.system(size: compact ? 10 : 11, weight: .bold))
                     Text(telemetry.pillTitle)
-                        .font(.system(size: compact ? 11 : 11.5, weight: .semibold, design: .rounded))
+                        .font(.system(size: compact ? 10.5 : 11, weight: .bold, design: .monospaced))
                         .monospacedDigit()
                         .lineLimit(1)
-                        .minimumScaleFactor(0.85)
+                        .minimumScaleFactor(0.82)
                 }
-                .padding(.horizontal, compact ? 9 : 10)
-                .padding(.vertical, compact ? 4 : 5)
-                .background(tint.opacity(0.13), in: Capsule())
+                .padding(.horizontal, compact ? 10 : 11)
+                .padding(.vertical, compact ? 4.5 : 5.5)
+                .background(tint.opacity(0.14), in: Capsule())
                 .overlay(
                     Capsule()
-                        .strokeBorder(tint.opacity(0.28), lineWidth: 1)
+                        .strokeBorder(tint.opacity(0.35), lineWidth: 1)
                 )
                 .foregroundStyle(tint)
 
@@ -165,9 +160,9 @@ struct TelemetryBadge: View {
     private var tint: Color {
         switch telemetry.engine {
         case .appleFoundationModels:
-            return telemetry.routingMode == .onlyOnDevice ? WWTheme.violet : WWTheme.emeraldDeep
+            return telemetry.routingMode == .onlyOnDevice ? WWTheme.violet : WWTheme.emerald
         case .localVisionAndRules:
-            return telemetry.routingMode == .onlyOnDevice ? WWTheme.violet : WWTheme.cyan
+            return telemetry.routingMode == .onlyOnDevice ? WWTheme.violet : WWTheme.cobalt
         case .cloudGemini, .serverPromptTemplate:
             return WWTheme.cobalt
         case .queuedOffline:

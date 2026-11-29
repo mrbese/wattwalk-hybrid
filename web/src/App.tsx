@@ -6,7 +6,7 @@ import { generateExecutiveBrief, type ExecutiveBriefResult } from './services/hy
 import { buildMeterTSVs, buildPropertyCSV, downloadCSV } from './services/espmExport';
 import type { EBEWEBuilding, PrivacyReceipt } from './types/ebewe';
 
-function WattwalkLogo({ size = 36 }: { size?: number }) {
+function WattwalkLogo({ size = 38 }: { size?: number }) {
   return (
     <svg
       width={size}
@@ -14,11 +14,11 @@ function WattwalkLogo({ size = 36 }: { size?: number }) {
       viewBox="0 0 64 64"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      className="shrink-0"
+      className="shrink-0 drop-shadow-[0_0_12px_rgba(200,255,46,0.28)]"
       aria-label="Wattwalk Logo"
     >
-      <rect width="64" height="64" rx="14" fill="#0D2240" />
-      <rect x="6" y="6" width="52" height="52" rx="10" stroke="#14B88A" strokeWidth="4.5" />
+      <rect width="64" height="64" rx="16" fill="#090B0E" />
+      <rect x="6" y="6" width="52" height="52" rx="11" stroke="#C8FF2E" strokeWidth="4.2" />
       <path
         d="M16 21L24.5 44L32 26.5L39.5 44L48 21"
         stroke="#FFFFFF"
@@ -30,14 +30,14 @@ function WattwalkLogo({ size = 36 }: { size?: number }) {
   );
 }
 
-function ComplianceRing({ passed, total = 17, size = 48 }: { passed: number; total?: number; size?: number }) {
+function ComplianceRing({ passed, total = 17, size = 50 }: { passed: number; total?: number; size?: number }) {
   const clamped = Math.max(0, Math.min(total, passed));
   const strokeWidth = 4.5;
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   const progress = total > 0 ? clamped / total : 0;
   const dashOffset = circumference * (1 - progress);
-  const strokeColor = clamped >= total ? '#14B88A' : progress >= 0.75 ? '#3B82F6' : '#F59E0B';
+  const strokeColor = clamped >= total ? '#C8FF2E' : progress >= 0.75 ? '#38BDF8' : '#FF7533';
 
   return (
     <div className="relative inline-flex shrink-0 items-center justify-center" style={{ width: size, height: size }}>
@@ -47,7 +47,7 @@ function ComplianceRing({ passed, total = 17, size = 48 }: { passed: number; tot
           cy={size / 2}
           r={radius}
           fill="none"
-          stroke="rgba(148, 163, 184, 0.16)"
+          stroke="rgba(255, 255, 255, 0.08)"
           strokeWidth={strokeWidth}
         />
         <circle
@@ -60,12 +60,13 @@ function ComplianceRing({ passed, total = 17, size = 48 }: { passed: number; tot
           strokeDasharray={circumference}
           strokeDashoffset={dashOffset}
           strokeLinecap="round"
+          style={{ filter: `drop-shadow(0 0 6px ${strokeColor}80)` }}
           className="transition-all duration-500"
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center leading-none">
-        <span className="text-xs font-bold text-white tabular-nums">{clamped}</span>
-        <span className="font-mono text-[9px] text-slate-400">/{total}</span>
+        <span className="font-display text-xs font-bold text-white tabular-nums">{clamped}</span>
+        <span className="font-mono text-[9px] text-zinc-400">/{total}</span>
       </div>
     </div>
   );
@@ -200,22 +201,24 @@ export default function App() {
   );
 
   return (
-    <div className="min-h-screen text-slate-100">
-      {/* Sticky Precision Header */}
-      <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-[#081322]/90 backdrop-blur-xl">
+    <div className="min-h-screen text-zinc-100">
+      {/* Frosted Obsidian Instrument Header */}
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#06070A]/80 backdrop-blur-2xl">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-3.5">
           <div className="flex items-center gap-3.5">
             <WattwalkLogo size={38} />
             <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-lg font-extrabold tracking-tight text-white">Wattwalk</h1>
-                <span className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+              <div className="flex items-center gap-2.5">
+                <h1 className="font-display text-xl font-bold tracking-tight text-white">
+                  Wattwalk
+                </h1>
+                <span className="rounded-full border border-[#C8FF2E]/35 bg-[#C8FF2E]/10 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-widest text-[#C8FF2E]">
                   LA EBEWE Filing Desk
                 </span>
               </div>
-              <p className="text-xs text-slate-400">
-                iOS Field Walk + Chrome Gemini Nano 4 / Firebase AI Logic (
-                <span className="font-mono text-slate-300">
+              <p className="text-xs text-zinc-400">
+                iOS Field Instrument + Chrome Gemini Nano 4 / Firebase AI Logic (
+                <span className="font-mono text-sky-300">
                   {fb?.cloudModelName ?? 'gemini-4-neon'}
                 </span>
                 )
@@ -225,23 +228,23 @@ export default function App() {
 
           <div className="flex flex-wrap items-center gap-2.5">
             <span
-              className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold ${
+              className={`inline-flex items-center gap-2.5 rounded-full border px-3.5 py-1.5 font-mono text-[11px] font-bold ${
                 fb?.configured
-                  ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-                  : 'border-amber-500/30 bg-amber-500/10 text-amber-300'
+                  ? 'border-[#C8FF2E]/35 bg-[#C8FF2E]/10 text-[#C8FF2E]'
+                  : 'border-[#FF7533]/35 bg-[#FF7533]/10 text-[#FF7533]'
               }`}
             >
               <span
-                className={`h-2 w-2 rounded-full ${
-                  fb?.configured ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]' : 'bg-amber-400'
+                className={`ww-radar relative h-2 w-2 rounded-full ${
+                  fb?.configured ? 'bg-[#C8FF2E] text-[#C8FF2E]' : 'bg-[#FF7533] text-[#FF7533]'
                 }`}
               />
-              {fb?.configured ? 'Firestore Live Sync' : 'Local Demo Preview'}
+              {fb?.configured ? 'FIRESTORE LIVE' : 'LOCAL PREVIEW'}
             </span>
 
-            <label className="flex items-center gap-2 rounded-lg border border-slate-700/80 bg-[#0D1C31] px-2.5 py-1.5 text-xs">
-              <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                Workspace
+            <label className="flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-xs">
+              <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+                WS
               </span>
               <input
                 value={workspaceCode}
@@ -254,12 +257,12 @@ export default function App() {
         </div>
       </header>
 
-      <main className="mx-auto grid max-w-7xl gap-6 px-6 py-6 lg:grid-cols-12">
-        {/* Left Rail: Synced Portfolio + Hybrid Architecture Legend */}
+      <main className="mx-auto grid max-w-7xl gap-6 px-6 py-7 lg:grid-cols-12">
+        {/* Left Rail: Active Dossiers + Hybrid Routing Legend */}
         <aside className="space-y-4 lg:col-span-4">
           <div className="flex items-center justify-between">
-            <h2 className="font-mono text-[11px] font-bold uppercase tracking-widest text-slate-400">
-              Synced Portfolio ({buildings.length})
+            <h2 className="font-mono text-[10.5px] font-bold uppercase tracking-[0.16em] text-zinc-400">
+              Active Dossiers ({buildings.length})
             </h2>
             <button
               onClick={() => {
@@ -268,7 +271,7 @@ export default function App() {
                 setSelectedId(IMMUTABLE_DEMO_BUILDING.id);
                 setBrief(null);
               }}
-              className="rounded-lg border border-slate-700/80 bg-[#0F1F36] px-2.5 py-1 text-xs font-semibold text-slate-200 transition hover:border-emerald-500/40 hover:text-emerald-300"
+              className="rounded-full border border-white/12 bg-white/[0.04] px-3 py-1 font-mono text-[11px] font-semibold text-zinc-200 transition hover:border-[#C8FF2E]/50 hover:text-[#C8FF2E]"
             >
               Load Judge Demo
             </button>
@@ -285,47 +288,47 @@ export default function App() {
                     setSelectedId(b.id);
                     setBrief(null);
                   }}
-                  className={`group w-full rounded-2xl border p-4 text-left transition-all ${
+                  className={`ww-card group w-full rounded-2xl p-4 text-left transition-all duration-200 hover:-translate-y-0.5 ${
                     isSelected
-                      ? 'border-emerald-500/50 bg-[#0F2138] shadow-[0_8px_30px_rgba(0,0,0,0.28)]'
-                      : 'border-slate-800/90 bg-[#0C192C]/80 hover:border-slate-700 hover:bg-[#0F1F36]'
+                      ? '!border-[#C8FF2E]/55 shadow-[0_0_28px_rgba(200,255,46,0.09)]'
+                      : 'hover:!border-white/20'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="rounded bg-slate-800/90 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-200">
+                        <span className="rounded-md bg-white/[0.07] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#C8FF2E]">
                           {b.normalizedBuildingID}
                         </span>
-                        <span className="rounded bg-blue-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-blue-300">
-                          {b.updatedByPlatform === 'ios' ? 'iOS Synced' : b.updatedByPlatform}
+                        <span className="rounded-md bg-sky-400/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-sky-300">
+                          {b.updatedByPlatform === 'ios' ? 'iOS SYNC' : b.updatedByPlatform}
                         </span>
                       </div>
-                      <div className="mt-1.5 truncate text-sm font-bold text-white">
+                      <div className="font-display mt-2 truncate text-base font-bold text-white">
                         {b.buildingName}
                       </div>
-                      <div className="mt-0.5 truncate text-xs text-slate-400">
+                      <div className="mt-0.5 truncate text-xs text-zinc-400">
                         {b.address}, LA {b.postalCode}
                       </div>
                     </div>
-                    <ComplianceRing passed={passed} size={44} />
+                    <ComplianceRing passed={passed} size={46} />
                   </div>
 
-                  <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-800/80 pt-2.5 text-[11px] font-semibold">
+                  <div className="ww-perforated mt-3.5 flex flex-wrap items-center gap-2 pt-3 font-mono text-[10.5px] font-bold">
                     <span
-                      className={`rounded-full px-2 py-0.5 ${
+                      className={`rounded-full px-2.5 py-0.5 ${
                         b.blockerCount === 0
-                          ? 'bg-emerald-500/15 text-emerald-300'
-                          : 'bg-rose-500/15 text-rose-300'
+                          ? 'bg-[#C8FF2E]/15 text-[#C8FF2E]'
+                          : 'bg-rose-500/15 text-rose-400'
                       }`}
                     >
-                      {b.blockerCount} blockers
+                      {b.blockerCount} BLOCKERS
                     </span>
-                    <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-amber-300">
-                      {b.warningCount} warnings
+                    <span className="rounded-full bg-[#FF7533]/15 px-2.5 py-0.5 text-[#FF7533]">
+                      {b.warningCount} WARN
                     </span>
-                    <span className="ml-auto font-mono text-[10px] text-slate-400 tabular-nums">
-                      {b.cbcGrossSqFt.toLocaleString()} sf
+                    <span className="ml-auto text-zinc-400 tabular-nums">
+                      {b.cbcGrossSqFt.toLocaleString()} SF
                     </span>
                   </div>
                 </button>
@@ -333,38 +336,42 @@ export default function App() {
             })}
           </div>
 
-          {/* Hybrid AI Routing Architecture Key */}
-          <div className="rounded-2xl border border-slate-800/90 bg-[#0C192C]/80 p-4">
-            <h3 className="font-mono text-[10px] font-bold uppercase tracking-widest text-slate-400">
-              Hybrid AI Routing Policy
+          {/* 3-Tier Hybrid AI Routing Architecture */}
+          <div className="ww-card rounded-2xl p-4">
+            <h3 className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-zinc-400">
+              Hybrid AI Routing Matrix
             </h3>
-            <div className="mt-3 space-y-2.5 text-xs">
+            <div className="mt-3.5 space-y-3 text-xs">
               <div className="flex items-start gap-2.5">
-                <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-emerald-400" />
+                <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-[#C8FF2E] shadow-[0_0_8px_#C8FF2E]" />
                 <div>
-                  <div className="font-semibold text-emerald-300">PREFER_ON_DEVICE ($0)</div>
-                  <p className="text-[11px] text-slate-400">
-                    Apple Foundation Models on iOS and Chrome Gemini Nano 4 on desktop.
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-start gap-2.5">
-                <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-violet-400" />
-                <div>
-                  <div className="font-semibold text-violet-300">ONLY_ON_DEVICE (0B Cloud)</div>
-                  <p className="text-[11px] text-slate-400">
-                    Tenant lease & CISR PII scrubbing locked strictly on-device.
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-start gap-2.5">
-                <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-blue-400" />
-                <div>
-                  <div className="font-semibold text-blue-300">
-                    ONLY_IN_CLOUD ({fb?.cloudModelName ?? 'gemini-4-neon'})
+                  <div className="font-mono text-[11px] font-bold text-[#C8FF2E]">
+                    PREFER_ON_DEVICE · $0
                   </div>
-                  <p className="text-[11px] text-slate-400">
-                    Walkthrough video cross-check, 6-page PDF parsing, and DQC server templates.
+                  <p className="mt-0.5 text-[11.5px] text-zinc-400">
+                    Apple Foundation Models on iOS & Chrome Gemini Nano 4 on desktop.
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-start gap-2.5">
+                <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-purple-400 shadow-[0_0_8px_#c084fc]" />
+                <div>
+                  <div className="font-mono text-[11px] font-bold text-purple-300">
+                    ONLY_ON_DEVICE · 0B CLOUD
+                  </div>
+                  <p className="mt-0.5 text-[11.5px] text-zinc-400">
+                    Tenant lease & CISR PII scrubbing locked strictly in local hardware.
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-start gap-2.5">
+                <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8]" />
+                <div>
+                  <div className="font-mono text-[11px] font-bold text-sky-300">
+                    ONLY_IN_CLOUD · {fb?.cloudModelName ?? 'gemini-4-neon'}
+                  </div>
+                  <p className="mt-0.5 text-[11.5px] text-zinc-400">
+                    Walkthrough video cross-check, 6-page PDF parsing, and DQC templates.
                   </p>
                 </div>
               </div>
@@ -375,37 +382,39 @@ export default function App() {
         {/* Right Command Desk */}
         <section className="space-y-5 lg:col-span-8">
           {copiedBanner && (
-            <div className="flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-4 py-2.5 text-xs font-semibold text-emerald-200 shadow-lg">
-              <span className="h-2 w-2 rounded-full bg-emerald-400" />
+            <div className="ww-fade-up flex items-center gap-2.5 rounded-2xl border border-[#C8FF2E]/45 bg-[#C8FF2E]/12 px-4 py-3 font-mono text-xs font-bold text-[#C8FF2E] shadow-lg backdrop-blur-xl">
+              <span className="h-2 w-2 rounded-full bg-[#C8FF2E]" />
               {copiedBanner}
             </div>
           )}
 
-          {/* Building Hero Strip */}
-          <div className="rounded-2xl border border-slate-800/90 bg-gradient-to-br from-[#0F223B] to-[#0C1A2E] p-5 shadow-[0_12px_36px_rgba(0,0,0,0.28)]">
-            <div className="flex flex-wrap items-start justify-between gap-4">
+          {/* Flighty-Style Building Dossier Hero */}
+          <div className="ww-card ww-fade-up relative overflow-hidden rounded-3xl p-6">
+            <div className="pointer-events-none absolute -top-24 -right-24 h-64 w-64 rounded-full bg-[#C8FF2E]/10 blur-3xl" />
+
+            <div className="relative flex flex-wrap items-start justify-between gap-4">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[11px] font-bold text-emerald-300">
+                  <span className="rounded-md bg-[#C8FF2E]/15 px-2 py-0.5 font-mono text-[10.5px] font-bold text-[#C8FF2E]">
                     RY {activeBuilding.reportingYear}
                   </span>
-                  <span className="text-xs font-medium capitalize text-slate-400">
-                    {activeBuilding.primaryType.replace(/_/g, ' ')} · {activeBuilding.address}, Los Angeles, CA{' '}
+                  <span className="font-mono text-[11px] uppercase tracking-wider text-zinc-400">
+                    {activeBuilding.primaryType.replace(/_/g, ' ')} · {activeBuilding.address}, LA{' '}
                     {activeBuilding.postalCode}
                   </span>
                 </div>
-                <h2 className="mt-1.5 text-2xl font-extrabold tracking-tight text-white">
+                <h2 className="font-display mt-2 text-3xl font-bold tracking-tight text-white">
                   {activeBuilding.buildingName}
                 </h2>
               </div>
 
-              <div className="flex items-center gap-3">
-                <div className="rounded-xl border border-slate-700/80 bg-[#081322]/90 px-3 py-2 text-right">
-                  <div className="font-mono text-[9px] font-bold uppercase tracking-wider text-slate-400">
+              <div className="flex items-center gap-3.5">
+                <div className="rounded-2xl border border-white/10 bg-black/45 px-3.5 py-2.5 text-right backdrop-blur-md">
+                  <div className="font-mono text-[9px] font-bold uppercase tracking-widest text-zinc-400">
                     LADBS 12-Digit ID
                   </div>
-                  <div className="mt-0.5 flex items-center gap-2">
-                    <span className="font-mono text-sm font-bold text-emerald-300 tabular-nums">
+                  <div className="mt-1 flex items-center gap-2">
+                    <span className="font-mono text-sm font-bold text-[#C8FF2E] tabular-nums">
                       {activeBuilding.normalizedBuildingID}
                     </span>
                     <button
@@ -416,118 +425,118 @@ export default function App() {
                           activeBuilding.normalizedBuildingID
                         )
                       }
-                      className="rounded bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-slate-200 transition hover:bg-emerald-500/20 hover:text-emerald-300"
+                      className="rounded-full bg-[#C8FF2E] px-2.5 py-0.5 font-mono text-[10px] font-bold text-[#06070A] transition hover:brightness-110"
                     >
-                      {copiedKey === 'building-id' ? 'Copied' : 'Copy'}
+                      {copiedKey === 'building-id' ? 'COPIED' : 'COPY'}
                     </button>
                   </div>
                 </div>
-                <ComplianceRing passed={activePassedRules} size={52} />
+                <ComplianceRing passed={activePassedRules} size={56} />
               </div>
             </div>
 
-            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <div className="rounded-xl border border-slate-800/90 bg-[#081322]/75 px-3.5 py-2.5">
-                <div className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-slate-400">
-                  CBC / ESPM Area
+            <div className="ww-perforated relative mt-5 grid grid-cols-2 gap-3 pt-5 sm:grid-cols-4">
+              <div className="rounded-2xl border border-white/[0.07] bg-white/[0.025] px-3.5 py-3">
+                <div className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-zinc-400">
+                  CBC / ESPM
                 </div>
-                <div className="mt-1 font-mono text-sm font-bold text-white tabular-nums">
-                  {activeBuilding.cbcGrossSqFt.toLocaleString()} / {activeBuilding.espmGrossSqFt.toLocaleString()}
+                <div className="font-display mt-1 text-base font-bold text-white tabular-nums">
+                  {activeBuilding.cbcGrossSqFt.toLocaleString()}
                 </div>
-                <div className="text-[10.5px] text-slate-400">sq ft</div>
+                <div className="font-mono text-[10px] text-zinc-500">
+                  ESPM {activeBuilding.espmGrossSqFt.toLocaleString()} sf
+                </div>
               </div>
 
-              <div className="rounded-xl border border-slate-800/90 bg-[#081322]/75 px-3.5 py-2.5">
-                <div className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-slate-400">
+              <div className="rounded-2xl border border-white/[0.07] bg-white/[0.025] px-3.5 py-3">
+                <div className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-zinc-400">
                   Meters Scanned
                 </div>
-                <div className="mt-1 font-mono text-sm font-bold text-emerald-300 tabular-nums">
+                <div className="font-display mt-1 text-base font-bold text-[#C8FF2E] tabular-nums">
                   {activeBuilding.meterScans.length}
                 </div>
-                <div className="text-[10.5px] text-slate-400">On-device OCR</div>
+                <div className="font-mono text-[10px] text-zinc-500">Apple FM ($0)</div>
               </div>
 
-              <div className="rounded-xl border border-slate-800/90 bg-[#081322]/75 px-3.5 py-2.5">
-                <div className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-slate-400">
-                  Utility Periods
+              <div className="rounded-2xl border border-white/[0.07] bg-white/[0.025] px-3.5 py-3">
+                <div className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-zinc-400">
+                  Bill Periods
                 </div>
-                <div className="mt-1 font-mono text-sm font-bold text-blue-300 tabular-nums">
+                <div className="font-display mt-1 text-base font-bold text-sky-400 tabular-nums">
                   {activeBuilding.billEntries.length}
                 </div>
-                <div className="text-[10.5px] text-slate-400">Parsed rows</div>
+                <div className="font-mono text-[10px] text-zinc-500">Multi-page PDF</div>
               </div>
 
-              <div className="rounded-xl border border-slate-800/90 bg-[#081322]/75 px-3.5 py-2.5">
-                <div className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-slate-400">
-                  3-Gate Status
+              <div className="rounded-2xl border border-white/[0.07] bg-white/[0.025] px-3.5 py-3">
+                <div className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-zinc-400">
+                  3-Gate Filing
                 </div>
-                <div className="mt-1 font-mono text-sm font-bold text-amber-300 tabular-nums">
+                <div className="font-display mt-1 text-base font-bold text-[#FF7533] tabular-nums">
                   {gatesCompleted} / 3
                 </div>
-                <div className="text-[10.5px] text-slate-400">Due June 1</div>
+                <div className="font-mono text-[10px] text-zinc-500">Due June 1</div>
               </div>
             </div>
           </div>
 
           {/* 1. Chrome Hybrid AI Executive Brief */}
-          <div className="rounded-2xl border border-slate-800/90 bg-[#0C192C]/90 p-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="ww-card ww-fade-up rounded-3xl p-6">
+            <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-emerald-400">
-                    PREFER_ON_DEVICE
-                  </span>
-                  <span className="text-slate-600">·</span>
-                  <span className="font-mono text-[10px] text-slate-400">
+                <div className="flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-widest">
+                  <span className="text-[#C8FF2E]">PREFER_ON_DEVICE</span>
+                  <span className="text-zinc-600">/</span>
+                  <span className="text-zinc-400">
                     Chrome Gemini Nano 4 -&gt; {fb?.cloudModelName ?? 'gemini-4-neon'}
                   </span>
                 </div>
-                <h3 className="mt-1 text-base font-bold text-white">
+                <h3 className="font-display mt-1 text-lg font-bold text-white">
                   Chrome Hybrid AI Executive Compliance Brief
                 </h3>
               </div>
               <button
                 onClick={handleGenerateBrief}
                 disabled={briefLoading}
-                className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-[#071322] shadow-[0_4px_16px_rgba(20,184,138,0.28)] transition hover:bg-emerald-400 disabled:opacity-50"
+                className="inline-flex items-center gap-2 rounded-full bg-[#C8FF2E] px-5 py-2.5 text-xs font-extrabold text-[#06070A] shadow-[0_0_24px_rgba(200,255,46,0.28)] transition hover:scale-[1.02] hover:brightness-105 active:scale-[0.98] disabled:opacity-50"
               >
-                {briefLoading ? 'Generating Brief...' : 'Generate Executive Brief'}
+                {briefLoading ? 'Synthesizing Brief...' : 'Generate Executive Brief'}
               </button>
             </div>
 
             {brief && (
-              <div className="mt-4 space-y-3 rounded-xl border border-slate-800 bg-[#081322] p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-2.5">
+              <div className="mt-5 space-y-3.5 rounded-2xl border border-white/10 bg-black/50 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
                   <span
-                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-mono text-[11px] font-bold ${
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-mono text-[11px] font-bold ${
                       brief.inferenceSource === 'ON_DEVICE'
-                        ? 'bg-emerald-500/15 text-emerald-300'
+                        ? 'bg-[#C8FF2E]/15 text-[#C8FF2E]'
                         : brief.inferenceSource === 'IN_CLOUD'
-                          ? 'bg-blue-500/15 text-blue-300'
-                          : 'bg-amber-500/15 text-amber-300'
+                          ? 'bg-sky-400/15 text-sky-300'
+                          : 'bg-[#FF7533]/15 text-[#FF7533]'
                     }`}
                   >
                     {brief.inferenceSource} · {brief.modelLabel} · {brief.latencyMs}ms
                   </span>
                   <button
                     onClick={() => handleCopy('brief', 'Executive Brief', brief.text)}
-                    className="rounded-md border border-slate-700 px-2.5 py-1 text-[11px] font-semibold text-slate-300 hover:bg-slate-800"
+                    className="rounded-full border border-white/12 px-3 py-1 font-mono text-[10.5px] font-bold text-zinc-300 transition hover:border-[#C8FF2E]/40 hover:text-[#C8FF2E]"
                   >
-                    {copiedKey === 'brief' ? 'Copied' : 'Copy Brief'}
+                    {copiedKey === 'brief' ? 'COPIED' : 'COPY'}
                   </button>
                 </div>
 
-                <ul className="space-y-2 text-sm leading-relaxed text-slate-200">
+                <ul className="space-y-2.5 text-sm leading-relaxed text-zinc-200">
                   {formatBriefLines(brief.text).map((line, idx) => (
-                    <li key={idx} className="flex items-start gap-2.5">
-                      <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
+                    <li key={idx} className="flex items-start gap-3">
+                      <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#C8FF2E]" />
                       <span>{line.replace(/^[•\-*]\s*/, '')}</span>
                     </li>
                   ))}
                 </ul>
 
                 {brief.note && (
-                  <p className="rounded-lg bg-slate-900/90 px-3 py-2 text-xs text-slate-400">
+                  <p className="rounded-xl border border-white/[0.06] bg-white/[0.03] px-3.5 py-2.5 text-xs text-zinc-400">
                     {brief.note}
                   </p>
                 )}
@@ -535,145 +544,151 @@ export default function App() {
             )}
           </div>
 
-          {/* 2. Walkthrough Cross-Check Findings */}
-          <div className="rounded-2xl border border-slate-800/90 bg-[#0C192C]/90 p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          {/* 2. Multimodal Video Walkthrough Cross-Check */}
+          <div className="ww-card ww-fade-up rounded-3xl p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-blue-400">
-                  ONLY_IN_CLOUD · MULTIMODAL AUDIT
+                <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-sky-400">
+                  ONLY_IN_CLOUD / MULTIMODAL VIDEO AUDIT
                 </span>
-                <h3 className="mt-0.5 text-base font-bold text-white">
+                <h3 className="font-display mt-1 text-lg font-bold text-white">
                   {fb?.cloudModelName ?? 'gemini-4-neon'} Walkthrough Cross-Check Findings
                 </h3>
               </div>
 
               {activeBuilding.crossCheckAudit && (
-                <div className="flex flex-wrap gap-1.5 font-mono text-[10.5px]">
-                  <span className="rounded-full bg-blue-500/15 px-2.5 py-1 font-semibold text-blue-300">
-                    {activeBuilding.crossCheckAudit.snapshotsReviewedCount} Snapshots
+                <div className="flex flex-wrap gap-1.5 font-mono text-[10.5px] font-bold">
+                  <span className="rounded-full bg-sky-400/15 px-2.5 py-1 text-sky-300">
+                    {activeBuilding.crossCheckAudit.snapshotsReviewedCount} SNAPSHOTS
                   </span>
-                  <span className="rounded-full bg-blue-500/15 px-2.5 py-1 font-semibold text-blue-300">
-                    {activeBuilding.crossCheckAudit.videoReviewed ? '1 Video' : '0 Videos'}
+                  <span className="rounded-full bg-sky-400/15 px-2.5 py-1 text-sky-300">
+                    {activeBuilding.crossCheckAudit.videoReviewed ? '1 VIDEO' : '0 VIDEOS'}
                   </span>
-                  <span className="rounded-full bg-violet-500/15 px-2.5 py-1 font-semibold text-violet-300">
-                    {activeBuilding.crossCheckAudit.tenantDocsKeptOnDeviceCount} Local PII
+                  <span className="rounded-full bg-purple-500/15 px-2.5 py-1 text-purple-300">
+                    {activeBuilding.crossCheckAudit.tenantDocsKeptOnDeviceCount} LOCAL PII
                   </span>
                 </div>
               )}
             </div>
 
             {activeBuilding.crossCheckAudit ? (
-              <div className="mt-3.5 space-y-3">
-                <p className="text-xs leading-relaxed text-slate-300">
+              <div className="mt-4 space-y-3.5">
+                <p className="text-xs leading-relaxed text-zinc-300">
                   {activeBuilding.crossCheckAudit.overallSummary}
                 </p>
 
                 <div className="space-y-2.5">
                   {activeBuilding.crossCheckAudit.findings.map((f) => {
-                    const accent =
+                    const style =
                       f.category === 'verified'
                         ? {
-                            border: 'border-l-emerald-400',
-                            pill: 'bg-emerald-500/15 text-emerald-300',
+                            border: 'border-l-[#C8FF2E]',
+                            pill: 'bg-[#C8FF2E]/15 text-[#C8FF2E]',
                           }
                         : f.category === 'upgraded'
                           ? {
-                              border: 'border-l-blue-400',
-                              pill: 'bg-blue-500/15 text-blue-300',
+                              border: 'border-l-sky-400',
+                              pill: 'bg-sky-400/15 text-sky-300',
                             }
                           : {
-                              border: 'border-l-amber-400',
-                              pill: 'bg-amber-500/20 text-amber-300',
+                              border: 'border-l-[#FF7533]',
+                              pill: 'bg-[#FF7533]/18 text-[#FF7533]',
                             };
 
                     return (
                       <div
                         key={f.id}
-                        className={`rounded-xl border border-slate-800 border-l-4 ${accent.border} bg-[#081322] p-3.5`}
+                        className={`rounded-2xl border border-white/[0.08] border-l-4 ${style.border} bg-black/45 p-4`}
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2">
                             <span
-                              className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase ${accent.pill}`}
+                              className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase ${style.pill}`}
                             >
                               {f.category.replace(/_/g, ' ')}
                             </span>
                             {f.applied && (
-                              <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
-                                Applied on iOS
+                              <span className="rounded-full bg-[#C8FF2E]/12 px-2.5 py-0.5 font-mono text-[10px] font-bold text-[#C8FF2E]">
+                                APPLIED ON iOS
                               </span>
                             )}
                           </div>
                           {f.videoTimestamp && (
-                            <span className="rounded-md bg-slate-800/90 px-2 py-0.5 font-mono text-[11px] font-bold text-slate-200">
+                            <span className="rounded-md border border-white/10 bg-white/[0.06] px-2 py-0.5 font-mono text-[11px] font-bold text-white">
                               @ {f.videoTimestamp}
                             </span>
                           )}
                         </div>
-                        <h4 className="mt-2 text-sm font-bold text-white">{f.title}</h4>
-                        <p className="mt-0.5 text-xs leading-relaxed text-slate-400">{f.detail}</p>
+                        <h4 className="font-display mt-2 text-sm font-bold text-white">
+                          {f.title}
+                        </h4>
+                        <p className="mt-1 text-xs leading-relaxed text-zinc-400">{f.detail}</p>
                       </div>
                     );
                   })}
                 </div>
               </div>
             ) : (
-              <p className="mt-2 text-xs text-slate-400">
+              <p className="mt-3 text-xs text-zinc-400">
                 No walkthrough cross-check uploaded yet from iOS.
               </p>
             )}
           </div>
 
-          {/* 3. Sovereign Tenant Privacy Receipts */}
-          <div className="rounded-2xl border border-violet-500/30 bg-[#0C192C]/90 p-5">
+          {/* 3. Sovereign Hardware Privacy Audit Ledger */}
+          <div className="ww-card ww-fade-up !border-purple-500/35 rounded-3xl p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-violet-400">
-                  ONLY_ON_DEVICE · HARDWARE PRIVACY BOUNDARY
+                <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-purple-400">
+                  ONLY_ON_DEVICE / CRYPTOGRAPHIC PRIVACY LEDGER
                 </span>
-                <h3 className="mt-0.5 text-base font-bold text-white">
+                <h3 className="font-display mt-1 text-lg font-bold text-white">
                   Append-Only Tenant Privacy Receipts
                 </h3>
               </div>
-              <span className="rounded-full border border-violet-500/40 bg-violet-500/15 px-3 py-1 font-mono text-[11px] font-bold text-violet-200">
-                0B Raw PII Sent to Cloud
+              <span className="rounded-full border border-purple-400/40 bg-purple-500/15 px-3 py-1 font-mono text-[11px] font-bold text-purple-200">
+                0B RAW PII TO CLOUD
               </span>
             </div>
 
-            <div className="mt-3.5 space-y-3">
+            <div className="mt-4 space-y-3">
               {buildingReceipts.length === 0 ? (
-                <p className="text-xs text-slate-400">No tenant PII receipts recorded yet.</p>
+                <p className="text-xs text-zinc-400">No tenant PII receipts recorded yet.</p>
               ) : (
                 buildingReceipts.map((r) => (
                   <div
                     key={r.id}
-                    className="rounded-xl border border-violet-500/25 bg-[#121633]/70 p-4"
+                    className="rounded-2xl border border-purple-400/25 bg-purple-950/20 p-4"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-sm font-bold text-violet-100">{r.documentLabel}</span>
-                      <span className="rounded-full bg-violet-500/20 px-2.5 py-0.5 font-mono text-[11px] font-bold text-violet-200">
-                        {r.bytesSentToCloud}B Raw PII to Cloud
+                      <span className="font-display text-sm font-bold text-purple-100">
+                        {r.documentLabel}
+                      </span>
+                      <span className="rounded-full bg-purple-500/25 px-2.5 py-0.5 font-mono text-[11px] font-bold text-purple-200">
+                        {r.bytesSentToCloud}B RAW PII
                       </span>
                     </div>
-                    <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
+                    <p className="mt-2 text-xs leading-relaxed text-zinc-300">
                       {r.redactedSummary}
                     </p>
 
-                    <div className="mt-3 grid grid-cols-4 gap-2">
+                    <div className="mt-3.5 grid grid-cols-4 gap-2">
                       {[
-                        { label: 'Names', value: r.scrubbedNamesCount },
-                        { label: 'Phones', value: r.scrubbedPhonesCount },
-                        { label: 'Emails', value: r.scrubbedEmailsCount },
-                        { label: 'Accounts', value: r.scrubbedAccountDigitsCount },
+                        { label: 'NAMES', value: r.scrubbedNamesCount },
+                        { label: 'PHONES', value: r.scrubbedPhonesCount },
+                        { label: 'EMAILS', value: r.scrubbedEmailsCount },
+                        { label: 'ACCTS', value: r.scrubbedAccountDigitsCount },
                       ].map((stat) => (
                         <div
                           key={stat.label}
-                          className="rounded-lg border border-violet-500/20 bg-[#081322]/75 px-2.5 py-1.5 text-center"
+                          className="rounded-xl border border-purple-400/20 bg-black/50 px-2.5 py-2 text-center"
                         >
-                          <div className="font-mono text-sm font-bold text-violet-300 tabular-nums">
+                          <div className="font-display text-base font-bold text-purple-300 tabular-nums">
                             {stat.value}
                           </div>
-                          <div className="text-[10px] font-medium text-slate-400">{stat.label}</div>
+                          <div className="font-mono text-[9.5px] font-bold text-zinc-400">
+                            {stat.label}
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -684,13 +699,13 @@ export default function App() {
           </div>
 
           {/* 4. Desktop ESPM Filing Desk & 3-Gate Launchpad */}
-          <div className="rounded-2xl border border-slate-800/90 bg-[#0C192C]/90 p-5">
+          <div className="ww-card ww-fade-up rounded-3xl p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-emerald-400">
+                <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#C8FF2E]">
                   EPA PORTFOLIO MANAGER + LADBS
                 </span>
-                <h3 className="mt-0.5 text-base font-bold text-white">
+                <h3 className="font-display mt-1 text-lg font-bold text-white">
                   Desktop ESPM Filing Desk
                 </h3>
               </div>
@@ -701,15 +716,15 @@ export default function App() {
                     buildPropertyCSV(activeBuilding)
                   )
                 }
-                className="rounded-xl border border-slate-700 bg-[#081322] px-3.5 py-2 text-xs font-bold text-slate-100 transition hover:border-emerald-500/40 hover:text-emerald-300"
+                className="rounded-full border border-white/15 bg-white/[0.04] px-4 py-2 font-mono text-[11px] font-bold text-white transition hover:border-[#C8FF2E]/50 hover:text-[#C8FF2E]"
               >
-                Download Property CSV
+                DOWNLOAD CSV
               </button>
             </div>
 
             <div className="mt-4 space-y-2.5">
               {meterTSVs.length === 0 ? (
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-zinc-400">
                   No parsed meters synced yet. Import a utility bill PDF in Step 3 on iOS.
                 </p>
               ) : (
@@ -718,19 +733,19 @@ export default function App() {
                   return (
                     <div
                       key={m.title}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-[#081322] px-4 py-3"
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-black/45 px-4 py-3.5"
                     >
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-mono text-xs font-bold text-white">{m.title}</span>
                           {summary && summary.multiplier > 1 && (
-                            <span className="rounded bg-blue-500/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-blue-300">
+                            <span className="rounded-md bg-sky-400/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-sky-300">
                               {summary.multiplier}x CT
                             </span>
                           )}
                         </div>
-                        <div className="mt-0.5 text-[11px] text-slate-400 tabular-nums">
-                          {m.rowCount} billing period(s)
+                        <div className="mt-1 font-mono text-[11px] text-zinc-400 tabular-nums">
+                          {m.rowCount} period(s)
                           {summary
                             ? ` · ${Math.round(summary.totalUsage).toLocaleString()} ${summary.unit} total`
                             : ''}
@@ -738,13 +753,13 @@ export default function App() {
                       </div>
                       <button
                         onClick={() => handleCopy(`tsv-${m.title}`, m.title, m.tsv)}
-                        className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
+                        className={`rounded-full px-4 py-1.5 font-mono text-[11px] font-bold transition ${
                           copiedKey === `tsv-${m.title}`
-                            ? 'bg-emerald-500/20 text-emerald-300'
-                            : 'bg-emerald-500 text-[#071322] hover:bg-emerald-400'
+                            ? 'bg-[#C8FF2E]/20 text-[#C8FF2E]'
+                            : 'bg-[#C8FF2E] text-[#06070A] hover:brightness-110'
                         }`}
                       >
-                        {copiedKey === `tsv-${m.title}` ? 'Copied TSV' : 'Copy TSV'}
+                        {copiedKey === `tsv-${m.title}` ? 'COPIED TSV' : 'COPY TSV'}
                       </button>
                     </div>
                   );
@@ -753,73 +768,77 @@ export default function App() {
             </div>
 
             {/* 3-Gate Filing Launchpad */}
-            <div className="mt-5 grid gap-3 sm:grid-cols-3">
+            <div className="ww-perforated mt-5 grid gap-3 pt-5 sm:grid-cols-3">
               <a
                 href="https://ladbsservices2.lacity.org/EBEWE"
                 target="_blank"
                 rel="noreferrer"
-                className="group rounded-xl border border-slate-800 bg-[#081322] p-3.5 transition hover:border-emerald-500/40"
+                className="group rounded-2xl border border-white/[0.08] bg-black/45 p-4 transition hover:-translate-y-0.5 hover:border-[#C8FF2E]/45"
               >
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-[10px] font-bold text-slate-400">GATE 1</span>
+                  <span className="font-mono text-[10px] font-bold text-zinc-400">GATE 01</span>
                   <span
                     className={`h-2 w-2 rounded-full ${
                       activeBuilding.checklist.ladbsRegistrationFeePaid
-                        ? 'bg-emerald-400'
-                        : 'bg-amber-400'
+                        ? 'bg-[#C8FF2E] shadow-[0_0_8px_#C8FF2E]'
+                        : 'bg-[#FF7533]'
                     }`}
                   />
                 </div>
-                <div className="mt-1.5 text-xs font-bold text-white group-hover:text-emerald-300">
+                <div className="font-display mt-2 text-sm font-bold text-white group-hover:text-[#C8FF2E]">
                   LADBS EBEWE Portal
                 </div>
-                <div className="mt-0.5 text-[11px] text-slate-400">$64.66 Fee · Due June 1</div>
+                <div className="mt-0.5 font-mono text-[10.5px] text-zinc-400">
+                  $64.66 Fee · Due June 1
+                </div>
               </a>
 
               <a
                 href="https://portfoliomanager.energystar.gov/"
                 target="_blank"
                 rel="noreferrer"
-                className="group rounded-xl border border-slate-800 bg-[#081322] p-3.5 transition hover:border-emerald-500/40"
+                className="group rounded-2xl border border-white/[0.08] bg-black/45 p-4 transition hover:-translate-y-0.5 hover:border-[#C8FF2E]/45"
               >
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-[10px] font-bold text-slate-400">GATE 2</span>
+                  <span className="font-mono text-[10px] font-bold text-zinc-400">GATE 02</span>
                   <span
                     className={`h-2 w-2 rounded-full ${
                       activeBuilding.checklist.espmWholeBuildingMetersAssociated &&
                       activeBuilding.checklist.espmDataQualityCheckerPassed
-                        ? 'bg-emerald-400'
-                        : 'bg-amber-400'
+                        ? 'bg-[#C8FF2E] shadow-[0_0_8px_#C8FF2E]'
+                        : 'bg-[#FF7533]'
                     }`}
                   />
                 </div>
-                <div className="mt-1.5 text-xs font-bold text-white group-hover:text-emerald-300">
+                <div className="font-display mt-2 text-sm font-bold text-white group-hover:text-[#C8FF2E]">
                   EPA Portfolio Manager
                 </div>
-                <div className="mt-0.5 text-[11px] text-slate-400">Paste TSV + Run 12/31 DQC</div>
+                <div className="mt-0.5 font-mono text-[10.5px] text-zinc-400">
+                  Paste TSV + 12/31 DQC
+                </div>
               </a>
 
               <a
                 href={`https://dbs.lacity.gov/benchmarking${activeBuilding.reportingYear}`}
                 target="_blank"
                 rel="noreferrer"
-                className="group rounded-xl border border-slate-800 bg-[#081322] p-3.5 transition hover:border-emerald-500/40"
+                className="group rounded-2xl border border-white/[0.08] bg-black/45 p-4 transition hover:-translate-y-0.5 hover:border-[#C8FF2E]/45"
               >
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-[10px] font-bold text-slate-400">GATE 3</span>
+                  <span className="font-mono text-[10px] font-bold text-zinc-400">GATE 03</span>
                   <span
                     className={`h-2 w-2 rounded-full ${
                       activeBuilding.checklist.ladbsDataRequestTransmitted
-                        ? 'bg-emerald-400'
-                        : 'bg-amber-400'
+                        ? 'bg-[#C8FF2E] shadow-[0_0_8px_#C8FF2E]'
+                        : 'bg-[#FF7533]'
                     }`}
                   />
                 </div>
-                <div className="mt-1.5 text-xs font-bold text-white group-hover:text-emerald-300">
+                <div className="font-display mt-2 text-sm font-bold text-white group-hover:text-[#C8FF2E]">
                   LADBS Data Request
                 </div>
-                <div className="mt-0.5 text-[11px] text-slate-400">
-                  Transmit RY {activeBuilding.reportingYear} Report
+                <div className="mt-0.5 font-mono text-[10.5px] text-zinc-400">
+                  Transmit RY {activeBuilding.reportingYear}
                 </div>
               </a>
             </div>

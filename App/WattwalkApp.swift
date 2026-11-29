@@ -9,10 +9,20 @@ import SwiftUI
 struct WattwalkApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var store = BenchmarkStore()
+    @AppStorage("wattwalk.appearanceMode") private var appearanceMode: String = "dark"
+
+    private var preferredScheme: ColorScheme? {
+        switch appearanceMode {
+        case "light": return .light
+        case "dark": return .dark
+        default: return .dark
+        }
+    }
 
     var body: some Scene {
         WindowGroup {
             BuildingsHomeView(store: store)
+                .preferredColorScheme(preferredScheme)
         }
     }
 }
