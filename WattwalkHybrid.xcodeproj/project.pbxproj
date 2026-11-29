@@ -17,6 +17,7 @@
 		2D870A99881030F51F89BFED /* FirebaseStorage in Frameworks */ = {isa = PBXBuildFile; productRef = 51C2A5E845A1EBD27618A0ED /* FirebaseStorage */; };
 		3038C932CEC8D6432741DB3A /* WattwalkApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FB815EAF7114A9BEFF4F456 /* WattwalkApp.swift */; };
 		43964150D2274DCFCB341163 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = B429E6568E2ED37CA83D1D4B /* FirebaseAuth */; };
+		45A7ED6675AE9BCAE5A361C8 /* EBEWERulesEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92E2871009F792217F4537BF /* EBEWERulesEngineTests.swift */; };
 		479BAF5F9D1E0F150CB75081 /* WalkStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 028C275B169FAF9F5E013D54 /* WalkStore.swift */; };
 		4BF6D4D284ED6CBE119EEC0F /* WalkDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9C777AC495ED1792B8C3FAA /* WalkDetailView.swift */; };
 		5D4FA65EDF9AD7DB5C6846B9 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 8D52E47077898426A8609768 /* GoogleService-Info.plist */; };
@@ -24,7 +25,9 @@
 		6E5D966A31B52FCFD559B687 /* FirebaseAppCheck in Frameworks */ = {isa = PBXBuildFile; productRef = 738975D5E0E69D4351D40FBA /* FirebaseAppCheck */; };
 		816FB7C9A964FC72253F6EAD /* CaptureSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E2B82DB2F8BAD488FB60305 /* CaptureSheet.swift */; };
 		87DB8622C1B64E5135222A44 /* RemoteConfigService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F46D514D476A6F2F6E1E4A5 /* RemoteConfigService.swift */; };
+		920299CC3FC9D14D091066B4 /* EBEWERulesEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC48F809676F8690D1CB9035 /* EBEWERulesEngine.swift */; };
 		9596B9F58977C13D6947B552 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = 5CFAE08C010D26D811D15DD4 /* FirebaseFirestore */; };
+		AD4DDC1D352440749BC44761 /* EBEWEModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5D4D6A62D7DDFFF99D26C71 /* EBEWEModels.swift */; };
 		B063DFCB3B9FFAB442B20E46 /* SmokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8495C967551C17F9D9FD8463 /* SmokeTests.swift */; };
 		C7C883ACEB35A12C83EA3E4F /* SourceBadge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C9391E7EB215FEB5C755B72 /* SourceBadge.swift */; };
 		E525903F2014382C51D216D1 /* WalksHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A35D39BC727A4B00FE35EEA6 /* WalksHomeView.swift */; };
@@ -53,8 +56,11 @@
 		8068462149A5273201747BA1 /* Wattwalk.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Wattwalk.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		8495C967551C17F9D9FD8463 /* SmokeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmokeTests.swift; sourceTree = "<group>"; };
 		8D52E47077898426A8609768 /* GoogleService-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = "GoogleService-Info.plist"; sourceTree = "<group>"; };
+		92E2871009F792217F4537BF /* EBEWERulesEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EBEWERulesEngineTests.swift; sourceTree = "<group>"; };
 		A35D39BC727A4B00FE35EEA6 /* WalksHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalksHomeView.swift; sourceTree = "<group>"; };
 		A9C777AC495ED1792B8C3FAA /* WalkDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalkDetailView.swift; sourceTree = "<group>"; };
+		B5D4D6A62D7DDFFF99D26C71 /* EBEWEModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EBEWEModels.swift; sourceTree = "<group>"; };
+		BC48F809676F8690D1CB9035 /* EBEWERulesEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EBEWERulesEngine.swift; sourceTree = "<group>"; };
 		C10F398293893F00702723DA /* LocalOCR.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalOCR.swift; sourceTree = "<group>"; };
 		DABE7CDF2E09419802C2DB58 /* Prompts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Prompts.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -90,6 +96,8 @@
 			isa = PBXGroup;
 			children = (
 				3E2B82DB2F8BAD488FB60305 /* CaptureSheet.swift */,
+				B5D4D6A62D7DDFFF99D26C71 /* EBEWEModels.swift */,
+				BC48F809676F8690D1CB9035 /* EBEWERulesEngine.swift */,
 				154F1C01BB3384679EDB59A6 /* HybridAI.swift */,
 				C10F398293893F00702723DA /* LocalOCR.swift */,
 				673E6E38F74B3675A4D0740A /* Models.swift */,
@@ -118,6 +126,7 @@
 		C65609ECE3AD84456CFF3DBF /* Tests */ = {
 			isa = PBXGroup;
 			children = (
+				92E2871009F792217F4537BF /* EBEWERulesEngineTests.swift */,
 				8495C967551C17F9D9FD8463 /* SmokeTests.swift */,
 			);
 			path = Tests;
@@ -237,6 +246,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				816FB7C9A964FC72253F6EAD /* CaptureSheet.swift in Sources */,
+				AD4DDC1D352440749BC44761 /* EBEWEModels.swift in Sources */,
+				920299CC3FC9D14D091066B4 /* EBEWERulesEngine.swift in Sources */,
 				13AA3CCDA62F1F71D933B7FD /* HybridAI.swift in Sources */,
 				2B6F54A60C819AB71FECC283 /* LocalOCR.swift in Sources */,
 				2BDD628EC6AD307C7F3D8D51 /* Models.swift in Sources */,
@@ -255,6 +266,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				45A7ED6675AE9BCAE5A361C8 /* EBEWERulesEngineTests.swift in Sources */,
 				B063DFCB3B9FFAB442B20E46 /* SmokeTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -343,7 +355,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = co.wattwalk.WattwalkTests;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Wattwalk.app/$(BUNDLE_EXECUTABLE_PATH)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Wattwalk.app/Wattwalk";
 			};
 			name = Debug;
 		};
@@ -387,7 +399,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = co.wattwalk.WattwalkTests;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Wattwalk.app/$(BUNDLE_EXECUTABLE_PATH)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Wattwalk.app/Wattwalk";
 			};
 			name = Release;
 		};

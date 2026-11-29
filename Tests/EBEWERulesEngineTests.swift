@@ -1,0 +1,147 @@
+import XCTest
+@testable import Wattwalk
+
+final class EBEWERulesEngineTests: XCTestCase {
+    func testBuildingIDNormalization() {
+        let temp = EBEWERulesEngine.normalizeBuildingID("T00021")
+        XCTAssertTrue(temp.wasTemporaryID)
+        XCTAssertTrue(temp.isValid12Digit)
+        XCTAssertEqual(temp.normalizedID, "999000000021")
+
+        let standard = EBEWERulesEngine.normalizeBuildingID("1234-5678-9012")
+        XCTAssertFalse(standard.wasTemporaryID)
+        XCTAssertTrue(standard.isValid12Digit)
+        XCTAssertEqual(standard.normalizedID, "123456789012")
+
+        let invalid = EBEWERulesEngine.normalizeBuildingID("ABC123")
+        XCTAssertFalse(invalid.isValid12Digit)
+    }
+
+    func testLowOccupancyIsNotAnExemption() {
+        var building = makeValidBaseBuilding()
+        building.exemption.claimsLowOccupancyOnly = true
+
+        let report = EBEWERulesEngine.evaluateEligibility(for: building)
+        XCTAssertTrue(report.isCovered)
+        XCTAssertTrue(report.satisfiesAB802)
+        XCTAssertNotNil(report.lowOccupancyWarning)
+        XCTAssertTrue(report.lowOccupancyWarning?.contains("does NOT exempt") == true)
+    }
+
+    func testSharedLADWPReadDatesPassWhileGapAndOverlapFail() {
+        var building = makeValidBaseBuilding()
+        building.billEntries = makeFullYearElectricBills(meter: "PM00209-00042119", gapInJuly: false, overlapInJuly: false)
+        let cleanIssues = EBEWERulesEngine.validateBuilding(building)
+        XCTAssertFalse(cleanIssues.contains { $0.ruleID == "PM-GAP-01" })
+
+        building.billEntries = makeFullYearElectricBills(meter: "PM00209-00042119", gapInJuly: true, overlapInJuly: false)
+        let gapIssues = EBEWERulesEngine.validateBuilding(building)
+        XCTAssertTrue(gapIssues.contains { $0.ruleID == "PM-GAP-01" && $0.title.contains("Gap") })
+
+        building.billEntries = makeFullYearElectricBills(meter: "PM00209-00042119", gapInJuly: false, overlapInJuly: true)
+        let overlapIssues = EBEWERulesEngine.validateBuilding(building)
+        XCTAssertTrue(overlapIssues.contains { $0.ruleID == "PM-GAP-01" && $0.title.contains("Overlap") })
+    }
+
+    func testMandatoryWaterBlocker() {
+        var building = makeValidBaseBuilding()
+        building.enrolledLADWPWholeBuildingWaterSync = false
+        building.billEntries = makeFullYearElectricBills(meter: "PM00209-00042119", gapInJuly: false, overlapInJuly: false)
+
+        let issues = EBEWERulesEngine.validateBuilding(building)
+        XCTAssertTrue(issues.contains { $0.ruleID == "LA-WTR-01" && $0.severity == .blocker })
+    }
+
+    func testStrictEightDigitSoCalGasNaming() {
+        XCTAssertTrue(EBEWERulesEngine.isStrictEightDigitSoCalGasMeter("48291037"))
+        XCTAssertFalse(EBEWERulesEngine.isStrictEightDigitSoCalGasMeter("GAS-48291037"))
+        XCTAssertFalse(EBEWERulesEngine.isStrictEightDigitSoCalGasMeter("4829103"))
+
+        var building = makeValidBaseBuilding()
+        building.hasPhysicalGasMeter = true
+        building.billEntries.append(UtilityBillEntry(
+            serviceAccountNumber: "9001122334",
+            meterNumber: "SCG-48291037",
+            provider: .socalGas,
+            startDate: "2025-01-01",
+            endDate: "2025-12-31",
+            daysInPeriod: 365,
+            usage: 500,
+            unit: "therms",
+            multiplier: 1,
+            costUSD: 900,
+            isEstimated: false,
+            isExcludedSewerOrFire: false,
+            sourcePDFName: "gas.pdf"
+        ))
+        let issues = EBEWERulesEngine.validateBuilding(building)
+        XCTAssertTrue(issues.contains { $0.ruleID == "LA-GAS-08" && $0.severity == .blocker })
+    }
+
+    func testParkingScoreBlockerAndVacancyWarning() {
+        var building = makeValidBaseBuilding()
+        building.espmGrossSqFt = 50_000
+        building.useDetails.completelyEnclosedParkingSqFt = 55_000
+        building.useDetails.vacantGrossSqFt = 8_000
+
+        let issues = EBEWERulesEngine.validateBuilding(building)
+        XCTAssertTrue(issues.contains { $0.ruleID == "PM-PRK-01" && $0.severity == .scoreBlocker })
+        XCTAssertTrue(issues.contains { $0.ruleID == "PM-VAC-01" && $0.severity == .warning })
+    }
+
+    // MARK: - Helpers
+
+    private func makeValidBaseBuilding() -> EBEWEBuilding {
+        var building = EBEWEBuilding(
+            buildingName: "Wilshire Plaza Tower",
+            rawBuildingID: "T00021",
+            normalizedBuildingID: "999000000021",
+            address: "3500 Wilshire Blvd",
+            postalCode: "90010",
+            cbcGrossSqFt: 84_500,
+            espmGrossSqFt: 72_000
+        )
+        building.enrolledLADWPWholeBuildingWaterSync = true
+        building.useDetails.confirmedByUser = true
+        building.checklist.ladbsRegistrationFeePaid = true
+        building.checklist.espmWholeBuildingMetersAssociated = true
+        return building
+    }
+
+    private func makeFullYearElectricBills(
+        meter: String,
+        gapInJuly: Bool,
+        overlapInJuly: Bool
+    ) -> [UtilityBillEntry] {
+        let ranges: [(String, String)] = [
+            ("2025-01-01", "2025-02-06"),
+            ("2025-02-06", "2025-03-06"),
+            ("2025-03-06", "2025-04-06"),
+            ("2025-04-06", "2025-05-06"),
+            ("2025-05-06", "2025-06-06"),
+            ("2025-06-06", "2025-07-15"),
+            (gapInJuly ? "2025-07-27" : (overlapInJuly ? "2025-07-10" : "2025-07-15"), "2025-08-15"),
+            ("2025-08-15", "2025-09-15"),
+            ("2025-09-15", "2025-10-15"),
+            ("2025-10-15", "2025-11-15"),
+            ("2025-11-15", "2025-12-31"),
+        ]
+        return ranges.map { start, end in
+            UtilityBillEntry(
+                serviceAccountNumber: "5736850334",
+                meterNumber: meter,
+                provider: .ladwpElectric,
+                startDate: start,
+                endDate: end,
+                daysInPeriod: 31,
+                usage: 24_000,
+                unit: "kWh",
+                multiplier: 40,
+                costUSD: 4_800,
+                isEstimated: false,
+                isExcludedSewerOrFire: false,
+                sourcePDFName: "LADWP.pdf"
+            )
+        }
+    }
+}
