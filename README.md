@@ -1,29 +1,52 @@
-# Wattwalk
+# Wattwalk: Hybrid AI for LA EBEWE Phase I Benchmarking
 
-Field capture for commercial energy auditors, with hybrid AI: Apple's on-device model when it can do the job, Gemini in the cloud through Firebase AI Logic when it cannot. Built for #BuildHybridAI 2026.
+Wattwalk is a native iOS 27 field compliance app (paired with a thin Chrome `/judge` desktop filing desk) built for **#BuildHybridAI 2026**. It helps commercial energy auditors and building managers complete City of Los Angeles **EBEWE Phase I** annual benchmarking (LAMC 91.9701-91.9712) in subterranean utility vaults where cellular reception drops out, while enforcing a strict on-device privacy boundary for tenant lease and utility PII.
 
-## Why hybrid
+## For Judges (Fast Path)
 
-Auditors spend their day in basements, mechanical rooms and on roofs, where signal is weak or gone. The app keeps working on the device there and uses the cloud model when a task needs it and the network is back.
+- **Web Filing Desk (`/judge`):** Configured via Firebase Hosting (`firebase.json`, `web/`). Works immediately in local demo preview without credentials, or live-synced with iOS over Cloud Firestore when `web/.env.local` is configured.
+- **TestFlight Public Link (iOS 27):** Pending upload after physical device verification.
+- **YouTube Demo Video (<= 3 min):** Pending recording on physical iPhone.
+- **1-Tap Demo Flow Inside the iOS App:**
+  1. Launch Wattwalk and tap **Load 1-Tap LA Judge Demo Building** (`Wilshire Plaza Tower`, `T00021` -> `999000000021`, `84,500` CBC sq ft).
+  2. Toggle **Simulate Basement Offline** ON (or enable Airplane Mode). Scan the sample LADWP Electric (`PM00209-00042119`) and SoCalGas (`48291037`) plates using on-device Apple Vision + Foundation Models (`$0`).
+  3. Open **2B. Tenant Lease & CISR Privacy Gate**, load the sample lease with PII, and run **Redact On-Device**. Inspect the **Privacy Receipts** sheet (`0B Raw PII to Cloud`).
+  4. Turn **Simulate Basement Offline** OFF, generate the **10s Demo Video**, and run **gemini-4-neon Cross-Check** to surface **Go Back & Verify** cards with `MM:SS` timestamps and 1-tap fixes.
+  5. Open **3. Bills** and tap **Import Sample 6-Page PDF** to see `40x` CT multipliers, `SMALL + LARGE` compound water dials (`HCF = ccf`), `LASAN` Sewer/Fire exclusion, and the 17-rule DQC scorecard catching the intentional July billing gap.
 
-## How it uses Firebase AI Logic
+## Where Firebase AI Logic Is Called
 
-`App/HybridAI.swift` routes every request:
+| File & Line | Platform | API & Mode | Purpose |
+| --- | --- | --- | --- |
+| [`App/HybridAI.swift#L14-L15`](App/HybridAI.swift#L14-L15) | iOS 27 | `FirebaseAI.firebaseAI(backend: .googleAI(), useLimitedUseAppCheckTokens: true)` | App Check replay-protected Firebase AI Logic client |
+| [`App/HybridAI.swift#L246`](App/HybridAI.swift#L246) | iOS 27 | `firebaseAI.geminiLanguageModel(name:)` inside `LanguageModelSession` | Cloud escalation for low-confidence meter plate OCR (`PREFER_ON_DEVICE`) |
+| [`App/HybridAI.swift#L335`](App/HybridAI.swift#L335) | iOS 27 | `firebaseAI.geminiLanguageModel(name:)` inside `LanguageModelSession` | Cloud fallback for lobby hours & Property Use Details (`PREFER_ON_DEVICE`) |
+| [`App/CloudComplianceService.swift#L76`](App/CloudComplianceService.swift#L76) | iOS 27 | `firebaseAI.generativeModel(modelName:generationConfig:)` | `gemini-4-neon` walkthrough video + snapshot Cross-Check (`ONLY_IN_CLOUD`) |
+| [`App/CloudComplianceService.swift#L212`](App/CloudComplianceService.swift#L212) | iOS 27 | `firebaseAI.generativeModel(modelName:generationConfig:)` | Multi-page LADWP & SoCalGas PDF Service Account extraction (`ONLY_IN_CLOUD`) |
+| [`App/CloudComplianceService.swift#L302`](App/CloudComplianceService.swift#L302) | iOS 27 | `firebaseAI.templateGenerativeModel().generateContent(templateID:inputs:)` | Server Prompt Template DQC remediation (`prompts/ebewe-espm-dqc-audit-v1.md`) |
+| [`App/CloudComplianceService.swift#L333`](App/CloudComplianceService.swift#L333) | iOS 27 | `firebaseAI.generativeModel(modelName:)` | In-repo prompt fallback when server template is not provisioned |
+| [`web/src/services/hybridAI.ts#L43-L45`](web/src/services/hybridAI.ts#L43-L45) | Chrome Web | `getAI` + `getGenerativeModel(ai, { mode: InferenceMode.PREFER_ON_DEVICE })` | Chrome Gemini Nano 4 on-device brief with `gemini-4-neon` cloud fallback |
 
-- **On device:** Apple Foundation Models (`SystemLanguageModel`) through a `LanguageModelSession`.
-- **Cloud:** Firebase AI Logic's Gemini model (Gemini Developer API backend), passed into the same `LanguageModelSession`, so prompts and outputs are handled the same way.
-- **App Check** protects every cloud call (`App/WattwalkApp.swift`).
-- Each reply records which model answered and why the app fell back.
+## Why Hybrid AI Here
 
-## Run it
+- **Basement Connectivity Boundary (`PREFER_ON_DEVICE`):** Commercial utility rooms sit in 1970s subterranean concrete vaults with zero cellular signal. `Apple Vision` + `SystemLanguageModel.default` read meter plates and lobby schedules offline at `$0`, queuing ambiguous reads for cloud upgrade when signal returns.
+- **Tenant Privacy Gate (`ONLY_ON_DEVICE`):** [`App/PrivacyRedactor.swift`](App/PrivacyRedactor.swift) has zero Firebase AI or Storage imports. Deterministic regex scrubbing removes tenant names, phone numbers, emails, and account digits before `SystemLanguageModel.default` summarizes lease disclosure clauses, logging `0` bytes of raw PII sent to cloud.
+- **Multimodal Cloud & Governance (`ONLY_IN_CLOUD`):** [`App/CloudComplianceService.swift`](App/CloudComplianceService.swift) uses `gemini-4-neon` for walkthrough video/snapshot reconciliation, 6-page LADWP/SoCalGas PDF Service Account parsing (`40x` CT multipliers, `SMALL + LARGE` water dials, `LASAN` Sewer/Fire exclusion), and Server Prompt Template DQC remediation.
 
-Requirements: Xcode 27, iOS 27, [XcodeGen](https://github.com/yonaskolb/XcodeGen). The on-device model needs an iPhone with Apple Intelligence turned on.
+## Pre-Existing Work vs. Built Nov 27-30, 2026
 
-1. Create a Firebase project, enable Firebase AI Logic (Gemini Developer API) and App Check, and register an iOS app with bundle id `co.wattwalk.app.dev` (or change it in `project.yml`).
-2. Download `GoogleService-Info.plist` into `Config/`. It is git-ignored.
-3. `xcodegen generate`, then open `WattwalkHybrid.xcodeproj` and run the `Wattwalk` scheme.
-4. On first launch a Debug build prints an App Check debug token in the console. Add it in the Firebase console under App Check, Manage debug tokens.
+- **Pre-existing context:** Prior Wattwalk product planning and an initial `HybridAI` scaffold created on Nov 27, 2026.
+- **Built during #BuildHybridAI 2026 (Nov 27-30, 2026):** The complete 4-step LA EBEWE Phase I domain models, `T -> 999` ID normalizer, 9 exemption pathways, 17-rule `LA-*`/`PM-*` validator, `ONLY_ON_DEVICE` regex-first `PrivacyRedactor` + append-only `PrivacyReceipt` log, `gemini-4-neon` Walkthrough Video/Snapshot Cross-Check, multi-page LADWP/SoCalGas PDF parser, Server Prompt Template DQC remediation, synthetic LA fixtures (`DemoFixtures`), ESPM CSV/TSV/XML + LADBS 3-Gate PDF exporter, Firestore offline persistence + `NWPathMonitor` Wi-Fi queue, security rules, and Chrome Gemini Nano 4 `/judge` web companion.
+
+## Run It
+
+Requirements: Xcode 27.2+, iOS 27.0, [XcodeGen](https://github.com/yonaskolb/XcodeGen), and Node 20+ (for `web/`).
+
+1. Create a Firebase project, enable **Firebase AI Logic (Gemini Developer API)**, **App Check** (App Attest + Debug), **Anonymous Auth**, **Firestore**, **Remote Config**, and **Storage**.
+2. Download your iOS `GoogleService-Info.plist` into `Config/GoogleService-Info.plist` (git-ignored).
+3. Run `xcodegen generate`, open `WattwalkHybrid.xcodeproj`, and run the `Wattwalk` scheme. On first Debug launch, copy the App Check debug token from the Xcode console and register it in Firebase Console -> App Check -> Apps -> Manage debug tokens.
+4. For the web companion, copy `web/.env.example` to `web/.env.local`, fill in your Firebase Web App + reCAPTCHA v3 keys, and run `cd web && npm install && npm run dev`.
 
 ## License
 
-GNU Affero General Public License v3.0. See `LICENSE`.
+GNU Affero General Public License v3.0 (`AGPL-3.0`). See [`LICENSE`](LICENSE).

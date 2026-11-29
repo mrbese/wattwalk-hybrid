@@ -1,0 +1,11 @@
+# Wattwalk Test Matrix
+
+| Surface / Scenario | Expected Routing & Behavior | Verification Status |
+| --- | --- | --- |
+| **XCTest: `SmokeTests`** | `RemoteConfigService.defaultCloudModelName == "gemini-4-neon"`, template ID `ebewe-espm-dqc-audit-v1`, threshold `82`. | Automated (`xcodebuild test`) |
+| **XCTest: `EBEWERulesEngineTests`** | `T00021 -> 999000000021`, low-occupancy non-exemption warning, `0`-day shared LADWP read date pass vs gap/overlap blockers, `LA-WTR-01` mandatory water blocker, 8-digit SoCalGas naming, parking/vacancy checks, `PrivacyRedactor` zero-PII & `bytesSentToCloud == 0`, `DemoFixtures` & `ESPMExporter` outputs. | Automated (`xcodebuild test`) |
+| **iOS Simulator (iPhone 18 Pro)** | Full 4-step UI runs cleanly; `SystemLanguageModel.default` unavailable on Simulator, so meter scans and lobby extraction fall back deterministically to `Vision OCR + Regex` (offline/queued) or `gemini-4-neon` (online with App Check token). | Build + Unit Tests verified; interactive UI check pending device/simulator run |
+| **Physical iPhone (iOS 27, Apple Intelligence ON, Airplane Mode)** | `PREFER_ON_DEVICE` meter/lobby scans execute on `SystemLanguageModel.default` (`$0`); `ONLY_ON_DEVICE` lease redaction executes locally (`0B Raw PII to Cloud`); PDF imports queue locally (`Queued Offline`). | Pending Omer physical iPhone run + TestFlight Build 1 |
+| **Physical iPhone (Reconnect to Wi-Fi)** | `NWPathMonitor` / `Simulated Basement Offline` toggle triggers `BenchmarkStore.processWiFiQueue()`, upgrading queued meter scans and parsing queued PDFs via `gemini-4-neon`, syncing `buildings` + `privacyReceipts` to Firestore. | Pending physical iPhone + App Check debug token verification |
+| **Chrome Desktop Web (`/judge` with `web/.env.local`)** | Live Firestore `onSnapshot` portfolio from iOS; `InferenceMode.PREFER_ON_DEVICE` uses Chrome Gemini Nano 4 (`ON_DEVICE`) when downloaded, falling back transparently to `gemini-4-neon` (`IN_CLOUD`). | Production bundle verified (`npm run build`); live Chrome Nano check pending `.env.local` deploy |
+| **Non-Chrome / Unconfigured Web Preview** | Falls back cleanly to `IMMUTABLE_DEMO_BUILDING` (`Wilshire Plaza Tower`) and local preview brief without crashing; 1-click TSV copy & CSV download work standalone. | Verified (`tsc -b && vite build`) |
