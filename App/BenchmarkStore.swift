@@ -1,0 +1,636 @@
+import FirebaseAuth
+import FirebaseCore
+import FirebaseFirestore
+import Foundation
+import Network
+import Observation
+import OSLog
+
+/// Dual-persistence store: atomic local JSON + media files in Documents/ paired with
+/// Firestore offline persistence, live snapshot metadata tracking, and automatic Wi-Fi queue upgrades.
+@MainActor
+@Observable
+final class BenchmarkStore {
+    var buildings: [EBEWEBuilding] = []
+    var lastTelemetry: InferenceTelemetry?
+    var systemOnline: Bool = true
+    var simulateBasementOffline: Bool = false
+    var hasPendingFirestoreWrites: Bool = false
+    var activeWorkspaceCode: String = "la-ebewe-demo"
+    var isProcessingQueue: Bool = false
+    var statusMessage: String?
+
+    var isOnline: Bool {
+        systemOnline && !simulateBasementOffline
+    }
+
+    var totalQueuedItemsCount: Int {
+        buildings.reduce(0) { sum, building in
+            let queuedScans = building.meterScans.filter { $0.status != .done }.count
+            let queuedPDFs = building.queuedPDFs.filter { $0.status != .done }.count
+            return sum + queuedScans + queuedPDFs
+        }
+    }
+
+    private let logger = Logger(subsystem: "co.wattwalk", category: "benchmark-store")
+    private let pathMonitor = NWPathMonitor()
+    private let monitorQueue = DispatchQueue(label: "co.wattwalk.network-monitor")
+    private var firestoreListener: ListenerRegistration?
+    private var syncedReceiptIDs: Set<UUID> = []
+
+    private let encoder: JSONEncoder = {
+        let enc = JSONEncoder()
+        enc.outputFormatting = [.prettyPrinted, .sortedKeys]
+        enc.dateEncodingStrategy = .iso8601
+        return enc
+    }()
+
+    private let decoder: JSONDecoder = {
+        let dec = JSONDecoder()
+        dec.dateDecodingStrategy = .iso8601
+        return dec
+    }()
+
+    init(startMonitors: Bool = true) {
+        loadLocalBuildings()
+        if startMonitors {
+            startNetworkMonitor()
+            attachFirestoreListener()
+        }
+    }
+
+    // MARK: - Connectivity & Basement Offline Simulation
+
+    func setSimulateBasementOffline(_ offline: Bool) async {
+        simulateBasementOffline = offline
+        if FirebaseApp.app() != nil {
+            if offline {
+                try? await Firestore.firestore().disableNetwork()
+                statusMessage = "Simulated Basement Offline: Apple FM + local rules active; Firestore writes queued."
+            } else {
+                try? await Firestore.firestore().enableNetwork()
+                statusMessage = "Back online: syncing Firestore writes and upgrading queued captures."
+                await processWiFiQueue()
+            }
+        } else if !offline {
+            await processWiFiQueue()
+        }
+    }
+
+    func setWorkspaceCode(_ code: String) {
+        let trimmed = code.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed != activeWorkspaceCode else { return }
+        activeWorkspaceCode = trimmed
+        attachFirestoreListener()
+    }
+
+    // MARK: - Building Lifecycle & Demo
+
+    @discardableResult
+    func loadJudgeDemoBuilding() -> EBEWEBuilding {
+        let uid = FirebaseApp.app() != nil ? (Auth.auth().currentUser?.uid ?? "local") : "local"
+        var demo = DemoFixtures.makeJudgeDemoBuilding(
+            ownerUid: uid,
+            workspaceCode: activeWorkspaceCode
+        )
+        recomputeCounts(for: &demo)
+
+        if let idx = buildings.firstIndex(where: { $0.normalizedBuildingID == demo.normalizedBuildingID && $0.buildingName == demo.buildingName }) {
+            buildings[idx] = demo
+        } else {
+            buildings.insert(demo, at: 0)
+        }
+        saveLocalBuildings()
+        syncBuildingToFirestore(demo)
+        statusMessage = "Loaded Judge Demo: \(demo.buildingName) (\(demo.normalizedBuildingID))."
+        return demo
+    }
+
+    @discardableResult
+    func createBuilding(
+        name: String,
+        rawID: String,
+        address: String,
+        postalCode: String,
+        ownership: OwnershipClassification,
+        primaryType: PrimaryPropertyType,
+        cbcSqFt: Int,
+        espmSqFt: Int,
+        yearBuilt: Int,
+        hasPhysicalGasMeter: Bool
+    ) -> EBEWEBuilding {
+        let norm = EBEWERulesEngine.normalizeBuildingID(rawID)
+        let uid = FirebaseApp.app() != nil ? (Auth.auth().currentUser?.uid ?? "local") : "local"
+        var building = EBEWEBuilding(
+            ownerUid: uid,
+            workspaceCode: activeWorkspaceCode,
+            reportingYear: 2025,
+            buildingName: name.trimmingCharacters(in: .whitespacesAndNewlines),
+            rawBuildingID: rawID.trimmingCharacters(in: .whitespacesAndNewlines),
+            normalizedBuildingID: norm.normalizedID,
+            address: address.trimmingCharacters(in: .whitespacesAndNewlines),
+            postalCode: postalCode.trimmingCharacters(in: .whitespacesAndNewlines),
+            ownership: ownership,
+            primaryType: primaryType,
+            cbcGrossSqFt: cbcSqFt,
+            espmGrossSqFt: espmSqFt,
+            yearBuilt: yearBuilt,
+            hasPhysicalGasMeter: hasPhysicalGasMeter
+        )
+        recomputeCounts(for: &building)
+        buildings.insert(building, at: 0)
+        saveLocalBuildings()
+        syncBuildingToFirestore(building)
+        return building
+    }
+
+    func updateBuilding(_ building: EBEWEBuilding) {
+        guard let idx = buildings.firstIndex(where: { $0.id == building.id }) else { return }
+        var updated = building
+        updated.updatedAt = Date()
+        updated.updatedByPlatform = "ios"
+        updated.workspaceCode = activeWorkspaceCode
+        updated.normalizedBuildingID = EBEWERulesEngine.normalizeBuildingID(updated.rawBuildingID).normalizedID
+        recomputeCounts(for: &updated)
+        buildings[idx] = updated
+        saveLocalBuildings()
+        syncBuildingToFirestore(updated)
+    }
+
+    func deleteBuildings(at offsets: IndexSet) {
+        buildings.remove(atOffsets: offsets)
+        saveLocalBuildings()
+    }
+
+    func validationIssues(for building: EBEWEBuilding) -> [ValidationIssue] {
+        EBEWERulesEngine.validateBuilding(building)
+    }
+
+    // MARK: - Step 2A: Basement Meter Scan & Lobby Use Details
+
+    func captureMeterScan(
+        buildingID: UUID,
+        imageData: Data,
+        locationNote: String
+    ) async {
+        guard let idx = buildings.firstIndex(where: { $0.id == buildingID }) else { return }
+        let filename = "meter-\(UUID().uuidString).jpg"
+        saveMediaData(imageData, filename: filename)
+
+        let output = await HybridAI.scanMeterPlate(
+            imageData: imageData,
+            locationNote: locationNote,
+            isOnline: isOnline
+        )
+
+        let scan = PhysicalMeterScan(
+            provider: output.provider,
+            meterSerialNumber: output.meterSerialNumber,
+            locationNote: locationNote,
+            photoFilename: filename,
+            ocrText: output.ocrText,
+            confidencePercent: output.confidencePercent,
+            status: output.status,
+            telemetry: output.telemetry
+        )
+
+        buildings[idx].meterScans.append(scan)
+        lastTelemetry = output.telemetry
+        updateBuilding(buildings[idx])
+    }
+
+    func extractUseDetails(
+        buildingID: UUID,
+        note: String,
+        lobbyPhotoData: Data?
+    ) async {
+        guard let idx = buildings.firstIndex(where: { $0.id == buildingID }) else { return }
+        let propertyType = buildings[idx].primaryType
+        let output = await HybridAI.extractWalkthroughUseDetails(
+            note: note,
+            lobbyPhotoData: lobbyPhotoData,
+            propertyType: propertyType,
+            isOnline: isOnline
+        )
+
+        var merged = buildings[idx].useDetails
+        if output.details.weeklyOperatingHours > 0 {
+            merged.weeklyOperatingHours = output.details.weeklyOperatingHours
+        }
+        if output.details.numberOfComputers > 0 {
+            merged.numberOfComputers = output.details.numberOfComputers
+        }
+        if output.details.workersOnMainShift > 0 {
+            merged.workersOnMainShift = output.details.workersOnMainShift
+        }
+        if output.details.commercialRefrigerationUnits > 0 {
+            merged.commercialRefrigerationUnits = output.details.commercialRefrigerationUnits
+        }
+        if output.details.walkInCoolerCount > 0 {
+            merged.walkInCoolerCount = output.details.walkInCoolerCount
+        }
+        if output.details.vacantGrossSqFt > 0 {
+            merged.vacantGrossSqFt = output.details.vacantGrossSqFt
+        }
+        if !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            merged.walkthroughNote = note
+        }
+        merged.confirmedByUser = true
+
+        buildings[idx].useDetails = merged
+        lastTelemetry = output.telemetry
+        updateBuilding(buildings[idx])
+    }
+
+    // MARK: - Step 2B: Strict ONLY_ON_DEVICE Tenant Privacy Gate
+
+    func redactTenantDocument(
+        buildingID: UUID,
+        rawText: String,
+        documentLabel: String
+    ) async {
+        guard let idx = buildings.firstIndex(where: { $0.id == buildingID }) else { return }
+        let receipt = await PrivacyRedactor.redactAndSummarize(
+            rawText: rawText,
+            documentLabel: documentLabel,
+            buildingId: buildingID,
+            workspaceCode: buildings[idx].workspaceCode
+        )
+
+        buildings[idx].privacyReceipts.insert(receipt, at: 0)
+        lastTelemetry = receipt.telemetry
+        updateBuilding(buildings[idx])
+        syncPrivacyReceiptToFirestore(receipt)
+    }
+
+    // MARK: - Step 2C: Walkthrough Video & Snapshot Cloud Cross-Check
+
+    func attachWalkthroughVideo(buildingID: UUID, sourceURL: URL) {
+        guard let idx = buildings.firstIndex(where: { $0.id == buildingID }) else { return }
+        let filename = "walkthrough-\(UUID().uuidString).mp4"
+        if let data = try? Data(contentsOf: sourceURL) {
+            saveMediaData(data, filename: filename)
+            buildings[idx].recordedVideoFilename = filename
+            updateBuilding(buildings[idx])
+            statusMessage = "Attached walkthrough video (\(filename))."
+        }
+    }
+
+    func runWalkthroughCrossCheck(buildingID: UUID) async {
+        guard let idx = buildings.firstIndex(where: { $0.id == buildingID }) else { return }
+        guard isOnline else {
+            statusMessage = "Offline: reconnect to Wi-Fi or turn off Simulated Basement Offline to run gemini-4-neon Cross-Check."
+            return
+        }
+
+        let building = buildings[idx]
+        let videoURL = building.recordedVideoFilename.map { mediaURL(filename: $0) }
+        let jpegs = building.meterScans.compactMap { scan -> Data? in
+            guard let name = scan.photoFilename else { return nil }
+            return loadMediaData(filename: name)
+        }
+
+        do {
+            let audit = try await CloudComplianceService.runWalkthroughCrossCheck(
+                building: building,
+                videoURL: videoURL,
+                snapshotJPEGs: jpegs
+            )
+            buildings[idx].crossCheckAudit = audit
+            lastTelemetry = audit.telemetry
+            updateBuilding(buildings[idx])
+        } catch {
+            statusMessage = "Cross-Check failed: \(error.localizedDescription)"
+        }
+    }
+
+    func applyCrossCheckFinding(buildingID: UUID, findingID: UUID) {
+        guard let bIdx = buildings.firstIndex(where: { $0.id == buildingID }),
+              var audit = buildings[bIdx].crossCheckAudit,
+              let fIdx = audit.findings.firstIndex(where: { $0.id == findingID })
+        else { return }
+
+        let finding = audit.findings[fIdx]
+        let key = finding.recommendedFieldKey ?? ""
+        let val = finding.recommendedValue?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+
+        switch key {
+        case "add_water_meter", "add_electric_meter", "add_gas_meter":
+            let provider: MeterUtilityProvider
+            if key == "add_water_meter" {
+                provider = .ladwpWater
+            } else if key == "add_gas_meter" {
+                provider = .socalGas
+            } else {
+                provider = .ladwpElectric
+            }
+            let serial = val.isEmpty ? "90126258" : val
+            if !buildings[bIdx].meterScans.contains(where: { $0.meterSerialNumber == serial }) {
+                let scan = PhysicalMeterScan(
+                    provider: provider,
+                    meterSerialNumber: serial,
+                    locationNote: "Added from Walkthrough Cross-Check (\(finding.videoTimestamp ?? "video"))",
+                    photoFilename: nil,
+                    ocrText: nil,
+                    confidencePercent: 95,
+                    status: .done,
+                    telemetry: audit.telemetry
+                )
+                buildings[bIdx].meterScans.append(scan)
+            }
+        case "weeklyOperatingHours":
+            if let num = Double(val) {
+                buildings[bIdx].useDetails.weeklyOperatingHours = num
+            }
+        case "numberOfComputers":
+            if let num = Int(val) {
+                buildings[bIdx].useDetails.numberOfComputers = max(buildings[bIdx].useDetails.numberOfComputers, num)
+            }
+        case "commercialRefrigerationUnits":
+            if let num = Int(val) {
+                buildings[bIdx].useDetails.commercialRefrigerationUnits = num
+            }
+        case "walkInCoolerCount":
+            if let num = Int(val) {
+                buildings[bIdx].useDetails.walkInCoolerCount = num
+            }
+        default:
+            break
+        }
+
+        audit.findings[fIdx].applied = true
+        buildings[bIdx].crossCheckAudit = audit
+        updateBuilding(buildings[bIdx])
+    }
+
+    // MARK: - Step 3: Multi-Page PDF Bills & DQC Remediation
+
+    func importPDFBill(buildingID: UUID, pdfData: Data, filename: String) async {
+        guard let idx = buildings.firstIndex(where: { $0.id == buildingID }) else { return }
+        let localName = "bill-\(UUID().uuidString)-\(filename)"
+        saveMediaData(pdfData, filename: localName)
+
+        if !isOnline || FirebaseApp.app() == nil {
+            let queued = QueuedPDFImport(
+                filename: filename,
+                localFilename: localName,
+                status: .queuedForCloud,
+                lastError: isOnline ? "Firebase not configured" : "Captured offline; queued for gemini-4-neon PDF OCR"
+            )
+            buildings[idx].queuedPDFs.append(queued)
+            lastTelemetry = InferenceTelemetry(
+                taskName: "Multi-Page Bill PDF OCR",
+                routingMode: .onlyInCloud,
+                engine: .queuedOffline,
+                modelName: RemoteConfigService.shared.cloudModelName,
+                latencyMs: 1,
+                costLabel: "$0",
+                fallbackReason: queued.lastError,
+                upgradedFromLocal: false
+            )
+            updateBuilding(buildings[idx])
+            return
+        }
+
+        do {
+            let result = try await CloudComplianceService.parseUtilityBillPDF(pdfData: pdfData, filename: filename)
+            buildings[idx].billEntries.removeAll { $0.sourcePDFName == filename }
+            buildings[idx].billEntries.append(contentsOf: result.entries)
+            lastTelemetry = result.telemetry
+            updateBuilding(buildings[idx])
+        } catch {
+            let queued = QueuedPDFImport(
+                filename: filename,
+                localFilename: localName,
+                status: .queuedForCloud,
+                lastError: error.localizedDescription
+            )
+            buildings[idx].queuedPDFs.append(queued)
+            updateBuilding(buildings[idx])
+            statusMessage = "PDF queued after error: \(error.localizedDescription)"
+        }
+    }
+
+    func runDQCRemediation(buildingID: UUID) async {
+        guard let idx = buildings.firstIndex(where: { $0.id == buildingID }) else { return }
+        guard isOnline else {
+            statusMessage = "Offline: DQC rules ran locally; reconnect to generate Server Template AI remediation."
+            return
+        }
+        let building = buildings[idx]
+        let issues = EBEWERulesEngine.validateBuilding(building)
+        do {
+            let remediation = try await CloudComplianceService.runDQCRemediationAudit(
+                building: building,
+                issues: issues
+            )
+            buildings[idx].dqcAIRemediation = remediation
+            lastTelemetry = remediation.telemetry
+            updateBuilding(buildings[idx])
+        } catch {
+            statusMessage = "DQC AI remediation failed: \(error.localizedDescription)"
+        }
+    }
+
+    // MARK: - Automatic Wi-Fi Queue Upgrade
+
+    func processWiFiQueue() async {
+        guard isOnline, FirebaseApp.app() != nil, !isProcessingQueue else { return }
+        isProcessingQueue = true
+        defer { isProcessingQueue = false }
+
+        for bIdx in buildings.indices {
+            var modified = false
+
+            // 1. Upgrade queued meter scans
+            for sIdx in buildings[bIdx].meterScans.indices {
+                guard buildings[bIdx].meterScans[sIdx].status == .queuedForCloud,
+                      let photoFilename = buildings[bIdx].meterScans[sIdx].photoFilename,
+                      let jpegData = loadMediaData(filename: photoFilename)
+                else { continue }
+
+                buildings[bIdx].meterScans[sIdx].status = .upgrading
+                let note = buildings[bIdx].meterScans[sIdx].locationNote
+                let output = await HybridAI.scanMeterPlate(
+                    imageData: jpegData,
+                    locationNote: note,
+                    isOnline: true
+                )
+
+                var upgradedTelemetry = output.telemetry
+                upgradedTelemetry.upgradedFromLocal = true
+                buildings[bIdx].meterScans[sIdx].provider = output.provider
+                buildings[bIdx].meterScans[sIdx].meterSerialNumber = output.meterSerialNumber
+                buildings[bIdx].meterScans[sIdx].confidencePercent = output.confidencePercent
+                buildings[bIdx].meterScans[sIdx].status = .done
+                buildings[bIdx].meterScans[sIdx].telemetry = upgradedTelemetry
+                lastTelemetry = upgradedTelemetry
+                modified = true
+            }
+
+            // 2. Process queued multi-page PDF bills
+            for pIdx in buildings[bIdx].queuedPDFs.indices {
+                guard buildings[bIdx].queuedPDFs[pIdx].status == .queuedForCloud else { continue }
+                let queued = buildings[bIdx].queuedPDFs[pIdx]
+                guard let pdfData = loadMediaData(filename: queued.localFilename) else { continue }
+
+                buildings[bIdx].queuedPDFs[pIdx].status = .upgrading
+                do {
+                    let result = try await CloudComplianceService.parseUtilityBillPDF(
+                        pdfData: pdfData,
+                        filename: queued.filename
+                    )
+                    buildings[bIdx].billEntries.removeAll { $0.sourcePDFName == queued.filename }
+                    buildings[bIdx].billEntries.append(contentsOf: result.entries)
+                    buildings[bIdx].queuedPDFs[pIdx].status = .done
+                    buildings[bIdx].queuedPDFs[pIdx].lastError = nil
+                    lastTelemetry = result.telemetry
+                    modified = true
+                } catch {
+                    buildings[bIdx].queuedPDFs[pIdx].status = .queuedForCloud
+                    buildings[bIdx].queuedPDFs[pIdx].lastError = error.localizedDescription
+                }
+            }
+
+            if modified {
+                updateBuilding(buildings[bIdx])
+            }
+        }
+    }
+
+    // MARK: - Media & Local File Persistence
+
+    func mediaURL(filename: String) -> URL {
+        mediaDirectory.appendingPathComponent(filename)
+    }
+
+    func loadMediaData(filename: String) -> Data? {
+        try? Data(contentsOf: mediaURL(filename: filename))
+    }
+
+    private func saveMediaData(_ data: Data, filename: String) {
+        do {
+            try FileManager.default.createDirectory(at: mediaDirectory, withIntermediateDirectories: true)
+            try data.write(to: mediaURL(filename: filename), options: [.atomic])
+        } catch {
+            logger.error("Failed to save media \(filename, privacy: .public): \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    private var documentsDirectory: URL {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+    }
+
+    private var buildingsFileURL: URL {
+        documentsDirectory.appendingPathComponent("ebewe_buildings.json")
+    }
+
+    private var mediaDirectory: URL {
+        documentsDirectory.appendingPathComponent("media", isDirectory: true)
+    }
+
+    private func loadLocalBuildings() {
+        guard FileManager.default.fileExists(atPath: buildingsFileURL.path) else { return }
+        do {
+            let data = try Data(contentsOf: buildingsFileURL)
+            buildings = try decoder.decode([EBEWEBuilding].self, from: data)
+        } catch {
+            logger.error("Failed to load local buildings: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    private func saveLocalBuildings() {
+        do {
+            let data = try encoder.encode(buildings)
+            try data.write(to: buildingsFileURL, options: [.atomic])
+        } catch {
+            logger.error("Failed to save local buildings: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    private func recomputeCounts(for building: inout EBEWEBuilding) {
+        let issues = EBEWERulesEngine.validateBuilding(building)
+        building.blockerCount = issues.filter { $0.severity.isBlockerLike }.count
+        building.warningCount = issues.filter { $0.severity == .warning }.count
+    }
+
+    // MARK: - Firestore Sync & Real-Time Metadata
+
+    private func syncBuildingToFirestore(_ building: EBEWEBuilding) {
+        guard FirebaseApp.app() != nil, !building.isImmutableDemo else { return }
+        guard let dict = encodeDictionary(building) else { return }
+
+        Firestore.firestore()
+            .collection("buildings")
+            .document(building.id.uuidString)
+            .setData(dict, merge: true) { [weak self] error in
+                if let error {
+                    Task { @MainActor in
+                        self?.logger.info("Firestore building sync queued/failed: \(error.localizedDescription, privacy: .public)")
+                    }
+                }
+            }
+    }
+
+    private func syncPrivacyReceiptToFirestore(_ receipt: PrivacyReceipt) {
+        guard FirebaseApp.app() != nil, !syncedReceiptIDs.contains(receipt.id) else { return }
+        guard let dict = encodeDictionary(receipt) else { return }
+        syncedReceiptIDs.insert(receipt.id)
+
+        Firestore.firestore()
+            .collection("privacyReceipts")
+            .document(receipt.id.uuidString)
+            .setData(dict, merge: false) { [weak self] error in
+                if let error {
+                    Task { @MainActor in
+                        self?.syncedReceiptIDs.remove(receipt.id)
+                        self?.logger.info("Firestore privacy receipt sync failed: \(error.localizedDescription, privacy: .public)")
+                    }
+                }
+            }
+    }
+
+    private func attachFirestoreListener() {
+        firestoreListener?.remove()
+        guard FirebaseApp.app() != nil else { return }
+
+        firestoreListener = Firestore.firestore()
+            .collection("buildings")
+            .whereField("workspaceCode", isEqualTo: activeWorkspaceCode)
+            .addSnapshotListener(includeMetadataChanges: true) { [weak self] snapshot, error in
+                guard let self, let snapshot else {
+                    if let error {
+                        Task { @MainActor in
+                            self?.logger.info("Firestore listener error: \(error.localizedDescription, privacy: .public)")
+                        }
+                    }
+                    return
+                }
+                Task { @MainActor in
+                    self.hasPendingFirestoreWrites = snapshot.metadata.hasPendingWrites
+                }
+            }
+    }
+
+    private func encodeDictionary<T: Encodable>(_ value: T) -> [String: Any]? {
+        guard let data = try? encoder.encode(value),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        else { return nil }
+        return json
+    }
+
+    private func startNetworkMonitor() {
+        pathMonitor.pathUpdateHandler = { [weak self] path in
+            let online = (path.status == .satisfied)
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                let wasOffline = !self.systemOnline
+                self.systemOnline = online
+                if wasOffline && online && !self.simulateBasementOffline {
+                    await self.processWiFiQueue()
+                }
+            }
+        }
+        pathMonitor.start(queue: monitorQueue)
+    }
+}
