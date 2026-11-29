@@ -89,6 +89,38 @@ final class EBEWERulesEngineTests: XCTestCase {
         XCTAssertTrue(issues.contains { $0.ruleID == "PM-VAC-01" && $0.severity == .warning })
     }
 
+    @MainActor
+    func testPrivacyRedactorScrubsAllPIIAndSendsZeroCloudBytes() async {
+        let rawLease = """
+        Tenant: Jane Doe
+        Contact Phone: (213) 555-0199
+        Email: jdoe@tenant-example.com
+        Account #573-685-9912
+        Section 14.3: Owner is granted annual utility consumption disclosure rights for LA EBEWE benchmarking.
+        CISR [X] EPA Benchmarking
+        """
+
+        let receipt = await PrivacyRedactor.redactAndSummarize(
+            rawText: rawLease,
+            documentLabel: "Suite 400 Tenant Lease Utility Clause",
+            buildingId: UUID(),
+            workspaceCode: "la-ebewe-demo"
+        )
+
+        XCTAssertEqual(receipt.bytesSentToCloud, 0)
+        XCTAssertEqual(receipt.telemetry.routingMode, .onlyOnDevice)
+        XCTAssertGreaterThanOrEqual(receipt.scrubbedNamesCount, 1)
+        XCTAssertGreaterThanOrEqual(receipt.scrubbedPhonesCount, 1)
+        XCTAssertGreaterThanOrEqual(receipt.scrubbedEmailsCount, 1)
+        XCTAssertGreaterThanOrEqual(receipt.scrubbedAccountDigitsCount, 1)
+        XCTAssertFalse(receipt.redactedSummary.contains("Jane Doe"))
+        XCTAssertFalse(receipt.redactedSummary.contains("555-0199"))
+        XCTAssertFalse(receipt.redactedSummary.contains("jdoe@tenant-example.com"))
+        XCTAssertFalse(receipt.redactedSummary.contains("573-685-9912"))
+        XCTAssertTrue(receipt.hasUtilityDisclosureLeaseClause)
+        XCTAssertTrue(receipt.cisrEPABenchmarkingChecked)
+    }
+
     // MARK: - Helpers
 
     private func makeValidBaseBuilding() -> EBEWEBuilding {
