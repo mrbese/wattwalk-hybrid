@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.tsx","./src/vite-env.d.ts","./src/data/demobuilding.ts","./src/services/espmexport.ts","./src/services/firebase.ts","./src/services/hybridai.ts","./src/types/ebewe.ts"],"version":"5.9.3"}
