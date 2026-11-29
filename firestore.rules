@@ -1,0 +1,16 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /buildings/{buildingId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null;
+      allow update, delete: if request.auth != null && resource.data.isImmutableDemo != true;
+    }
+
+    match /privacyReceipts/{receiptId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null && request.resource.data.bytesSentToCloud == 0;
+      allow update, delete: if false;
+    }
+  }
+}
