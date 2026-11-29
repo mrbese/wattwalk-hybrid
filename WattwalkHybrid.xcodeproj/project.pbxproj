@@ -397,7 +397,7 @@
 				INFOPLIST_KEY_NSCameraUsageDescription = "Wattwalk uses the camera to scan utility meter nameplates, lobby signage, and walkthrough videos for LA EBEWE benchmarking.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Wattwalk uses your photo library to attach meter nameplates, lobby signage, and walkthrough videos for LA EBEWE benchmarking.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -507,7 +507,7 @@
 				INFOPLIST_KEY_NSCameraUsageDescription = "Wattwalk uses the camera to scan utility meter nameplates, lobby signage, and walkthrough videos for LA EBEWE benchmarking.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Wattwalk uses your photo library to attach meter nameplates, lobby signage, and walkthrough videos for LA EBEWE benchmarking.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",

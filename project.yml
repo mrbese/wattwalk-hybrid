@@ -34,7 +34,7 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Wattwalk
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
-        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
         INFOPLIST_KEY_NSCameraUsageDescription: "Wattwalk uses the camera to scan utility meter nameplates, lobby signage, and walkthrough videos for LA EBEWE benchmarking."
         INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "Wattwalk uses your photo library to attach meter nameplates, lobby signage, and walkthrough videos for LA EBEWE benchmarking."
