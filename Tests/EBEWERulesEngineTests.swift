@@ -121,6 +121,29 @@ final class EBEWERulesEngineTests: XCTestCase {
         XCTAssertTrue(receipt.cisrEPABenchmarkingChecked)
     }
 
+    func testDemoFixturesAndESPMExporterProduceValidOutputs() async throws {
+        let building = DemoFixtures.makeJudgeDemoBuilding()
+        XCTAssertEqual(building.normalizedBuildingID, "999000000021")
+        XCTAssertFalse(DemoFixtures.makeLADWPElectricPlateJPEG().isEmpty)
+        XCTAssertFalse(DemoFixtures.makeSoCalGasPlateJPEG().isEmpty)
+        XCTAssertFalse(DemoFixtures.makeLobbyHoursSignJPEG().isEmpty)
+        XCTAssertFalse(DemoFixtures.makeSampleLADWPAndSoCalGasPDF().isEmpty)
+
+        let videoURL = try await DemoFixtures.makeSampleWalkthroughVideoURL()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: videoURL.path))
+        try? FileManager.default.removeItem(at: videoURL)
+
+        let csv = ESPMExporter.generatePropertySetupCSV(for: building)
+        XCTAssertTrue(csv.contains("999000000021"))
+        XCTAssertTrue(csv.contains("Wilshire Plaza Tower"))
+
+        let xml = ESPMExporter.generateESPMv27XMLPreview(for: building)
+        XCTAssertTrue(xml.contains("<additionalIdentifierType id=\"Los Angeles Building ID\" />"))
+
+        let checklistPDF = ESPMExporter.generateLADBSChecklistPDF(for: building, issues: [])
+        XCTAssertFalse(checklistPDF.isEmpty)
+    }
+
     // MARK: - Helpers
 
     private func makeValidBaseBuilding() -> EBEWEBuilding {
