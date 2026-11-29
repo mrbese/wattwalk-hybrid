@@ -34,6 +34,7 @@
 		C73893C66CE4A5224B6580DD /* Step1IntakeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69884BEE7EECD205A7C6D410 /* Step1IntakeView.swift */; };
 		C7C883ACEB35A12C83EA3E4F /* SourceBadge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C9391E7EB215FEB5C755B72 /* SourceBadge.swift */; };
 		E55CA6E9A04C92E36282A0E7 /* BenchmarkStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F558B1CC95B497D9125D4DF /* BenchmarkStore.swift */; };
+		F087EFCD907914E6D7F4D29C /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = FAC66E5852F829736CE95063 /* Assets.xcassets */; };
 		F7F53AB489EF528F36CB3D84 /* DemoFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF1B29F08D39423F191A6C6F /* DemoFixtures.swift */; };
 		F9AFEE61E7816F4154D34621 /* BuildingWorkspaceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD8962235F104D99AFE2B720 /* BuildingWorkspaceView.swift */; };
 /* End PBXBuildFile section */
@@ -73,6 +74,7 @@
 		CD8962235F104D99AFE2B720 /* BuildingWorkspaceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuildingWorkspaceView.swift; sourceTree = "<group>"; };
 		DABE7CDF2E09419802C2DB58 /* Prompts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Prompts.swift; sourceTree = "<group>"; };
 		DF1B29F08D39423F191A6C6F /* DemoFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoFixtures.swift; sourceTree = "<group>"; };
+		FAC66E5852F829736CE95063 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -105,6 +107,7 @@
 		3C68953E7176329E64EBDB94 /* App */ = {
 			isa = PBXGroup;
 			children = (
+				FAC66E5852F829736CE95063 /* Assets.xcassets */,
 				7F558B1CC95B497D9125D4DF /* BenchmarkStore.swift */,
 				3CA1B3EEA934723305613FFE /* BuildingsHomeView.swift */,
 				CD8962235F104D99AFE2B720 /* BuildingWorkspaceView.swift */,
@@ -249,6 +252,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				F087EFCD907914E6D7F4D29C /* Assets.xcassets in Resources */,
 				5D4FA65EDF9AD7DB5C6846B9 /* GoogleService-Info.plist in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
