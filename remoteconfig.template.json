@@ -1,0 +1,53 @@
+{
+  "parameters": {
+    "cloud_model_name": {
+      "defaultValue": {
+        "value": "gemini-4-neon"
+      },
+      "description": "Cloud Gemini model used by Firebase AI Logic across iOS and Web.",
+      "valueType": "STRING"
+    },
+    "dqc_server_template_id": {
+      "defaultValue": {
+        "value": "ebewe-espm-dqc-audit-v1"
+      },
+      "description": "Firebase AI Logic Server Prompt Template ID for LA EBEWE DQC remediation.",
+      "valueType": "STRING"
+    },
+    "local_confidence_threshold": {
+      "defaultValue": {
+        "value": "82"
+      },
+      "description": "Minimum on-device meter OCR confidence percent before escalating to cloud.",
+      "valueType": "NUMBER"
+    },
+    "note_prompt_variant": {
+      "defaultValue": {
+        "value": "default"
+      },
+      "description": "Prompt variant for lobby hours and Property Use Details extraction.",
+      "valueType": "STRING"
+    },
+    "photo_prompt_variant": {
+      "defaultValue": {
+        "value": "default"
+      },
+      "description": "Prompt variant for basement meter plate extraction.",
+      "valueType": "STRING"
+    },
+    "pdf_prompt_variant": {
+      "defaultValue": {
+        "value": "default"
+      },
+      "description": "Prompt variant for multi-page LADWP and SoCalGas PDF extraction.",
+      "valueType": "STRING"
+    },
+    "summary_prompt_variant": {
+      "defaultValue": {
+        "value": "default"
+      },
+      "description": "Prompt variant for compliance summary generation.",
+      "valueType": "STRING"
+    }
+  }
+}

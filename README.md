@@ -4,7 +4,7 @@ Wattwalk is a native iOS 27 field compliance app (paired with a thin Chrome `/ju
 
 ## For Judges (Fast Path)
 
-- **Web Filing Desk (`/judge`):** Configured via Firebase Hosting (`firebase.json`, `web/`). Works immediately in local demo preview without credentials, or live-synced with iOS over Cloud Firestore when `web/.env.local` is configured.
+- **Web Filing Desk (`/judge`):** Live at `https://fb-ailogic26vrt-3291.web.app/judge` (Firebase Hosting from `web/`, synced with iOS over Cloud Firestore). Also runs in local demo preview without credentials when cloned.
 - **TestFlight Public Link (iOS 27):** Pending upload after physical device verification.
 - **YouTube Demo Video (<= 3 min):** Pending recording on physical iPhone.
 - **1-Tap Demo Flow Inside the iOS App:**
