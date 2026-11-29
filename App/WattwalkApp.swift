@@ -8,11 +8,11 @@ import SwiftUI
 @main
 struct WattwalkApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    @State private var store = WalkStore()
+    @State private var store = BenchmarkStore()
 
     var body: some Scene {
         WindowGroup {
-            WalksHomeView(store: store)
+            BuildingsHomeView(store: store)
         }
     }
 }

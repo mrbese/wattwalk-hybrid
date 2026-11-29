@@ -7,30 +7,35 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		05623BC0FDA5EF7856ED8773 /* SampleNameplate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21B6E3466FBFF4C8CCA89F2E /* SampleNameplate.swift */; };
 		13AA3CCDA62F1F71D933B7FD /* HybridAI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 154F1C01BB3384679EDB59A6 /* HybridAI.swift */; };
 		1739AE94A7AB83937074D2A7 /* Prompts.swift in Sources */ = {isa = PBXBuildFile; fileRef = DABE7CDF2E09419802C2DB58 /* Prompts.swift */; };
 		1F1E62A6DCF60F5BF3754028 /* FirebaseAILogic in Frameworks */ = {isa = PBXBuildFile; productRef = 78FFE59245201844F7838286 /* FirebaseAILogic */; };
 		1FAC45FBADDC26127BC63163 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = B5540F8E191E0AA2F534EFA7 /* FirebaseCore */; };
+		29A72F5A633BA9DDE606A608 /* Step3BillsAndDQCView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC6CAE767F505164E5D6C5F8 /* Step3BillsAndDQCView.swift */; };
 		2B6F54A60C819AB71FECC283 /* LocalOCR.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10F398293893F00702723DA /* LocalOCR.swift */; };
-		2BDD628EC6AD307C7F3D8D51 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 673E6E38F74B3675A4D0740A /* Models.swift */; };
 		2D870A99881030F51F89BFED /* FirebaseStorage in Frameworks */ = {isa = PBXBuildFile; productRef = 51C2A5E845A1EBD27618A0ED /* FirebaseStorage */; };
+		302FF385104412B344584DD0 /* ESPMExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5129918C5BA2A57767518551 /* ESPMExporter.swift */; };
 		3038C932CEC8D6432741DB3A /* WattwalkApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FB815EAF7114A9BEFF4F456 /* WattwalkApp.swift */; };
 		43964150D2274DCFCB341163 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = B429E6568E2ED37CA83D1D4B /* FirebaseAuth */; };
 		45A7ED6675AE9BCAE5A361C8 /* EBEWERulesEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92E2871009F792217F4537BF /* EBEWERulesEngineTests.swift */; };
-		479BAF5F9D1E0F150CB75081 /* WalkStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 028C275B169FAF9F5E013D54 /* WalkStore.swift */; };
-		4BF6D4D284ED6CBE119EEC0F /* WalkDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9C777AC495ED1792B8C3FAA /* WalkDetailView.swift */; };
+		4F662F710191F6486FFF546B /* BuildingsHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CA1B3EEA934723305613FFE /* BuildingsHomeView.swift */; };
 		5D4FA65EDF9AD7DB5C6846B9 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 8D52E47077898426A8609768 /* GoogleService-Info.plist */; };
 		64DE80A75A80AA1FD18A0C2F /* FirebaseRemoteConfig in Frameworks */ = {isa = PBXBuildFile; productRef = 27D3C625197EB08DAD265356 /* FirebaseRemoteConfig */; };
+		65BF3DC1E55B49E1698828D6 /* CloudComplianceService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB9F177653FB81EEF56346D3 /* CloudComplianceService.swift */; };
 		6E5D966A31B52FCFD559B687 /* FirebaseAppCheck in Frameworks */ = {isa = PBXBuildFile; productRef = 738975D5E0E69D4351D40FBA /* FirebaseAppCheck */; };
-		816FB7C9A964FC72253F6EAD /* CaptureSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E2B82DB2F8BAD488FB60305 /* CaptureSheet.swift */; };
 		87DB8622C1B64E5135222A44 /* RemoteConfigService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F46D514D476A6F2F6E1E4A5 /* RemoteConfigService.swift */; };
 		920299CC3FC9D14D091066B4 /* EBEWERulesEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC48F809676F8690D1CB9035 /* EBEWERulesEngine.swift */; };
 		9596B9F58977C13D6947B552 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = 5CFAE08C010D26D811D15DD4 /* FirebaseFirestore */; };
 		AD4DDC1D352440749BC44761 /* EBEWEModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5D4D6A62D7DDFFF99D26C71 /* EBEWEModels.swift */; };
 		B063DFCB3B9FFAB442B20E46 /* SmokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8495C967551C17F9D9FD8463 /* SmokeTests.swift */; };
+		B9A1A32CAFECC8A0DB79F088 /* Step2WalkthroughView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D862BE5229D2CCC8EEA023E /* Step2WalkthroughView.swift */; };
+		C0E268AFA16BC7FD92398E5E /* Step4ExportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CFA16F250271B38001886EF /* Step4ExportView.swift */; };
+		C2DC469E70983D85F380B5E7 /* PrivacyRedactor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F14375B745A5FBB2B3FE4A8 /* PrivacyRedactor.swift */; };
+		C73893C66CE4A5224B6580DD /* Step1IntakeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69884BEE7EECD205A7C6D410 /* Step1IntakeView.swift */; };
 		C7C883ACEB35A12C83EA3E4F /* SourceBadge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C9391E7EB215FEB5C755B72 /* SourceBadge.swift */; };
-		E525903F2014382C51D216D1 /* WalksHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A35D39BC727A4B00FE35EEA6 /* WalksHomeView.swift */; };
+		E55CA6E9A04C92E36282A0E7 /* BenchmarkStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F558B1CC95B497D9125D4DF /* BenchmarkStore.swift */; };
+		F7F53AB489EF528F36CB3D84 /* DemoFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF1B29F08D39423F191A6C6F /* DemoFixtures.swift */; };
+		F9AFEE61E7816F4154D34621 /* BuildingWorkspaceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD8962235F104D99AFE2B720 /* BuildingWorkspaceView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -44,25 +49,30 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
-		028C275B169FAF9F5E013D54 /* WalkStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalkStore.swift; sourceTree = "<group>"; };
 		154F1C01BB3384679EDB59A6 /* HybridAI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HybridAI.swift; sourceTree = "<group>"; };
 		1F46D514D476A6F2F6E1E4A5 /* RemoteConfigService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteConfigService.swift; sourceTree = "<group>"; };
-		21B6E3466FBFF4C8CCA89F2E /* SampleNameplate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SampleNameplate.swift; sourceTree = "<group>"; };
 		25CB898510C90A0A44B9C712 /* WattwalkTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = WattwalkTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		2C9391E7EB215FEB5C755B72 /* SourceBadge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SourceBadge.swift; sourceTree = "<group>"; };
-		3E2B82DB2F8BAD488FB60305 /* CaptureSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureSheet.swift; sourceTree = "<group>"; };
+		2CFA16F250271B38001886EF /* Step4ExportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Step4ExportView.swift; sourceTree = "<group>"; };
+		3CA1B3EEA934723305613FFE /* BuildingsHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuildingsHomeView.swift; sourceTree = "<group>"; };
 		4FB815EAF7114A9BEFF4F456 /* WattwalkApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WattwalkApp.swift; sourceTree = "<group>"; };
-		673E6E38F74B3675A4D0740A /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		5129918C5BA2A57767518551 /* ESPMExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ESPMExporter.swift; sourceTree = "<group>"; };
+		5F14375B745A5FBB2B3FE4A8 /* PrivacyRedactor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivacyRedactor.swift; sourceTree = "<group>"; };
+		69884BEE7EECD205A7C6D410 /* Step1IntakeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Step1IntakeView.swift; sourceTree = "<group>"; };
+		6D862BE5229D2CCC8EEA023E /* Step2WalkthroughView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Step2WalkthroughView.swift; sourceTree = "<group>"; };
+		7F558B1CC95B497D9125D4DF /* BenchmarkStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BenchmarkStore.swift; sourceTree = "<group>"; };
 		8068462149A5273201747BA1 /* Wattwalk.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Wattwalk.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		8495C967551C17F9D9FD8463 /* SmokeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmokeTests.swift; sourceTree = "<group>"; };
 		8D52E47077898426A8609768 /* GoogleService-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = "GoogleService-Info.plist"; sourceTree = "<group>"; };
 		92E2871009F792217F4537BF /* EBEWERulesEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EBEWERulesEngineTests.swift; sourceTree = "<group>"; };
-		A35D39BC727A4B00FE35EEA6 /* WalksHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalksHomeView.swift; sourceTree = "<group>"; };
-		A9C777AC495ED1792B8C3FAA /* WalkDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalkDetailView.swift; sourceTree = "<group>"; };
+		AB9F177653FB81EEF56346D3 /* CloudComplianceService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudComplianceService.swift; sourceTree = "<group>"; };
 		B5D4D6A62D7DDFFF99D26C71 /* EBEWEModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EBEWEModels.swift; sourceTree = "<group>"; };
 		BC48F809676F8690D1CB9035 /* EBEWERulesEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EBEWERulesEngine.swift; sourceTree = "<group>"; };
 		C10F398293893F00702723DA /* LocalOCR.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalOCR.swift; sourceTree = "<group>"; };
+		CC6CAE767F505164E5D6C5F8 /* Step3BillsAndDQCView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Step3BillsAndDQCView.swift; sourceTree = "<group>"; };
+		CD8962235F104D99AFE2B720 /* BuildingWorkspaceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuildingWorkspaceView.swift; sourceTree = "<group>"; };
 		DABE7CDF2E09419802C2DB58 /* Prompts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Prompts.swift; sourceTree = "<group>"; };
+		DF1B29F08D39423F191A6C6F /* DemoFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoFixtures.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -95,19 +105,24 @@
 		3C68953E7176329E64EBDB94 /* App */ = {
 			isa = PBXGroup;
 			children = (
-				3E2B82DB2F8BAD488FB60305 /* CaptureSheet.swift */,
+				7F558B1CC95B497D9125D4DF /* BenchmarkStore.swift */,
+				3CA1B3EEA934723305613FFE /* BuildingsHomeView.swift */,
+				CD8962235F104D99AFE2B720 /* BuildingWorkspaceView.swift */,
+				AB9F177653FB81EEF56346D3 /* CloudComplianceService.swift */,
+				DF1B29F08D39423F191A6C6F /* DemoFixtures.swift */,
 				B5D4D6A62D7DDFFF99D26C71 /* EBEWEModels.swift */,
 				BC48F809676F8690D1CB9035 /* EBEWERulesEngine.swift */,
+				5129918C5BA2A57767518551 /* ESPMExporter.swift */,
 				154F1C01BB3384679EDB59A6 /* HybridAI.swift */,
 				C10F398293893F00702723DA /* LocalOCR.swift */,
-				673E6E38F74B3675A4D0740A /* Models.swift */,
+				5F14375B745A5FBB2B3FE4A8 /* PrivacyRedactor.swift */,
 				DABE7CDF2E09419802C2DB58 /* Prompts.swift */,
 				1F46D514D476A6F2F6E1E4A5 /* RemoteConfigService.swift */,
-				21B6E3466FBFF4C8CCA89F2E /* SampleNameplate.swift */,
 				2C9391E7EB215FEB5C755B72 /* SourceBadge.swift */,
-				A9C777AC495ED1792B8C3FAA /* WalkDetailView.swift */,
-				A35D39BC727A4B00FE35EEA6 /* WalksHomeView.swift */,
-				028C275B169FAF9F5E013D54 /* WalkStore.swift */,
+				69884BEE7EECD205A7C6D410 /* Step1IntakeView.swift */,
+				6D862BE5229D2CCC8EEA023E /* Step2WalkthroughView.swift */,
+				CC6CAE767F505164E5D6C5F8 /* Step3BillsAndDQCView.swift */,
+				2CFA16F250271B38001886EF /* Step4ExportView.swift */,
 				4FB815EAF7114A9BEFF4F456 /* WattwalkApp.swift */,
 			);
 			path = App;
@@ -245,19 +260,24 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				816FB7C9A964FC72253F6EAD /* CaptureSheet.swift in Sources */,
+				E55CA6E9A04C92E36282A0E7 /* BenchmarkStore.swift in Sources */,
+				F9AFEE61E7816F4154D34621 /* BuildingWorkspaceView.swift in Sources */,
+				4F662F710191F6486FFF546B /* BuildingsHomeView.swift in Sources */,
+				65BF3DC1E55B49E1698828D6 /* CloudComplianceService.swift in Sources */,
+				F7F53AB489EF528F36CB3D84 /* DemoFixtures.swift in Sources */,
 				AD4DDC1D352440749BC44761 /* EBEWEModels.swift in Sources */,
 				920299CC3FC9D14D091066B4 /* EBEWERulesEngine.swift in Sources */,
+				302FF385104412B344584DD0 /* ESPMExporter.swift in Sources */,
 				13AA3CCDA62F1F71D933B7FD /* HybridAI.swift in Sources */,
 				2B6F54A60C819AB71FECC283 /* LocalOCR.swift in Sources */,
-				2BDD628EC6AD307C7F3D8D51 /* Models.swift in Sources */,
+				C2DC469E70983D85F380B5E7 /* PrivacyRedactor.swift in Sources */,
 				1739AE94A7AB83937074D2A7 /* Prompts.swift in Sources */,
 				87DB8622C1B64E5135222A44 /* RemoteConfigService.swift in Sources */,
-				05623BC0FDA5EF7856ED8773 /* SampleNameplate.swift in Sources */,
 				C7C883ACEB35A12C83EA3E4F /* SourceBadge.swift in Sources */,
-				4BF6D4D284ED6CBE119EEC0F /* WalkDetailView.swift in Sources */,
-				479BAF5F9D1E0F150CB75081 /* WalkStore.swift in Sources */,
-				E525903F2014382C51D216D1 /* WalksHomeView.swift in Sources */,
+				C73893C66CE4A5224B6580DD /* Step1IntakeView.swift in Sources */,
+				B9A1A32CAFECC8A0DB79F088 /* Step2WalkthroughView.swift in Sources */,
+				29A72F5A633BA9DDE606A608 /* Step3BillsAndDQCView.swift in Sources */,
+				C0E268AFA16BC7FD92398E5E /* Step4ExportView.swift in Sources */,
 				3038C932CEC8D6432741DB3A /* WattwalkApp.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

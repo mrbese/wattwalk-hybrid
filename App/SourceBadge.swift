@@ -1,79 +1,110 @@
 import SwiftUI
 
-/// Displays which model answered (on device or in the cloud), queue state, and any fallback reason.
-struct SourceBadge: View {
-    let inference: InferenceRecord
-    let state: CaptureState
+/// Persistent top bar showing live network / Simulated Basement Offline status,
+/// Firestore sync state, queued item count, and the most recent InferenceTelemetry pill.
+struct InferenceTelemetryBar: View {
+    let store: BenchmarkStore
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Label(
+                    store.isOnline ? "Online" : (store.simulateBasementOffline ? "Basement Offline" : "Offline"),
+                    systemImage: store.isOnline ? "wifi" : "wifi.slash"
+                )
+                .font(.caption2.weight(.semibold))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background((store.isOnline ? Color.green : Color.orange).opacity(0.15), in: Capsule())
+                .foregroundStyle(store.isOnline ? .green : .orange)
+
+                Label(
+                    store.hasPendingFirestoreWrites ? "Pending Sync" : "Synced",
+                    systemImage: store.hasPendingFirestoreWrites ? "arrow.triangle.2.circlepath" : "checkmark.icloud"
+                )
+                .font(.caption2.weight(.semibold))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background((store.hasPendingFirestoreWrites ? Color.orange : Color.blue).opacity(0.12), in: Capsule())
+                .foregroundStyle(store.hasPendingFirestoreWrites ? .orange : .blue)
+
+                if store.totalQueuedItemsCount > 0 {
+                    Label("\(store.totalQueuedItemsCount) Queued", systemImage: "tray.full")
+                        .font(.caption2.weight(.semibold))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Color.orange.opacity(0.18), in: Capsule())
+                        .foregroundStyle(.orange)
+                }
+
+                Spacer()
+            }
+
+            if let telemetry = store.lastTelemetry {
+                TelemetryBadge(telemetry: telemetry, compact: true)
+            }
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 8)
+        .background(.ultraThinMaterial)
+    }
+}
+
+/// Honest per-card inference badge color-coded by true execution engine.
+struct TelemetryBadge: View {
+    let telemetry: InferenceTelemetry
+    var compact: Bool = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 6) {
-                Label(title, systemImage: iconName)
-                    .font(.caption.weight(.semibold))
+                Label(telemetry.pillTitle, systemImage: iconName)
+                    .font(compact ? .caption2.weight(.semibold) : .caption.weight(.semibold))
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
-                    .background(tint.opacity(0.14), in: Capsule())
+                    .background(tint.opacity(0.15), in: Capsule())
                     .foregroundStyle(tint)
 
-                if state == .upgrading {
-                    ProgressView()
-                        .controlSize(.mini)
+                if !compact {
+                    Text(telemetry.routingMode.rawValue)
+                        .font(.caption2.monospaced())
+                        .foregroundStyle(.secondary)
                 }
             }
 
-            if let reason = inference.fallbackReason, !reason.isEmpty {
-                Text("Fallback: \(reason)")
+            if let reason = telemetry.fallbackReason, !reason.isEmpty {
+                Text("Note: \(reason)")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
         }
     }
 
-    private var title: String {
-        switch state {
-        case .queued:
-            return "On device (queued for cloud)"
-        case .upgrading:
-            return "Upgrading in cloud..."
-        case .done:
-            switch inference.source {
-            case .onDevice:
-                return "Answered on device"
-            case .cloud:
-                return inference.upgradedFromOnDevice ? "Upgraded in cloud" : "Answered in cloud"
-            }
-        }
-    }
-
     private var iconName: String {
-        switch state {
-        case .queued:
-            return "iphone.and.arrow.forward"
-        case .upgrading:
-            return "arrow.triangle.2.circlepath"
-        case .done:
-            switch inference.source {
-            case .onDevice:
-                return "iphone"
-            case .cloud:
-                return "cloud"
-            }
+        switch telemetry.engine {
+        case .appleFoundationModels:
+            return telemetry.routingMode == .onlyOnDevice ? "lock.shield.fill" : "iphone"
+        case .localVisionAndRules:
+            return telemetry.routingMode == .onlyOnDevice ? "lock.shield" : "cpu"
+        case .cloudGemini:
+            return "cloud.fill"
+        case .serverPromptTemplate:
+            return "server.rack"
+        case .queuedOffline:
+            return "clock.arrow.circlepath"
         }
     }
 
     private var tint: Color {
-        switch state {
-        case .queued:
-            return .orange
-        case .upgrading:
+        switch telemetry.engine {
+        case .appleFoundationModels:
+            return telemetry.routingMode == .onlyOnDevice ? .purple : .green
+        case .localVisionAndRules:
+            return telemetry.routingMode == .onlyOnDevice ? .purple : .teal
+        case .cloudGemini, .serverPromptTemplate:
             return .blue
-        case .done:
-            switch inference.source {
-            case .onDevice:
-                return .green
-            case .cloud:
-                return .blue
-            }
+        case .queuedOffline:
+            return .orange
         }
     }
 }
