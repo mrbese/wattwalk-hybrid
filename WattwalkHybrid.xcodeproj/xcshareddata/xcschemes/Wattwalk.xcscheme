@@ -35,6 +35,20 @@
                ReferencedContainer = "container:WattwalkHybrid.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "491C52D0A761625743157869"
+               BuildableName = "WattwalkUITests.xctest"
+               BlueprintName = "WattwalkUITests"
+               ReferencedContainer = "container:WattwalkHybrid.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
       </BuildActionEntries>
    </BuildAction>
    <TestAction
@@ -61,6 +75,17 @@
                BlueprintIdentifier = "2D00E9FF829C3F64BEF9831B"
                BuildableName = "WattwalkTests.xctest"
                BlueprintName = "WattwalkTests"
+               ReferencedContainer = "container:WattwalkHybrid.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "491C52D0A761625743157869"
+               BuildableName = "WattwalkUITests.xctest"
+               BlueprintName = "WattwalkUITests"
                ReferencedContainer = "container:WattwalkHybrid.xcodeproj">
             </BuildableReference>
          </TestableReference>

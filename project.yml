@@ -69,12 +69,26 @@ targets:
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Wattwalk.app/Wattwalk"
         BUNDLE_LOADER: "$(TEST_HOST)"
         CODE_SIGN_STYLE: Automatic
+  WattwalkUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests
+    dependencies:
+      - target: Wattwalk
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Wattwalk
+        CODE_SIGN_STYLE: Automatic
 schemes:
   Wattwalk:
     build:
       targets:
         Wattwalk: all
         WattwalkTests: [test]
+        WattwalkUITests: [test]
     test:
       targets:
         - WattwalkTests
+        - WattwalkUITests
