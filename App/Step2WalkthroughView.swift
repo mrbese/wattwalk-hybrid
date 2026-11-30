@@ -1,6 +1,8 @@
+import AVFoundation
 import PhotosUI
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 struct Step2WalkthroughView: View {
     @Bindable var store: BenchmarkStore
@@ -22,6 +24,7 @@ struct Step2WalkthroughView: View {
     @State private var showingPrivacyReceipts = false
 
     @State private var selectedVideoItem: PhotosPickerItem?
+    @State private var showingVideoRecorder = false
     @State private var isGeneratingVideo = false
     @State private var isRunningCrossCheck = false
 
@@ -233,6 +236,12 @@ struct Step2WalkthroughView: View {
         }
         .sheet(isPresented: $showingPrivacyReceipts) {
             PrivacyReceiptsSheet(receipts: building.privacyReceipts)
+        }
+        .fullScreenCover(isPresented: $showingVideoRecorder) {
+            VideoRecorderSheet { videoURL in
+                store.attachWalkthroughVideo(buildingID: building.id, sourceURL: videoURL)
+            }
+            .ignoresSafeArea()
         }
     }
 
@@ -597,39 +606,52 @@ struct Step2WalkthroughView: View {
                 policyColor: WWTheme.silver
             )
 
-            HStack(spacing: 8) {
-                Button {
-                    WWHaptics.light()
-                    Task {
-                        isGeneratingVideo = true
-                        if let url = try? await DemoFixtures.makeSampleWalkthroughVideoURL() {
-                            store.attachWalkthroughVideo(buildingID: building.id, sourceURL: url)
-                        }
-                        isGeneratingVideo = false
+            VStack(spacing: 8) {
+                if VideoRecorderSheet.isVideoCameraAvailable {
+                    Button {
+                        WWHaptics.light()
+                        showingVideoRecorder = true
+                    } label: {
+                        Label("Record Video", systemImage: "video.fill")
+                            .lineLimit(1)
                     }
-                } label: {
-                    Label(isGeneratingVideo ? "Generating..." : "10s Demo Video", systemImage: "video.badge.plus")
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.82)
+                    .buttonStyle(WWActionButtonStyle(variant: .copper))
                 }
-                .buttonStyle(WWActionButtonStyle(variant: .subtle(WWTheme.silver)))
-                .disabled(isGeneratingVideo)
 
-                PhotosPicker(selection: $selectedVideoItem, matching: .videos) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "film")
-                            .font(.system(size: 13, weight: .semibold))
-                        Text("Pick Video")
-                            .font(.system(size: 13.5, weight: .semibold))
+                HStack(spacing: 8) {
+                    Button {
+                        WWHaptics.light()
+                        Task {
+                            isGeneratingVideo = true
+                            if let url = try? await DemoFixtures.makeSampleWalkthroughVideoURL() {
+                                store.attachWalkthroughVideo(buildingID: building.id, sourceURL: url)
+                            }
+                            isGeneratingVideo = false
+                        }
+                    } label: {
+                        Label(isGeneratingVideo ? "Generating..." : "10s Demo Video", systemImage: "video.badge.plus")
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.82)
                     }
-                    .frame(maxWidth: .infinity)
-                    .frame(minHeight: 46)
-                    .background(WWTheme.surfaceSubtle, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .strokeBorder(WWTheme.border, lineWidth: 1)
-                    )
-                    .foregroundStyle(WWTheme.inkPrimary)
+                    .buttonStyle(WWActionButtonStyle(variant: .subtle(WWTheme.silver)))
+                    .disabled(isGeneratingVideo)
+
+                    PhotosPicker(selection: $selectedVideoItem, matching: .videos) {
+                        HStack(spacing: 6) {
+                            Image(systemName: "film")
+                                .font(.system(size: 13, weight: .semibold))
+                            Text("Pick Video")
+                                .font(.system(size: 13.5, weight: .semibold))
+                        }
+                        .frame(maxWidth: .infinity)
+                        .frame(minHeight: 46)
+                        .background(WWTheme.surfaceSubtle, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .strokeBorder(WWTheme.border, lineWidth: 1)
+                        )
+                        .foregroundStyle(WWTheme.inkPrimary)
+                    }
                 }
             }
 
@@ -1440,6 +1462,81 @@ private struct CameraCaptureSheet: UIViewControllerRepresentable {
                 parent.onCapture(data)
             }
             parent.dismiss()
+        }
+
+        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
+            parent.dismiss()
+        }
+    }
+}
+
+private struct VideoRecorderSheet: UIViewControllerRepresentable {
+    let onVideoCaptured: (URL) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    static var isVideoCameraAvailable: Bool {
+        guard UIImagePickerController.isSourceTypeAvailable(.camera) else { return false }
+        let mediaTypes = UIImagePickerController.availableMediaTypes(for: .camera) ?? []
+        return mediaTypes.contains(UTType.movie.identifier)
+    }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(parent: self)
+    }
+
+    func makeUIViewController(context: Context) -> UIImagePickerController {
+        let picker = UIImagePickerController()
+        picker.sourceType = .camera
+        // Set mediaTypes BEFORE cameraCaptureMode = .video to prevent NSInvalidArgumentException.
+        picker.mediaTypes = [UTType.movie.identifier]
+        picker.cameraCaptureMode = .video
+        picker.videoQuality = .typeIFrame1280x720
+        picker.videoMaximumDuration = 30
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ uiViewController: UIImagePickerController, context: Context) {}
+
+    final class Coordinator: NSObject, UINavigationControllerDelegate, UIImagePickerControllerDelegate {
+        let parent: VideoRecorderSheet
+
+        init(parent: VideoRecorderSheet) {
+            self.parent = parent
+        }
+
+        func imagePickerController(
+            _ picker: UIImagePickerController,
+            didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]
+        ) {
+            guard let sourceURL = info[.mediaURL] as? URL else {
+                parent.dismiss()
+                return
+            }
+            // Synchronously copy out of picker sandbox before dismissing so iOS cleanup cannot delete it.
+            let rawCopy = FileManager.default.temporaryDirectory
+                .appendingPathComponent("raw-walk-\(UUID().uuidString).\(sourceURL.pathExtension.isEmpty ? "mov" : sourceURL.pathExtension)")
+            try? FileManager.default.copyItem(at: sourceURL, to: rawCopy)
+
+            let mp4Output = FileManager.default.temporaryDirectory
+                .appendingPathComponent("walk-\(UUID().uuidString).mp4")
+            let asset = AVURLAsset(url: rawCopy)
+            if let exporter = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetMediumQuality) {
+                exporter.shouldOptimizeForNetworkUse = true
+                Task { @MainActor in
+                    try? await exporter.export(to: mp4Output, as: .mp4)
+                    if FileManager.default.fileExists(atPath: mp4Output.path) {
+                        parent.onVideoCaptured(mp4Output)
+                        try? FileManager.default.removeItem(at: rawCopy)
+                    } else {
+                        parent.onVideoCaptured(rawCopy)
+                    }
+                    parent.dismiss()
+                }
+            } else {
+                parent.onVideoCaptured(rawCopy)
+                parent.dismiss()
+            }
         }
 
         func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {

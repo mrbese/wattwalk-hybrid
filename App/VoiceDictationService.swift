@@ -75,9 +75,7 @@ final class VoiceDictationService {
             recognitionRequest = request
 
             inputNode.removeTap(onBus: 0)
-            inputNode.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak request] buffer, _ in
-                request?.append(buffer)
-            }
+            Self.installSpeechTap(on: inputNode, format: format, request: request)
 
             audioEngine.prepare()
             try audioEngine.start()
@@ -128,6 +126,18 @@ final class VoiceDictationService {
             statusMessage = "Recording stopped at \(formattedWalkClock)."
         }
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+
+    // Install AVAudioNode tap outside @MainActor isolation because AVAudioNodeTapBlock is NS_SWIFT_NONSENDABLE
+    // and CoreAudio invokes it on a real-time IOThread.
+    nonisolated private static func installSpeechTap(
+        on inputNode: AVAudioInputNode,
+        format: AVAudioFormat,
+        request: SFSpeechAudioBufferRecognitionRequest
+    ) {
+        inputNode.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak request] buffer, _ in
+            request?.append(buffer)
+        }
     }
 
     /// Parses spoken field narration offline ($0, instant) into structured Equipment, Water Fixtures,

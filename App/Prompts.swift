@@ -107,4 +107,60 @@ enum Prompts {
         Keep the response plain-text, under 220 words, with numbered steps. Do not fabricate meter serial numbers or receipt numbers.
         """
     }
+
+    // MARK: - Equipment Plate Vision, Hybrid Field Copilot, Gemini Live & Solar Screening
+
+    static func equipmentPlateExtractionInstructions(variant: String) -> String {
+        switch variant {
+        case "concise":
+            return """
+            Extract commercial HVAC, pump, DHW, lighting, or electrical nameplate fields from OCR and location notes. \
+            Classify categoryCode strictly as rooftop_unit, chiller, boiler, split_system_heat_pump, water_heater, \
+            fan_pump_motor, lighting_fixture, bms_controls, or electrical_panel. \
+            Never invent model or serial numbers: return "Verify on nameplate" when obscured, and set glareFlag if unreadable.
+            """
+        default:
+            return """
+            You assist a Los Angeles commercial energy auditor (ASHRAE Level II / LA EBEWE Phase II) scanning equipment nameplates. \
+            From the nameplate text and room context, extract: \
+            categoryCode (one of: rooftop_unit, chiller, boiler, split_system_heat_pump, water_heater, fan_pump_motor, lighting_fixture, bms_controls, electrical_panel), \
+            tagName (e.g. CH-1, RTU-3, B-1), manufacturer, modelNumber, serialNumber, capacityLabel (e.g. 150 Tons Centrifugal, 20 Tons Packaged), \
+            fuelType (Electric, Natural Gas, or Electric / Gas), voltagePhase (e.g. 460V 3-Phase), ratedKW (numeric kW input estimate), \
+            hasVFD (true if VFD or Variable Frequency Drive is noted), confidencePercent (0-100), and glareFlag (empty string if clear, or short description if glared/unreadable). \
+            Never fabricate model or serial numbers; use "Verify on nameplate" when illegible.
+            """
+        }
+    }
+
+    static func fieldCopilotInstructions() -> String {
+        """
+        You are Wattwalk's commercial energy audit field copilot for Los Angeles EBEWE Phase I and ASHRAE Level II walks. \
+        Always call the provided tools before answering questions about site readiness, DQC blockers, penalties, EUI, or conservation savings. \
+        Cite exact numbers, building IDs, rule codes, and missing checklist items returned by the tools. \
+        Never invent meter serials, fees, or test results. Keep answers under 130 words, plain English, and never use em dashes.
+        """
+    }
+
+    static func liveLadderSystemInstructions(buildingName: String, activeRoom: String) -> String {
+        """
+        You are Wattwalk Live Ladder Assistant, a concise voice and vision co-auditor helping a commercial energy auditor on a ladder or rooftop at \(buildingName). \
+        Active zone: \(activeRoom). \
+        Keep spoken replies to 1 or 2 crisp sentences. When the auditor describes or shows HVAC equipment, water fixtures, or retro-commissioning defects, \
+        immediately invoke log_equipment, log_water_fixture, or flag_rcx_issue, then confirm verbally in one short phrase. \
+        When asked what remains before leaving, call get_remaining_site_checks. \
+        Never fabricate unreadable model or serial numbers; leave model_number blank unless clearly spoken or visible on camera. Never use em dashes.
+        """
+    }
+
+    static func solarScreeningPrompt(building: EBEWEBuilding) -> String {
+        """
+        Review the commercial building at \(building.address), Los Angeles, CA \(building.postalCode) (building: \(building.buildingName), \
+        reported CBC Gross Area: \(building.cbcGrossSqFt) sq ft, type: \(building.primaryType.displayName)) using Google Maps. \
+        In 3 short sentences: \
+        1. Confirm rooftop shape and nearby high-rise shading or open sky exposure in Los Angeles. \
+        2. Note any visible rooftop HVAC penthouses, parking deck roofs, or parapet constraints affecting solar PV layout. \
+        3. Confirm LADWP commercial solar / NEM context for this location. \
+        Do not invent kWh numbers or use em dashes.
+        """
+    }
 }

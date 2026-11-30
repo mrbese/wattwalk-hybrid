@@ -73,7 +73,43 @@ struct EquipmentItem: Identifiable, Codable, Equatable, Sendable {
     var qualitySuggestedValues: [String] = []
     var walkTimestamp: String
     var confirmed: Bool = false
+    var platePhotoFilename: String? = nil
+    var captureStatus: MeterCaptureStatus = .done
     var telemetry: InferenceTelemetry
+}
+
+extension EquipmentItem {
+    enum CodingKeys: String, CodingKey {
+        case id, createdAt, category, tagName, roomOrZone, manufacturer, modelNumber, serialNumber
+        case capacityLabel, fuelType, voltagePhase, ratedKW, quantity, hasVFD
+        case qualityFlag, qualitySuggestedValues, walkTimestamp, confirmed
+        case platePhotoFilename, captureStatus, telemetry
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
+        category = try c.decodeIfPresent(EquipmentCategory.self, forKey: .category) ?? .rooftopUnit
+        tagName = try c.decodeIfPresent(String.self, forKey: .tagName) ?? "Equipment"
+        roomOrZone = try c.decodeIfPresent(String.self, forKey: .roomOrZone) ?? "Mechanical Room B1"
+        manufacturer = try c.decodeIfPresent(String.self, forKey: .manufacturer) ?? "Verify on nameplate"
+        modelNumber = try c.decodeIfPresent(String.self, forKey: .modelNumber) ?? "Pending nameplate photo"
+        serialNumber = try c.decodeIfPresent(String.self, forKey: .serialNumber) ?? "Pending nameplate photo"
+        capacityLabel = try c.decodeIfPresent(String.self, forKey: .capacityLabel) ?? "Verify capacity"
+        fuelType = try c.decodeIfPresent(String.self, forKey: .fuelType) ?? "Electric"
+        voltagePhase = try c.decodeIfPresent(String.self, forKey: .voltagePhase) ?? "Verify voltage"
+        ratedKW = try c.decodeIfPresent(Double.self, forKey: .ratedKW) ?? 0
+        quantity = try c.decodeIfPresent(Int.self, forKey: .quantity) ?? 1
+        hasVFD = try c.decodeIfPresent(Bool.self, forKey: .hasVFD) ?? false
+        qualityFlag = try c.decodeIfPresent(String.self, forKey: .qualityFlag)
+        qualitySuggestedValues = try c.decodeIfPresent([String].self, forKey: .qualitySuggestedValues) ?? []
+        walkTimestamp = try c.decodeIfPresent(String.self, forKey: .walkTimestamp) ?? "00:00"
+        confirmed = try c.decodeIfPresent(Bool.self, forKey: .confirmed) ?? false
+        platePhotoFilename = try c.decodeIfPresent(String.self, forKey: .platePhotoFilename)
+        captureStatus = try c.decodeIfPresent(MeterCaptureStatus.self, forKey: .captureStatus) ?? .done
+        telemetry = try c.decode(InferenceTelemetry.self, forKey: .telemetry)
+    }
 }
 
 enum WaterFixtureKind: String, Codable, CaseIterable, Equatable, Sendable {

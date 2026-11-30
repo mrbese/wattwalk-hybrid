@@ -1,0 +1,66 @@
+import XCTest
+@testable import Wattwalk
+
+final class Track1CaptureTests: XCTestCase {
+    @MainActor
+    func testChillerPlateOfflineScanExtractsStructuredFieldsWithoutFabrication() async {
+        let chillerJPEG = DemoFixtures.makeChillerPlateJPEG()
+        XCTAssertFalse(chillerJPEG.isEmpty)
+
+        let output = await HybridAI.scanEquipmentPlate(
+            imageData: chillerJPEG,
+            roomOrZone: "Mechanical Room B1",
+            walkTimestamp: "00:11",
+            isOnline: false
+        )
+
+        XCTAssertEqual(output.item.category, .chiller)
+        XCTAssertEqual(output.item.manufacturer.lowercased(), "trane")
+        XCTAssertTrue(output.item.modelNumber.contains("CVHE-150"))
+        XCTAssertTrue(output.item.serialNumber.contains("L24K08912"))
+        XCTAssertTrue(output.item.hasVFD)
+        // On-device Apple FM completes clear plates locally ($0); Vision fallback queues when Apple FM is absent.
+        XCTAssertTrue(output.item.captureStatus == .done || output.item.captureStatus == .queuedForCloud)
+        XCTAssertEqual(output.item.telemetry.costLabel, "$0")
+    }
+
+    @MainActor
+    func testGlaredRTUPlateQueuesForCloudWithoutFabricatingSerials() async {
+        let glaredJPEG = DemoFixtures.makeGlaredRTUPlateJPEG()
+        XCTAssertFalse(glaredJPEG.isEmpty)
+
+        let output = await HybridAI.scanEquipmentPlate(
+            imageData: glaredJPEG,
+            roomOrZone: "Roof Zone A",
+            walkTimestamp: "00:14",
+            isOnline: false
+        )
+
+        XCTAssertEqual(output.item.category, .rooftopUnit)
+        XCTAssertEqual(output.item.manufacturer.lowercased(), "carrier")
+        XCTAssertEqual(output.item.modelNumber, "Verify on nameplate")
+        XCTAssertEqual(output.item.serialNumber, "Verify on nameplate")
+        XCTAssertEqual(output.item.captureStatus, .queuedForCloud)
+        XCTAssertNotNil(output.item.qualityFlag)
+    }
+
+    @MainActor
+    func testEquipmentItemBackwardsCompatibleDecodingAndQueuedCount() throws {
+        var building = DemoFixtures.makeJudgeDemoBuilding()
+        let chiller = HybridAI.heuristicEquipmentFromOCR(
+            ocr: "TAG: CH-2 TRANE MODEL: CVHE-150 SERIAL: L24K08912 150 TONS 460V VFD",
+            roomOrZone: "Mechanical Room B1",
+            walkTimestamp: "00:15",
+            isOnline: false
+        ).item
+        building.equipmentInventory.append(chiller)
+
+        let data = try JSONEncoder().encode(building)
+        let decoded = try JSONDecoder().decode(EBEWEBuilding.self, from: data)
+        XCTAssertEqual(decoded.equipmentInventory.last?.captureStatus, .queuedForCloud)
+
+        let store = BenchmarkStore(startMonitors: false)
+        store.buildings = [decoded]
+        XCTAssertEqual(store.totalQueuedItemsCount, 1)
+    }
+}

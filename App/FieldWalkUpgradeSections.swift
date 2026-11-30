@@ -1,5 +1,7 @@
 import PDFKit
+import PhotosUI
 import SwiftUI
+import UIKit
 
 // MARK: - 1. Step 1 Card: LAMC Phase II Due Date + Proportional Conditioned Area & LiDAR/Gemini Spatial Bar + Maps Grounding
 
@@ -357,15 +359,25 @@ struct FieldWalkVoiceAndBeforeYouLeaveSection: View {
 
     @State private var voiceService = VoiceDictationService()
     @State private var currentRoom: String = "Mechanical Room B1"
+    @State private var captureSubmode: FieldCaptureSubmode = .handsFreeWalk
     @State private var selectedFilter: String = "All"
     @State private var showBeforeYouLeave = false
     @State private var fixingEquipment: EquipmentItem?
     @State private var customFixValue: String = ""
 
+    @State private var selectedPlatePhotoItem: PhotosPickerItem?
+    @State private var showingPlateCamera = false
+    @State private var isScanningPlate = false
+
     @State private var lookingUpEquipmentID: UUID?
     @State private var rebateLookupTag: String?
     @State private var rebateResult: CloudComplianceService.EquipmentRebateLookupResult?
     @State private var rebateError: String?
+
+    private enum FieldCaptureSubmode: String, CaseIterable {
+        case handsFreeWalk = "Hands-Free Walk"
+        case nameplateVision = "Nameplate Vision"
+    }
 
     private let rooms = ["Mechanical Room B1", "Roof Zone A", "Floors 1-4 Office", "Restroom 2B", "Garage Vault B2"]
     private let filters = ["All", "HVAC", "Lighting", "Water", "RCx", "Needs Fix"]
@@ -457,66 +469,187 @@ struct FieldWalkVoiceAndBeforeYouLeaveSection: View {
                     }
                 }
 
-                // Live transcript panel
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(voiceService.statusMessage)
-                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                        .foregroundStyle(voiceService.isRecording ? WWTheme.crimson : WWTheme.inkTertiary)
-
-                    Text(
-                        voiceService.liveTranscript.isEmpty
-                            ? "Speak naturally while walking: \"Mechanical Room B1: 150-ton Trane chiller, dual 25 HP pumps no VFD, 48 2x4 T8 troffers; Restroom 2B: 6 toilets 1.6 gpf, 4 urinals 1.0 gpf; economizer damper stuck open.\""
-                            : voiceService.liveTranscript
-                    )
-                    .font(.system(size: 13))
-                    .foregroundStyle(voiceService.liveTranscript.isEmpty ? WWTheme.inkTertiary : WWTheme.inkPrimary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                // Compact 2-Mode Switcher (avoids button soup while uniting Voice + Nameplate Vision)
+                HStack(spacing: 6) {
+                    ForEach(FieldCaptureSubmode.allCases, id: \.self) { mode in
+                        Button {
+                            WWHaptics.selection()
+                            captureSubmode = mode
+                        } label: {
+                            HStack(spacing: 5) {
+                                Image(systemName: mode == .handsFreeWalk ? "waveform" : "camera.viewfinder")
+                                    .font(.system(size: 11, weight: .semibold))
+                                Text(mode.rawValue)
+                                    .font(.system(size: 11.5, weight: .semibold))
+                            }
+                            .frame(maxWidth: .infinity)
+                            .frame(minHeight: 34)
+                            .background(
+                                captureSubmode == mode ? WWTheme.patina.opacity(0.16) : WWTheme.surfaceSubtle,
+                                in: RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                    .strokeBorder(
+                                        captureSubmode == mode ? WWTheme.patina : WWTheme.border,
+                                        lineWidth: 0.9
+                                    )
+                            )
+                            .foregroundStyle(captureSubmode == mode ? WWTheme.patina : WWTheme.inkSecondary)
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
-                .padding(11)
-                .background(WWTheme.surfaceSubtle, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 
-                if let err = voiceService.errorMessage {
-                    Text(err)
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(WWTheme.crimson)
-                }
+                if captureSubmode == .handsFreeWalk {
+                    // Live transcript panel
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(voiceService.statusMessage)
+                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(voiceService.isRecording ? WWTheme.crimson : WWTheme.inkTertiary)
 
-                HStack(spacing: 10) {
-                    Button {
-                        Task {
-                            let wasRecording = voiceService.isRecording
-                            await voiceService.toggleRecording()
-                            if wasRecording, !voiceService.liveTranscript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                                commitDictation(voiceService.liveTranscript)
+                        Text(
+                            voiceService.liveTranscript.isEmpty
+                                ? "Speak naturally while walking: \"Mechanical Room B1: 150-ton Trane chiller, dual 25 HP pumps no VFD, 48 2x4 T8 troffers; Restroom 2B: 6 toilets 1.6 gpf, 4 urinals 1.0 gpf; economizer damper stuck open.\""
+                                : voiceService.liveTranscript
+                        )
+                        .font(.system(size: 13))
+                        .foregroundStyle(voiceService.liveTranscript.isEmpty ? WWTheme.inkTertiary : WWTheme.inkPrimary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .padding(11)
+                    .background(WWTheme.surfaceSubtle, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+                    if let err = voiceService.errorMessage {
+                        Text(err)
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(WWTheme.crimson)
+                    }
+
+                    HStack(spacing: 10) {
+                        Button {
+                            Task {
+                                let wasRecording = voiceService.isRecording
+                                await voiceService.toggleRecording()
+                                if wasRecording, !voiceService.liveTranscript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                    commitDictation(voiceService.liveTranscript)
+                                }
+                            }
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: voiceService.isRecording ? "stop.circle.fill" : "mic.fill")
+                                Text(voiceService.isRecording ? "Stop & Parse" : "Voice Walk")
+                                    .lineLimit(1)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .frame(minHeight: 44)
+                        }
+                        .buttonStyle(WWActionButtonStyle(variant: .copper))
+
+                        Button {
+                            WWHaptics.light()
+                            let sample = "Mechanical Room B1: 150-ton Trane chiller, dual 25 HP pumps no VFD, 48 2x4 T8 troffers; Restroom 2B: 6 toilets 1.6 gpf, 4 urinals 1.0 gpf; RTU-2 economizer damper stuck open and belt worn."
+                            voiceService.liveTranscript = sample
+                            commitDictation(sample)
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "text.bubble.fill")
+                                Text("Sample Dictation")
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.85)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .frame(minHeight: 44)
+                        }
+                        .buttonStyle(WWActionButtonStyle(variant: .outline))
+                    }
+                } else {
+                    VStack(spacing: 8) {
+                        HStack(spacing: 8) {
+                            Button {
+                                WWHaptics.light()
+                                Task {
+                                    isScanningPlate = true
+                                    await store.captureEquipmentPlate(
+                                        buildingID: building.id,
+                                        imageData: DemoFixtures.makeChillerPlateJPEG(),
+                                        roomOrZone: currentRoom,
+                                        walkTimestamp: voiceService.elapsedSeconds > 0 ? voiceService.formattedWalkClock : "00:11"
+                                    )
+                                    isScanningPlate = false
+                                }
+                            } label: {
+                                Label("Sample Chiller Plate", systemImage: "snowflake")
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.82)
+                            }
+                            .buttonStyle(WWActionButtonStyle(variant: .subtle(WWTheme.patina)))
+                            .disabled(isScanningPlate)
+
+                            Button {
+                                WWHaptics.light()
+                                Task {
+                                    isScanningPlate = true
+                                    await store.captureEquipmentPlate(
+                                        buildingID: building.id,
+                                        imageData: DemoFixtures.makeGlaredRTUPlateJPEG(),
+                                        roomOrZone: "Roof Zone A",
+                                        walkTimestamp: voiceService.elapsedSeconds > 0 ? voiceService.formattedWalkClock : "00:14"
+                                    )
+                                    isScanningPlate = false
+                                }
+                            } label: {
+                                Label("Glared RTU Plate", systemImage: "sun.max.trianglebadge.exclamationmark.fill")
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.82)
+                            }
+                            .buttonStyle(WWActionButtonStyle(variant: .subtle(WWTheme.amber)))
+                            .disabled(isScanningPlate)
+                        }
+
+                        HStack(spacing: 8) {
+                            PhotosPicker(selection: $selectedPlatePhotoItem, matching: .images) {
+                                HStack(spacing: 6) {
+                                    Image(systemName: "photo.on.rectangle")
+                                        .font(.system(size: 13, weight: .semibold))
+                                    Text("Pick Plate")
+                                        .font(.system(size: 13.5, weight: .semibold))
+                                }
+                                .frame(maxWidth: .infinity)
+                                .frame(minHeight: 44)
+                                .background(WWTheme.surfaceSubtle, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        .strokeBorder(WWTheme.border, lineWidth: 1)
+                                )
+                                .foregroundStyle(WWTheme.inkPrimary)
+                            }
+
+                            if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                                Button {
+                                    WWHaptics.light()
+                                    showingPlateCamera = true
+                                } label: {
+                                    Label("Scan Plate", systemImage: "camera.viewfinder")
+                                        .lineLimit(1)
+                                }
+                                .buttonStyle(WWActionButtonStyle(variant: .copper))
+                                .disabled(isScanningPlate)
                             }
                         }
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: voiceService.isRecording ? "stop.circle.fill" : "mic.fill")
-                            Text(voiceService.isRecording ? "Stop & Parse" : "Voice Walk")
-                                .lineLimit(1)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .frame(minHeight: 44)
-                    }
-                    .buttonStyle(WWActionButtonStyle(variant: .copper))
 
-                    Button {
-                        WWHaptics.light()
-                        let sample = "Mechanical Room B1: 150-ton Trane chiller, dual 25 HP pumps no VFD, 48 2x4 T8 troffers; Restroom 2B: 6 toilets 1.6 gpf, 4 urinals 1.0 gpf; RTU-2 economizer damper stuck open and belt worn."
-                        voiceService.liveTranscript = sample
-                        commitDictation(sample)
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: "text.bubble.fill")
-                            Text("Sample Dictation")
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.85)
+                        if isScanningPlate {
+                            HStack(spacing: 10) {
+                                ProgressView().tint(WWTheme.patina)
+                                Text("Scanning equipment nameplate (Vision OCR + Hybrid AI)...")
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(WWTheme.inkSecondary)
+                            }
+                            .padding(10)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(WWTheme.patina.opacity(0.09), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                         }
-                        .frame(maxWidth: .infinity)
-                        .frame(minHeight: 44)
                     }
-                    .buttonStyle(WWActionButtonStyle(variant: .outline))
                 }
 
                 // Recent Voice Timeline Log
@@ -576,9 +709,26 @@ struct FieldWalkVoiceAndBeforeYouLeaveSection: View {
                                     .frame(width: 28, height: 28)
                                     .background((eq.confirmed ? WWTheme.patina : WWTheme.amber).opacity(0.14), in: RoundedRectangle(cornerRadius: 8))
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text("\(eq.tagName) · \(eq.manufacturer)")
-                                        .font(.system(size: 13, weight: .semibold))
-                                        .foregroundStyle(WWTheme.inkPrimary)
+                                    HStack(spacing: 6) {
+                                        Text("\(eq.tagName) · \(eq.manufacturer)")
+                                            .font(.system(size: 13, weight: .semibold))
+                                            .foregroundStyle(WWTheme.inkPrimary)
+                                        if eq.captureStatus != .done {
+                                            Text("QUEUED")
+                                                .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                                                .padding(.horizontal, 6)
+                                                .padding(.vertical, 2)
+                                                .background(WWTheme.brassFill, in: Capsule())
+                                                .foregroundStyle(WWTheme.brassInk)
+                                        } else if eq.telemetry.upgradedFromLocal {
+                                            Text("CLOUD UPGRADED")
+                                                .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                                                .padding(.horizontal, 6)
+                                                .padding(.vertical, 2)
+                                                .background(WWTheme.silver.opacity(0.18), in: Capsule())
+                                                .foregroundStyle(WWTheme.silver)
+                                        }
+                                    }
                                     Text("\(eq.roomOrZone) · \(eq.capacityLabel) · \(eq.voltagePhase)")
                                         .font(.system(size: 11.5))
                                         .foregroundStyle(WWTheme.inkSecondary)
@@ -790,6 +940,35 @@ struct FieldWalkVoiceAndBeforeYouLeaveSection: View {
         }
         .onDisappear {
             voiceService.stopRecording()
+        }
+        .onChange(of: selectedPlatePhotoItem) { _, newItem in
+            guard let newItem else { return }
+            Task {
+                if let data = try? await newItem.loadTransferable(type: Data.self) {
+                    isScanningPlate = true
+                    await store.captureEquipmentPlate(
+                        buildingID: building.id,
+                        imageData: data,
+                        roomOrZone: currentRoom,
+                        walkTimestamp: voiceService.elapsedSeconds > 0 ? voiceService.formattedWalkClock : "00:12"
+                    )
+                    isScanningPlate = false
+                }
+            }
+        }
+        .sheet(isPresented: $showingPlateCamera) {
+            EquipmentPlateCameraSheet { imageData in
+                Task {
+                    isScanningPlate = true
+                    await store.captureEquipmentPlate(
+                        buildingID: building.id,
+                        imageData: imageData,
+                        roomOrZone: currentRoom,
+                        walkTimestamp: voiceService.elapsedSeconds > 0 ? voiceService.formattedWalkClock : "00:12"
+                    )
+                    isScanningPlate = false
+                }
+            }
         }
         .sheet(item: $fixingEquipment) { item in
             NavigationStack {
@@ -1269,9 +1448,51 @@ private struct PDFKitView: UIViewRepresentable {
         return view
     }
 
-    func updateUIView(_ uiView: PDFView, context: Context) {
+        func updateUIView(_ uiView: PDFView, context: Context) {
         if uiView.document?.dataRepresentation() != data {
             uiView.document = PDFDocument(data: data)
+        }
+    }
+}
+
+private struct EquipmentPlateCameraSheet: UIViewControllerRepresentable {
+    let onCapture: (Data) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(parent: self)
+    }
+
+    func makeUIViewController(context: Context) -> UIImagePickerController {
+        let picker = UIImagePickerController()
+        picker.sourceType = .camera
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ uiViewController: UIImagePickerController, context: Context) {}
+
+    final class Coordinator: NSObject, UINavigationControllerDelegate, UIImagePickerControllerDelegate {
+        let parent: EquipmentPlateCameraSheet
+
+        init(parent: EquipmentPlateCameraSheet) {
+            self.parent = parent
+        }
+
+        func imagePickerController(
+            _ picker: UIImagePickerController,
+            didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]
+        ) {
+            if let image = info[.originalImage] as? UIImage,
+               let data = image.jpegData(compressionQuality: 0.85)
+            {
+                parent.onCapture(data)
+            }
+            parent.dismiss()
+        }
+
+        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
+            parent.dismiss()
         }
     }
 }

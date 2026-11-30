@@ -371,7 +371,11 @@ private struct BuildingDossierCard: View {
     }
 
     private var queuedCount: Int {
-        building.meterScans.filter { $0.status != .done }.count + building.queuedPDFs.filter { $0.status != .done }.count
+        let meters = building.meterScans.filter { $0.status != .done }.count
+        let equipment = building.equipmentInventory.filter { $0.captureStatus != .done }.count
+        let pdfs = building.queuedPDFs.filter { $0.status != .done }.count
+        let video = building.pendingVideoCrossCheck ? 1 : 0
+        return meters + equipment + pdfs + video
     }
 
     var body: some View {

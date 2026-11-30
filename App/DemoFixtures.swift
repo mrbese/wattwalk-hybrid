@@ -287,6 +287,73 @@ enum DemoFixtures {
         )
     }
 
+    static func makeChillerPlateJPEG() -> Data {
+        renderPlateJPEG(
+            header: "TRANE CENTRAVAC  NAMEPLATE",
+            accent: UIColor(red: 0.14, green: 0.42, blue: 0.35, alpha: 1.0),
+            lines: [
+                "TAG: CH-2  |  CENTRIFUGAL CHILLER",
+                "MODEL: CVHE-150  |  SERIAL: L24K08912",
+                "CAPACITY: 150 TONS  |  460V 3-PHASE 60HZ",
+                "RATED INPUT: 98.5 KW  |  VFD EQUIPPED",
+                "REFRIGERANT: R-1233ZD(E)  |  MECH ROOM B1",
+            ]
+        )
+    }
+
+    static func makeGlaredRTUPlateJPEG() -> Data {
+        let size = CGSize(width: 960, height: 540)
+        let renderer = UIGraphicsImageRenderer(size: size)
+        let image = renderer.image { ctx in
+            UIColor(white: 0.92, alpha: 1.0).setFill()
+            ctx.fill(CGRect(origin: .zero, size: size))
+
+            let plateRect = CGRect(x: 24, y: 24, width: size.width - 48, height: size.height - 48)
+            UIColor.white.setFill()
+            ctx.fill(plateRect)
+            UIColor(red: 0.53, green: 0.29, blue: 0.09, alpha: 1.0).setStroke()
+            ctx.cgContext.setLineWidth(6)
+            ctx.cgContext.stroke(plateRect)
+
+            UIColor(red: 0.53, green: 0.29, blue: 0.09, alpha: 1.0).setFill()
+            ctx.fill(CGRect(x: 36, y: 36, width: size.width - 72, height: 84))
+
+            let headerAttrs: [NSAttributedString.Key: Any] = [
+                .font: UIFont.systemFont(ofSize: 28, weight: .bold),
+                .foregroundColor: UIColor.white,
+            ]
+            "CARRIER WEATHERMASTER  ROOFTOP UNIT".draw(
+                in: CGRect(x: 64, y: 58, width: size.width - 128, height: 48),
+                withAttributes: headerAttrs
+            )
+
+            let bodyAttrs: [NSAttributedString.Key: Any] = [
+                .font: UIFont.monospacedSystemFont(ofSize: 25, weight: .semibold),
+                .foregroundColor: UIColor.black,
+            ]
+            let lines = [
+                "TAG: RTU-3 WEST  |  ROOF ZONE A",
+                "CAPACITY: 20 TONS PACKAGED  |  208/230V 3-PH",
+                "MODEL: [SUN GLARE]  |  SERIAL: [OBSCURED]",
+                "ECONOMIZER DAMPER: CHECK ACTUATOR",
+                "RATED COOLING INPUT: 22.8 KW  |  NO VFD",
+            ]
+            for (index, line) in lines.enumerated() {
+                let y = 152 + CGFloat(index) * 58
+                line.draw(in: CGRect(x: 64, y: y, width: size.width - 128, height: 44), withAttributes: bodyAttrs)
+            }
+
+            // Diagonal white sun-glare reflection across the middle serial region.
+            ctx.cgContext.saveGState()
+            ctx.cgContext.translateBy(x: 420, y: 270)
+            ctx.cgContext.rotate(by: -0.22)
+            UIColor.white.withAlphaComponent(0.76).setFill()
+            ctx.cgContext.fillEllipse(in: CGRect(x: -240, y: -42, width: 480, height: 84))
+            ctx.cgContext.restoreGState()
+        }
+        return image.jpegData(compressionQuality: 0.88) ?? Data()
+    }
+
     static func makeSampleLADWPAndSoCalGasPDF() -> Data {
         let pageBounds = CGRect(x: 0, y: 0, width: 612, height: 792)
         let renderer = UIGraphicsPDFRenderer(bounds: pageBounds)

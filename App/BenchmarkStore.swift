@@ -33,9 +33,10 @@ final class BenchmarkStore {
     var totalQueuedItemsCount: Int {
         buildings.reduce(0) { sum, building in
             let queuedScans = building.meterScans.filter { $0.status != .done }.count
+            let queuedEquipment = building.equipmentInventory.filter { $0.captureStatus != .done }.count
             let queuedPDFs = building.queuedPDFs.filter { $0.status != .done }.count
             let queuedVideo = building.pendingVideoCrossCheck ? 1 : 0
-            return sum + queuedScans + queuedPDFs + queuedVideo
+            return sum + queuedScans + queuedEquipment + queuedPDFs + queuedVideo
         }
     }
 
@@ -240,6 +241,30 @@ final class BenchmarkStore {
         updateBuilding(buildings[idx])
     }
 
+    func captureEquipmentPlate(
+        buildingID: UUID,
+        imageData: Data,
+        roomOrZone: String,
+        walkTimestamp: String
+    ) async {
+        guard let idx = buildings.firstIndex(where: { $0.id == buildingID }) else { return }
+        let filename = "plate-\(UUID().uuidString).jpg"
+        saveMediaData(imageData, filename: filename)
+
+        let output = await HybridAI.scanEquipmentPlate(
+            imageData: imageData,
+            roomOrZone: roomOrZone,
+            walkTimestamp: walkTimestamp,
+            isOnline: isOnline
+        )
+        var item = output.item
+        item.platePhotoFilename = filename
+
+        buildings[idx].equipmentInventory.append(item)
+        lastTelemetry = item.telemetry
+        updateBuilding(buildings[idx])
+    }
+
     func extractUseDetails(
         buildingID: UUID,
         note: String,
@@ -341,10 +366,7 @@ final class BenchmarkStore {
 
         let building = buildings[idx]
         let videoURL = building.recordedVideoFilename.map { mediaURL(filename: $0) }
-        let jpegs = building.meterScans.compactMap { scan -> Data? in
-            guard let name = scan.photoFilename else { return nil }
-            return loadMediaData(filename: name)
-        }
+        let jpegs = snapshotJPEGsForCrossCheck(building: building)
 
         do {
             let audit = try await CloudComplianceService.runWalkthroughCrossCheck(
@@ -513,7 +535,8 @@ final class BenchmarkStore {
                 let output = await HybridAI.scanMeterPlate(
                     imageData: jpegData,
                     locationNote: note,
-                    isOnline: true
+                    isOnline: true,
+                    forceCloudUpgrade: true
                 )
 
                 if output.telemetry.engine == .cloudGemini {
@@ -531,6 +554,41 @@ final class BenchmarkStore {
                     buildings[bIdx].meterScans[sIdx].status = .queuedForCloud
                     buildings[bIdx].meterScans[sIdx].telemetry = output.telemetry
                     lastTelemetry = output.telemetry
+                }
+            }
+
+            // 1B. Upgrade queued equipment nameplate scans
+            for eIdx in buildings[bIdx].equipmentInventory.indices {
+                guard buildings[bIdx].equipmentInventory[eIdx].captureStatus == .queuedForCloud,
+                      let plateFilename = buildings[bIdx].equipmentInventory[eIdx].platePhotoFilename,
+                      let jpegData = loadMediaData(filename: plateFilename)
+                else { continue }
+
+                buildings[bIdx].equipmentInventory[eIdx].captureStatus = .upgrading
+                let room = buildings[bIdx].equipmentInventory[eIdx].roomOrZone
+                let ts = buildings[bIdx].equipmentInventory[eIdx].walkTimestamp
+                let output = await HybridAI.scanEquipmentPlate(
+                    imageData: jpegData,
+                    roomOrZone: room,
+                    walkTimestamp: ts,
+                    isOnline: true,
+                    forceCloudUpgrade: true
+                )
+
+                if output.item.telemetry.engine == .cloudGemini {
+                    var upgraded = output.item
+                    upgraded.id = buildings[bIdx].equipmentInventory[eIdx].id
+                    upgraded.createdAt = buildings[bIdx].equipmentInventory[eIdx].createdAt
+                    upgraded.platePhotoFilename = plateFilename
+                    upgraded.captureStatus = .done
+                    upgraded.telemetry.upgradedFromLocal = true
+                    buildings[bIdx].equipmentInventory[eIdx] = upgraded
+                    lastTelemetry = upgraded.telemetry
+                    modified = true
+                } else {
+                    buildings[bIdx].equipmentInventory[eIdx].captureStatus = .queuedForCloud
+                    buildings[bIdx].equipmentInventory[eIdx].telemetry = output.item.telemetry
+                    lastTelemetry = output.item.telemetry
                 }
             }
 
@@ -562,10 +620,7 @@ final class BenchmarkStore {
             if buildings[bIdx].pendingVideoCrossCheck {
                 let snapshotBuilding = buildings[bIdx]
                 let videoURL = snapshotBuilding.recordedVideoFilename.map { mediaURL(filename: $0) }
-                let jpegs = snapshotBuilding.meterScans.compactMap { scan -> Data? in
-                    guard let name = scan.photoFilename else { return nil }
-                    return loadMediaData(filename: name)
-                }
+                let jpegs = snapshotJPEGsForCrossCheck(building: snapshotBuilding)
                 do {
                     var audit = try await CloudComplianceService.runWalkthroughCrossCheck(
                         building: snapshotBuilding,
@@ -586,6 +641,23 @@ final class BenchmarkStore {
                 updateBuilding(buildings[bIdx])
             }
         }
+    }
+
+    private func snapshotJPEGsForCrossCheck(building: EBEWEBuilding) -> [Data] {
+        var jpegs: [Data] = []
+        for scan in building.meterScans {
+            if let name = scan.photoFilename, let data = loadMediaData(filename: name) {
+                jpegs.append(data)
+            }
+            if jpegs.count >= 5 { return jpegs }
+        }
+        for eq in building.equipmentInventory {
+            if let name = eq.platePhotoFilename, let data = loadMediaData(filename: name) {
+                jpegs.append(data)
+            }
+            if jpegs.count >= 5 { return jpegs }
+        }
+        return jpegs
     }
 
     // MARK: - Media & Local File Persistence
