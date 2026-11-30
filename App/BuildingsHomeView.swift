@@ -597,7 +597,7 @@ private struct AboutView: View {
     @Bindable var store: BenchmarkStore
     @State private var copiedURL = false
 
-    private let judgeURL = "https://fb-ailogic26vrt-3291.web.app/judge"
+    private let judgeURL = "https://judge.wattwalk.co"
 
     var body: some View {
         NavigationStack {

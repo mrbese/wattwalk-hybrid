@@ -4,7 +4,7 @@ Wattwalk is a native iOS 27 field compliance app (paired with a thin Chrome `/ju
 
 ## For Judges (Fast Path)
 
-- **Web Filing Desk (`/judge`):** Live at `https://fb-ailogic26vrt-3291.web.app/judge` (Firebase Hosting from `web/`, synced with iOS over Cloud Firestore). Also runs in local demo preview without credentials when cloned.
+- **Web Filing Desk (`/judge`):** Live at `https://judge.wattwalk.co` (Firebase Hosting mirror: `https://wattwalk-judge.web.app`, built from `web/` and synced with iOS over Cloud Firestore). Also runs in local demo preview without credentials when cloned.
 - **TestFlight Public Link (iOS 27):** `https://testflight.apple.com/join/gKQfgFSs` (Build `1.0.0 (2)`, `Hackathon Judges` public group, submitted for Beta App Review).
 - **YouTube Demo Video (<= 3 min):** Pending recording on physical iPhone.
 - **1-Tap Demo Flow Inside the iOS App:**
