@@ -16,6 +16,7 @@ service-account*.json
 # Web & Firebase CLI
 web/node_modules/
 web/dist/
+functions/node_modules/
 .firebase/
 *.docx
 

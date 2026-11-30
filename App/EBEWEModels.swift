@@ -415,6 +415,7 @@ struct EBEWEBuilding: Identifiable, Codable, Equatable, Sendable {
     var voiceTimelineNotes: [VoiceWalkNote] = []
     var ashraeMeasures: [ASHRAEConservationMeasure] = []
     var lpCertification: LPCertificationState = LPCertificationState()
+    var solarAssessment: SolarRooftopAssessment? = nil
 
     enum CodingKeys: String, CodingKey {
         case id, ownerUid, workspaceCode, isImmutableDemo, updatedByPlatform
@@ -426,7 +427,7 @@ struct EBEWEBuilding: Identifiable, Codable, Equatable, Sendable {
         case privacyReceipts, billEntries, queuedPDFs, dqcAIRemediation, checklist
         case blockerCount, warningCount
         case equipmentInventory, waterFixtures, rcxFindings, spatialZones
-        case voiceTimelineNotes, ashraeMeasures, lpCertification
+        case voiceTimelineNotes, ashraeMeasures, lpCertification, solarAssessment
     }
 
     init(
@@ -473,7 +474,8 @@ struct EBEWEBuilding: Identifiable, Codable, Equatable, Sendable {
         spatialZones: [SpatialZoneRecord] = [],
         voiceTimelineNotes: [VoiceWalkNote] = [],
         ashraeMeasures: [ASHRAEConservationMeasure] = [],
-        lpCertification: LPCertificationState = LPCertificationState()
+        lpCertification: LPCertificationState = LPCertificationState(),
+        solarAssessment: SolarRooftopAssessment? = nil
     ) {
         self.id = id
         self.ownerUid = ownerUid
@@ -519,6 +521,7 @@ struct EBEWEBuilding: Identifiable, Codable, Equatable, Sendable {
         self.voiceTimelineNotes = voiceTimelineNotes
         self.ashraeMeasures = ashraeMeasures
         self.lpCertification = lpCertification
+        self.solarAssessment = solarAssessment
     }
 
     init(from decoder: Decoder) throws {
@@ -567,5 +570,6 @@ struct EBEWEBuilding: Identifiable, Codable, Equatable, Sendable {
         voiceTimelineNotes = try c.decodeIfPresent([VoiceWalkNote].self, forKey: .voiceTimelineNotes) ?? []
         ashraeMeasures = try c.decodeIfPresent([ASHRAEConservationMeasure].self, forKey: .ashraeMeasures) ?? []
         lpCertification = try c.decodeIfPresent(LPCertificationState.self, forKey: .lpCertification) ?? LPCertificationState()
+        solarAssessment = try c.decodeIfPresent(SolarRooftopAssessment.self, forKey: .solarAssessment)
     }
 }

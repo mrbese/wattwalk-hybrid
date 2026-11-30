@@ -48,6 +48,7 @@ struct Step4ExportView: View {
             "\(building.spatialZones.count)",
             "\(building.rcxFindings.count)",
             "\(building.ashraeMeasures.count)",
+            "\(building.solarAssessment?.systemCapacityKWdc ?? 0)",
             "\(building.crossCheckAudit?.ranAt.timeIntervalSince1970 ?? 0)",
             "\(building.useDetails.weeklyOperatingHours)",
             "\(building.useDetails.commercialRefrigerationUnits)",

@@ -268,6 +268,22 @@ struct ASHRAEConservationMeasure: Identifiable, Codable, Equatable, Sendable {
     var interactiveEffectNote: String
 }
 
+struct SolarRooftopAssessment: Codable, Equatable, Sendable {
+    var assessedAt: Date = Date()
+    var roofGroundAreaSqFt: Int
+    var estimatedStories: Int
+    var cbcImpliedFootprintSqFt: Int
+    var usableSolarAreaSqFt: Int
+    var maxPanelCount: Int
+    var systemCapacityKWdc: Double
+    var annualEnergyAcKWh: Double
+    var annualCarbonOffsetMTCO2e: Double
+    var siteContextSummary: String
+    var mapsCitationsCount: Int
+    var sourceLabel: String
+    var telemetry: InferenceTelemetry
+}
+
 enum CALicenseType: String, Codable, CaseIterable, Equatable, Sendable {
     case mechanical = "M"
     case electrical = "E"

@@ -18,6 +18,9 @@ struct PhaseIIDueDateAndSpatialBarCard: View {
     @State private var mapsResult: CloudComplianceService.MapsVerificationResult?
     @State private var mapsError: String?
 
+    @State private var isScreeningSolar = false
+    @State private var addedSolarPV = false
+
     private var dueInfo: PhaseIIDueDateInfo? {
         PhaseIIDueDateLookup.lookup(normalizedBuildingID: building.normalizedBuildingID)
     }
@@ -258,6 +261,90 @@ struct PhaseIIDueDateAndSpatialBarCard: View {
                     .buttonStyle(WWActionButtonStyle(variant: .copper))
                     .disabled(isClassifyingCloud || !store.isOnline)
                 }
+
+                Button {
+                    Task { await runSolarScreening() }
+                } label: {
+                    HStack(spacing: 7) {
+                        if isScreeningSolar {
+                            ProgressView().tint(WWTheme.copperInk).scaleEffect(0.85)
+                        } else {
+                            Image(systemName: "sun.max.fill")
+                        }
+                        Text(isScreeningSolar ? "Screening Rooftop Solar..." : "Screen Rooftop Solar")
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
+                        Spacer()
+                        Text(store.isOnline ? "MAPS + PV" : "OFFLINE $0")
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background(WWTheme.amber.opacity(0.16), in: Capsule())
+                            .foregroundStyle(WWTheme.amber)
+                    }
+                }
+                .buttonStyle(WWActionButtonStyle(variant: .outline))
+                .disabled(isScreeningSolar)
+
+                if let solar = building.solarAssessment {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text("ROOFTOP SOLAR & FOOTPRINT CHECK")
+                                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                .foregroundStyle(WWTheme.amber)
+                            Spacer()
+                            Text("\(solar.maxPanelCount) PANELS")
+                                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                .foregroundStyle(WWTheme.patina)
+                        }
+
+                        TelemetryBadge(telemetry: solar.telemetry, compact: true)
+
+                        HStack(spacing: 8) {
+                            spatialMetricCell(
+                                label: "ROOF FOOTPRINT",
+                                value: "\(solar.roofGroundAreaSqFt.formatted()) ft²",
+                                tint: WWTheme.inkPrimary
+                            )
+                            spatialMetricCell(
+                                label: "SOLAR CAPACITY",
+                                value: String(format: "%.1f kWdc", solar.systemCapacityKWdc),
+                                tint: WWTheme.copperInk
+                            )
+                            spatialMetricCell(
+                                label: "ANNUAL YIELD",
+                                value: "\(Int(solar.annualEnergyAcKWh / 1000).formatted()) MWh",
+                                tint: WWTheme.patina
+                            )
+                        }
+
+                        Text(solar.siteContextSummary)
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(WWTheme.inkSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+
+                        Button {
+                            WWHaptics.success()
+                            SolarScreeningService.upsertSolarMeasure(into: &building, assessment: solar)
+                            addedSolarPV = true
+                            store.updateBuilding(building)
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: (addedSolarPV || building.ashraeMeasures.contains(where: { $0.code == "ECM-PV" })) ? "checkmark.circle.fill" : "plus.circle.fill")
+                                Text((addedSolarPV || building.ashraeMeasures.contains(where: { $0.code == "ECM-PV" })) ? "Added Solar PV ECM to Step 3 (ECM-PV)" : "Add Solar PV ECM to Step 3")
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.84)
+                            }
+                        }
+                        .buttonStyle(WWActionButtonStyle(variant: .subtle(WWTheme.patina)))
+                    }
+                    .padding(11)
+                    .background(WWTheme.surfaceSubtle, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .strokeBorder(WWTheme.amber.opacity(0.32), lineWidth: 0.9)
+                    )
+                }
             }
         }
         .sheet(isPresented: $showLiDARSheet) {
@@ -348,6 +435,20 @@ struct PhaseIIDueDateAndSpatialBarCard: View {
         } catch {
             spatialStatusNote = "Cloud zone classification unavailable: \(error.localizedDescription)"
         }
+    }
+
+    private func runSolarScreening() async {
+        isScreeningSolar = true
+        defer { isScreeningSolar = false }
+        let assessment = await SolarScreeningService.screenRooftop(
+            building: building,
+            isOnline: store.isOnline
+        )
+        building.solarAssessment = assessment
+        addedSolarPV = building.ashraeMeasures.contains(where: { $0.code == "ECM-PV" })
+        store.lastTelemetry = assessment.telemetry
+        store.updateBuilding(building)
+        WWHaptics.success()
     }
 }
 
@@ -1444,7 +1545,12 @@ struct ASHRAE211ReconciliationAndECMCard: View {
                 building: building,
                 baseline: baseline
             )
-            building.ashraeMeasures = result.measures
+            let existingPV = building.ashraeMeasures.first(where: { $0.code == "ECM-PV" })
+            var updatedMeasures = result.measures
+            if let existingPV, !updatedMeasures.contains(where: { $0.code == "ECM-PV" }) {
+                updatedMeasures.append(existingPV)
+            }
+            building.ashraeMeasures = updatedMeasures
             ecmTelemetry = result.telemetry
             ecmThoughtSummary = result.thoughtSummary
             ecmNote = "Generated \(result.measures.count) ASHRAE Level II measures grounded in real utility tariffs and field captures."

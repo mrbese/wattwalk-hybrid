@@ -32,7 +32,9 @@
 		8C982A7346667B68628EDEBC /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = D552AE76E2467B4DB37E0332 /* PrivacyInfo.xcprivacy */; };
 		920299CC3FC9D14D091066B4 /* EBEWERulesEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC48F809676F8690D1CB9035 /* EBEWERulesEngine.swift */; };
 		9596B9F58977C13D6947B552 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = 5CFAE08C010D26D811D15DD4 /* FirebaseFirestore */; };
+		9705FAC2A2381900D1D9BFEA /* Track4SolarScreeningTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4AEECF79CC36BD8655DBACC7 /* Track4SolarScreeningTests.swift */; };
 		A6B6D36F7CC9FC1081F8D97E /* DesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84A901784D78E9DA5B3B6273 /* DesignSystem.swift */; };
+		A81D1EA7BC77CC573CF6DCF7 /* SolarScreeningService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10A6EA7B76CDBBC9E03E37C7 /* SolarScreeningService.swift */; };
 		AD4DDC1D352440749BC44761 /* EBEWEModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5D4D6A62D7DDFFF99D26C71 /* EBEWEModels.swift */; };
 		B063DFCB3B9FFAB442B20E46 /* SmokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8495C967551C17F9D9FD8463 /* SmokeTests.swift */; };
 		B09391A017AF373A74D40A62 /* RoomPlanSpatialService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A61C132950CA8B41F43D5A04 /* RoomPlanSpatialService.swift */; };
@@ -74,6 +76,7 @@
 
 /* Begin PBXFileReference section */
 		0AFA25E6C036F467DEBE0E1C /* ASHRAEAndSpatialTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ASHRAEAndSpatialTests.swift; sourceTree = "<group>"; };
+		10A6EA7B76CDBBC9E03E37C7 /* SolarScreeningService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SolarScreeningService.swift; sourceTree = "<group>"; };
 		154F1C01BB3384679EDB59A6 /* HybridAI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HybridAI.swift; sourceTree = "<group>"; };
 		1F46D514D476A6F2F6E1E4A5 /* RemoteConfigService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteConfigService.swift; sourceTree = "<group>"; };
 		25CB898510C90A0A44B9C712 /* WattwalkTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = WattwalkTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -81,6 +84,7 @@
 		2CFA16F250271B38001886EF /* Step4ExportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Step4ExportView.swift; sourceTree = "<group>"; };
 		3CA1B3EEA934723305613FFE /* BuildingsHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuildingsHomeView.swift; sourceTree = "<group>"; };
 		49DBF51E17F7319099E147DD /* WattwalkUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = WattwalkUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		4AEECF79CC36BD8655DBACC7 /* Track4SolarScreeningTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Track4SolarScreeningTests.swift; sourceTree = "<group>"; };
 		4FB815EAF7114A9BEFF4F456 /* WattwalkApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WattwalkApp.swift; sourceTree = "<group>"; };
 		5129918C5BA2A57767518551 /* ESPMExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ESPMExporter.swift; sourceTree = "<group>"; };
 		5287DDD2796D54D779D85558 /* Track2HybridToolsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Track2HybridToolsTests.swift; sourceTree = "<group>"; };
@@ -172,6 +176,7 @@
 				DABE7CDF2E09419802C2DB58 /* Prompts.swift */,
 				1F46D514D476A6F2F6E1E4A5 /* RemoteConfigService.swift */,
 				A61C132950CA8B41F43D5A04 /* RoomPlanSpatialService.swift */,
+				10A6EA7B76CDBBC9E03E37C7 /* SolarScreeningService.swift */,
 				2C9391E7EB215FEB5C755B72 /* SourceBadge.swift */,
 				69884BEE7EECD205A7C6D410 /* Step1IntakeView.swift */,
 				6D862BE5229D2CCC8EEA023E /* Step2WalkthroughView.swift */,
@@ -211,6 +216,7 @@
 				B88DD10211DC40B6DAA3A800 /* Track1CaptureTests.swift */,
 				5287DDD2796D54D779D85558 /* Track2HybridToolsTests.swift */,
 				C434910D4A6E5B6CF2D6C47B /* Track3LiveLadderTests.swift */,
+				4AEECF79CC36BD8655DBACC7 /* Track4SolarScreeningTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -384,6 +390,7 @@
 				1739AE94A7AB83937074D2A7 /* Prompts.swift in Sources */,
 				87DB8622C1B64E5135222A44 /* RemoteConfigService.swift in Sources */,
 				B09391A017AF373A74D40A62 /* RoomPlanSpatialService.swift in Sources */,
+				A81D1EA7BC77CC573CF6DCF7 /* SolarScreeningService.swift in Sources */,
 				C7C883ACEB35A12C83EA3E4F /* SourceBadge.swift in Sources */,
 				C73893C66CE4A5224B6580DD /* Step1IntakeView.swift in Sources */,
 				B9A1A32CAFECC8A0DB79F088 /* Step2WalkthroughView.swift in Sources */,
@@ -404,6 +411,7 @@
 				B9DBDACD3033E66DA0F34AE4 /* Track1CaptureTests.swift in Sources */,
 				C5CE6E9D775AF6D7B7DF408D /* Track2HybridToolsTests.swift in Sources */,
 				B3424D8375DE02AB562D1184 /* Track3LiveLadderTests.swift in Sources */,
+				9705FAC2A2381900D1D9BFEA /* Track4SolarScreeningTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
