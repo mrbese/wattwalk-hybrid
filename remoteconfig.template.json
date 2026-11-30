@@ -16,7 +16,7 @@
     },
     "solar_function_url": {
       "defaultValue": {
-        "value": ""
+        "value": "https://us-central1-fb-ailogic26vrt-3291.cloudfunctions.net/screenRooftopSolar"
       },
       "description": "Optional App-Check-protected HTTPS Cloud Function URL for Google Solar API screening.",
       "valueType": "STRING"

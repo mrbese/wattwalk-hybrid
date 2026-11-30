@@ -48,6 +48,9 @@ final class Track4SolarScreeningTests: XCTestCase {
         XCTAssertGreaterThan(warehouseSolar.systemCapacityKWdc, officeSolar.systemCapacityKWdc)
         XCTAssertEqual(RemoteConfigService.defaultLiveModelName, "gemini-3.1-flash-live-preview")
         XCTAssertEqual(RemoteConfigService.defaultCloudModelName, "gemini-4-neon")
-        XCTAssertEqual(RemoteConfigService.defaultSolarFunctionURL, "")
+        XCTAssertEqual(
+            RemoteConfigService.defaultSolarFunctionURL,
+            "https://us-central1-fb-ailogic26vrt-3291.cloudfunctions.net/screenRooftopSolar"
+        )
     }
 }

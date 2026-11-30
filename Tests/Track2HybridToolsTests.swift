@@ -75,4 +75,20 @@ final class Track2HybridToolsTests: XCTestCase {
         XCTAssertEqual(reply.telemetry.engine, .localVisionAndRules)
         XCTAssertEqual(reply.telemetry.costLabel, "$0")
     }
+
+    @MainActor
+    func testOnlyOnDeviceModeNeverEscalatesToCloudEvenWhenOnline() async {
+        let building = DemoFixtures.makeJudgeDemoBuilding()
+        let reply = await HybridFieldCopilot.streamAnswer(
+            question: "Summarize site energy baseline",
+            building: building,
+            queuedCount: 0,
+            routingMode: .onlyOnDevice,
+            isOnline: true
+        ) { _, _ in }
+
+        XCTAssertFalse(reply.text.isEmpty)
+        XCTAssertNotEqual(reply.telemetry.engine, .cloudGemini)
+        XCTAssertEqual(reply.telemetry.costLabel, "$0")
+    }
 }

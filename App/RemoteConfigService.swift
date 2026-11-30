@@ -23,7 +23,7 @@ final class RemoteConfigService {
 
     static let defaultCloudModelName = "gemini-4-neon"
     static let defaultLiveModelName = "gemini-3.1-flash-live-preview"
-    static let defaultSolarFunctionURL = ""
+    static let defaultSolarFunctionURL = "https://us-central1-fb-ailogic26vrt-3291.cloudfunctions.net/screenRooftopSolar"
     static let defaultDQCServerTemplateID = "ebewe-espm-dqc-audit-v1"
     static let defaultLocalConfidenceThreshold = 82
     static let defaultPromptVariant = "default"

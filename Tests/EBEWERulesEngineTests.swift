@@ -119,6 +119,26 @@ final class EBEWERulesEngineTests: XCTestCase {
         XCTAssertFalse(receipt.redactedSummary.contains("573-685-9912"))
         XCTAssertTrue(receipt.hasUtilityDisclosureLeaseClause)
         XCTAssertTrue(receipt.cisrEPABenchmarkingChecked)
+
+        let labeledReceipt = await PrivacyRedactor.redactAndSummarize(
+            rawText: "Tenant Name: Jane Doe\nAccount No. 12345678\nAuthorized Signatory: John Smith",
+            documentLabel: "Lease for Tenant: Jane Doe (jane@example.com)",
+            buildingId: UUID(),
+            workspaceCode: "la-ebewe-demo"
+        )
+        XCTAssertFalse(labeledReceipt.documentLabel.contains("Jane Doe"))
+        XCTAssertFalse(labeledReceipt.documentLabel.contains("jane@example.com"))
+        XCTAssertGreaterThanOrEqual(labeledReceipt.scrubbedAccountDigitsCount, 1)
+        XCTAssertGreaterThanOrEqual(labeledReceipt.scrubbedNamesCount, 2)
+    }
+
+    func testPMGFA01CatchesEnclosedParkingNotCarvedOutFromCBC() {
+        var b = makeValidBaseBuilding()
+        b.cbcGrossSqFt = 84_500
+        b.espmGrossSqFt = 84_500
+        b.useDetails.completelyEnclosedParkingSqFt = 12_500
+        let issues = EBEWERulesEngine.validateBuilding(b)
+        XCTAssertTrue(issues.contains { $0.ruleID == "PM-GFA-01" })
     }
 
     func testDemoFixturesAndESPMExporterProduceValidOutputs() async throws {

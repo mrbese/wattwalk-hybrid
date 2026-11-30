@@ -1,11 +1,20 @@
 import type { EBEWEBuilding } from '../types/ebewe';
 
+function neutralizeFormulaPrefix(s: string): string {
+  return /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+}
+
 function csvEscape(value: string | number): string {
-  const s = String(value);
-  if (s.includes(',') || s.includes('"') || s.includes('\n')) {
-    return `"${s.replace(/"/g, '""')}"`;
+  const raw = typeof value === 'number' ? String(value) : neutralizeFormulaPrefix(String(value));
+  if (raw.includes(',') || raw.includes('"') || raw.includes('\n') || raw.includes('\r')) {
+    return `"${raw.replace(/"/g, '""')}"`;
   }
-  return s;
+  return raw;
+}
+
+function tsvCell(value: string): string {
+  const clean = value.replace(/[\t\r\n]+/g, ' ').trim();
+  return neutralizeFormulaPrefix(clean);
 }
 
 export function buildPropertyCSV(building: EBEWEBuilding): string {
@@ -57,7 +66,7 @@ export function buildMeterTSVs(
       'Start Date\tEnd Date\tUsage\tCost\tEstimation',
       ...sorted.map(
         (r) =>
-          `${r.startDate}\t${r.endDate}\t${r.usage.toFixed(2)}\t${r.costUSD.toFixed(2)}\t${r.isEstimated ? 'Yes' : 'No'}`
+          `${tsvCell(r.startDate)}\t${tsvCell(r.endDate)}\t${r.usage.toFixed(2)}\t${r.costUSD.toFixed(2)}\t${r.isEstimated ? 'Yes' : 'No'}`
       ),
     ];
     return { title, rowCount: sorted.length, tsv: lines.join('\n') };
@@ -65,11 +74,12 @@ export function buildMeterTSVs(
 }
 
 export function downloadCSV(filename: string, content: string): void {
+  const safeName = filename.replace(/[^a-zA-Z0-9._-]/g, '_');
   const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = filename;
+  a.download = safeName;
   a.click();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

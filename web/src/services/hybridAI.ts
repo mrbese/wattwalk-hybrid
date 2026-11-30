@@ -108,45 +108,55 @@ export async function generateExecutiveBrief(
       inCloudParams: { model: cloudModelName },
     });
 
+    let downloadTrackingActive = true;
     const handleProgress = (progress: number) => {
+      if (!downloadTrackingActive) return;
       options?.onDeviceDownloadProgress?.(Math.min(100, Math.max(0, Math.round(progress * 100))));
     };
 
-    if (mode === 'ONLY_ON_DEVICE') {
-      await model.initializeDeviceModel(handleProgress);
-    } else {
-      void model.initializeDeviceModel(handleProgress).catch(() => {});
-    }
-
-    const streamResult = await model.generateContentStream(prompt);
-    let accumulated = '';
-    for await (const chunk of streamResult.stream) {
-      const piece = chunk.text();
-      if (piece) {
-        accumulated += piece;
-        options?.onStreamChunk?.(accumulated);
+    try {
+      if (mode === 'ONLY_ON_DEVICE') {
+        await model.initializeDeviceModel(handleProgress);
+      } else if (mode === 'PREFER_ON_DEVICE') {
+        void model.initializeDeviceModel(handleProgress).catch(() => {});
       }
+
+      const streamResult = await model.generateContentStream(prompt);
+      let accumulated = '';
+      for await (const chunk of streamResult.stream) {
+        const piece = chunk.text();
+        if (piece) {
+          accumulated += piece;
+          options?.onStreamChunk?.(accumulated);
+        }
+      }
+
+      const response = await streamResult.response;
+      const finalText = (accumulated || response.text()).trim();
+      const isOnDevice = response.inferenceSource === InferenceSource.ON_DEVICE;
+      const inferenceSource: 'ON_DEVICE' | 'IN_CLOUD' = isOnDevice ? 'ON_DEVICE' : 'IN_CLOUD';
+
+      return {
+        text: finalText,
+        inferenceSource,
+        modelLabel: isOnDevice ? 'Chrome Gemini Nano ($0)' : `${cloudModelName} (Cloud)`,
+        latencyMs: Math.max(1, Math.round(performance.now() - start)),
+        note:
+          !isOnDevice && mode === 'PREFER_ON_DEVICE'
+            ? 'Chrome on-device Prompt API unavailable in this browser; seamlessly answered via Firebase AI Logic cloud fallback.'
+            : undefined,
+      };
+    } finally {
+      downloadTrackingActive = false;
     }
-
-    const response = await streamResult.response;
-    const finalText = (accumulated || response.text()).trim();
-    const isOnDevice = response.inferenceSource === InferenceSource.ON_DEVICE;
-    const inferenceSource: 'ON_DEVICE' | 'IN_CLOUD' = isOnDevice ? 'ON_DEVICE' : 'IN_CLOUD';
-
-    return {
-      text: finalText,
-      inferenceSource,
-      modelLabel: isOnDevice ? 'Chrome Gemini Nano ($0)' : `${cloudModelName} (Cloud)`,
-      latencyMs: Math.max(1, Math.round(performance.now() - start)),
-      note:
-        !isOnDevice && mode === 'PREFER_ON_DEVICE'
-          ? 'Chrome on-device Prompt API unavailable in this browser; seamlessly answered via Firebase AI Logic cloud fallback.'
-          : undefined,
-    };
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unknown Firebase AI Logic error';
+    const helpText =
+      mode === 'ONLY_ON_DEVICE'
+        ? 'Chrome built-in Prompt API (Gemini Nano) is unavailable or not yet downloaded in this browser.'
+        : 'Verify web/.env.local and App Check registration.';
     return {
-      text: `Could not reach Firebase AI Logic: ${message}. Verify web/.env.local and App Check registration.`,
+      text: `Could not reach ${mode === 'ONLY_ON_DEVICE' ? 'Chrome Gemini Nano' : 'Firebase AI Logic'}: ${message}. ${helpText}`,
       inferenceSource: 'LOCAL_FALLBACK',
       modelLabel: `${cloudModelName} (Unavailable)`,
       latencyMs: Math.max(1, Math.round(performance.now() - start)),
@@ -252,41 +262,47 @@ export async function inspectSampleNameplateHybrid(
       },
     });
 
+    let downloadTrackingActive = true;
     void model
       .initializeDeviceModel((p) => {
+        if (!downloadTrackingActive) return;
         onDeviceDownloadProgress?.(Math.min(100, Math.max(0, Math.round(p * 100))));
       })
       .catch(() => {});
 
-    const res = await model.generateContent([
-      'Extract tagName, manufacturer, modelNumber, capacityLabel, and hasVFD JSON from this chiller nameplate.',
-      { type: 'inlineData', inlineData: { data: imageBase64, mimeType: 'image/png' } },
-    ]);
+    try {
+      const res = await model.generateContent([
+        'Extract tagName, manufacturer, modelNumber, capacityLabel, and hasVFD JSON from this chiller nameplate.',
+        { type: 'inlineData', inlineData: { data: imageBase64, mimeType: 'image/png' } },
+      ]);
 
-    const rawText = res.response
-      .text()
-      .replace(/^```json\s*/i, '')
-      .replace(/```$/i, '')
-      .trim();
-    const parsed = JSON.parse(rawText) as {
-      tagName: string;
-      manufacturer: string;
-      modelNumber: string;
-      capacityLabel: string;
-      hasVFD: boolean;
-    };
+      const rawText = res.response
+        .text()
+        .replace(/^```json\s*/i, '')
+        .replace(/```$/i, '')
+        .trim();
+      const parsed = JSON.parse(rawText) as {
+        tagName: string;
+        manufacturer: string;
+        modelNumber: string;
+        capacityLabel: string;
+        hasVFD: boolean;
+      };
 
-    const isOnDevice = res.response.inferenceSource === InferenceSource.ON_DEVICE;
-    return {
-      tagName: parsed.tagName || 'CH-2',
-      manufacturer: parsed.manufacturer || 'Trane',
-      modelNumber: parsed.modelNumber || 'CVHE-150',
-      capacityLabel: parsed.capacityLabel || '150 Tons',
-      hasVFD: Boolean(parsed.hasVFD),
-      inferenceSource: isOnDevice ? 'ON_DEVICE' : 'IN_CLOUD',
-      modelLabel: isOnDevice ? 'Chrome Gemini Nano Multimodal ($0)' : `${cloudModelName} (Cloud Vision Fallback)`,
-      latencyMs: Math.max(1, Math.round(performance.now() - start)),
-    };
+      const isOnDevice = res.response.inferenceSource === InferenceSource.ON_DEVICE;
+      return {
+        tagName: parsed.tagName || 'CH-2',
+        manufacturer: parsed.manufacturer || 'Trane',
+        modelNumber: parsed.modelNumber || 'CVHE-150',
+        capacityLabel: parsed.capacityLabel || '150 Tons',
+        hasVFD: Boolean(parsed.hasVFD),
+        inferenceSource: isOnDevice ? 'ON_DEVICE' : 'IN_CLOUD',
+        modelLabel: isOnDevice ? 'Chrome Gemini Nano Multimodal ($0)' : `${cloudModelName} (Cloud Vision Fallback)`,
+        latencyMs: Math.max(1, Math.round(performance.now() - start)),
+      };
+    } finally {
+      downloadTrackingActive = false;
+    }
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Multimodal check failed';
     return {

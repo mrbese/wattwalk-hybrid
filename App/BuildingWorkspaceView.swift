@@ -8,9 +8,9 @@ struct BuildingWorkspaceView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var buildingBinding: Binding<EBEWEBuilding>? {
-        guard let idx = store.buildings.firstIndex(where: { $0.id == buildingID }) else { return nil }
+        guard let initial = store.buildings.first(where: { $0.id == buildingID }) else { return nil }
         return Binding(
-            get: { store.buildings[idx] },
+            get: { store.buildings.first(where: { $0.id == buildingID }) ?? initial },
             set: { store.updateBuilding($0) }
         )
     }

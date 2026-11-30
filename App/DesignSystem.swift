@@ -51,7 +51,11 @@ enum WWTheme {
             : UIColor(red: 0.094, green: 0.090, blue: 0.082, alpha: 1.0)          // #181715 Deep Charcoal
     })
     static let violet = enclave
-    static let violetSolid = Color(red: 0.145, green: 0.141, blue: 0.133)         // #252422
+    static let violetSolid = Color(UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0.188, green: 0.180, blue: 0.165, alpha: 1.0)          // #302E2A Elevated Basalt Pill
+            : UIColor(red: 0.145, green: 0.141, blue: 0.133, alpha: 1.0)          // #252422
+    })
 
     // Raw Tungsten Brass (Basement Offline Vault & Verification Flags)
     static let amber = Color(UIColor { traits in

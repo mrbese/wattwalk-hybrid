@@ -18,6 +18,7 @@ final class VoiceDictationService {
     private var recognitionRequest: SFSpeechAudioBufferRecognitionRequest?
     private var recognitionTask: SFSpeechRecognitionTask?
     private var timerTask: Task<Void, Never>?
+    private var isStarting = false
 
     var formattedWalkClock: String {
         String(format: "%02d:%02d", elapsedSeconds / 60, elapsedSeconds % 60)
@@ -32,7 +33,13 @@ final class VoiceDictationService {
     }
 
     func startRecording() async {
+        guard !isRecording, !isStarting else { return }
+        isStarting = true
+        defer { isStarting = false }
+
         errorMessage = nil
+        elapsedSeconds = 0
+        liveTranscript = ""
         let speechStatus = await withCheckedContinuation { cont in
             SFSpeechRecognizer.requestAuthorization { status in
                 cont.resume(returning: status)
@@ -96,11 +103,11 @@ final class VoiceDictationService {
 
             recognitionTask = recognizer.recognitionTask(with: request) { [weak self] result, error in
                 Task { @MainActor in
-                    guard let self else { return }
+                    guard let self, self.isRecording else { return }
                     if let result {
                         self.liveTranscript = result.bestTranscription.formattedString
                     }
-                    if let error, self.isRecording {
+                    if let error {
                         self.statusMessage = "Paused: \(error.localizedDescription)"
                     }
                 }

@@ -338,7 +338,7 @@ enum ValidationSeverity: String, Codable, Equatable, Sendable {
 }
 
 struct ValidationIssue: Identifiable, Codable, Equatable, Sendable {
-    var id: String { "\(ruleID)-\(title)" }
+    var id: String { "\(ruleID)-\(title)-\(detail.prefix(40))" }
     var ruleID: String
     var layer: String
     var severity: ValidationSeverity

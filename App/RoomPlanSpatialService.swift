@@ -363,7 +363,9 @@ private struct RoomPlanRepresentableView: UIViewRepresentable {
 
     func updateUIView(_ uiView: RoomCaptureView, context: Context) {
         context.coordinator.zoneName = zoneName
-        if stopRequested && !context.coordinator.didTriggerStop {
+        if !stopRequested {
+            context.coordinator.didTriggerStop = false
+        } else if !context.coordinator.didTriggerStop {
             context.coordinator.didTriggerStop = true
             uiView.captureSession.stop()
         }

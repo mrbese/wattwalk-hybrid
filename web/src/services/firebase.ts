@@ -1,4 +1,4 @@
-import { initializeApp, type FirebaseApp } from 'firebase/app';
+import { getApp, getApps, initializeApp, type FirebaseApp } from 'firebase/app';
 import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
 import { getAuth, signInAnonymously, type Auth } from 'firebase/auth';
 import {
@@ -18,8 +18,17 @@ export interface FirebaseContext {
 }
 
 const DEFAULT_CLOUD_MODEL = 'gemini-4-neon';
+let initPromise: Promise<FirebaseContext> | null = null;
+let appCheckInitialized = false;
 
-export async function initFirebaseContext(): Promise<FirebaseContext> {
+export function initFirebaseContext(): Promise<FirebaseContext> {
+  if (!initPromise) {
+    initPromise = initFirebaseContextOnce();
+  }
+  return initPromise;
+}
+
+async function initFirebaseContextOnce(): Promise<FirebaseContext> {
   const apiKey = import.meta.env.VITE_FIREBASE_API_KEY as string | undefined;
   const projectId = import.meta.env.VITE_FIREBASE_PROJECT_ID as string | undefined;
   const appId = import.meta.env.VITE_FIREBASE_APP_ID as string | undefined;
@@ -38,21 +47,29 @@ export async function initFirebaseContext(): Promise<FirebaseContext> {
     (window as unknown as Record<string, unknown>).FIREBASE_APPCHECK_DEBUG_TOKEN = true;
   }
 
-  const app = initializeApp({
-    apiKey,
-    authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
-    projectId,
-    storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
-    messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
-    appId,
-  });
+  const app =
+    getApps().length > 0
+      ? getApp()
+      : initializeApp({
+          apiKey,
+          authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+          projectId,
+          storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
+          messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+          appId,
+        });
 
   const recaptchaKey = import.meta.env.VITE_RECAPTCHA_SITE_KEY as string | undefined;
-  if (recaptchaKey) {
-    initializeAppCheck(app, {
-      provider: new ReCaptchaV3Provider(recaptchaKey),
-      isTokenAutoRefreshEnabled: true,
-    });
+  if (recaptchaKey && !appCheckInitialized) {
+    appCheckInitialized = true;
+    try {
+      initializeAppCheck(app, {
+        provider: new ReCaptchaV3Provider(recaptchaKey),
+        isTokenAutoRefreshEnabled: true,
+      });
+    } catch {
+      // Already initialized during HMR.
+    }
   }
 
   let db: Firestore;

@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { IMMUTABLE_DEMO_BUILDING, IMMUTABLE_DEMO_RECEIPTS } from './data/demoBuilding';
 import { initFirebaseContext, type FirebaseContext } from './services/firebase';
@@ -362,6 +362,7 @@ export default function App() {
   const [fb, setFb] = useState<FirebaseContext | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [workspaceCode, setWorkspaceCode] = useState('la-ebewe-demo');
+  const [debouncedWorkspaceCode, setDebouncedWorkspaceCode] = useState('la-ebewe-demo');
   const [buildings, setBuildings] = useState<EBEWEBuilding[]>([IMMUTABLE_DEMO_BUILDING]);
   const [receipts, setReceipts] = useState<PrivacyReceipt[]>(IMMUTABLE_DEMO_RECEIPTS);
   const [selectedId, setSelectedId] = useState<string>(IMMUTABLE_DEMO_BUILDING.id);
@@ -374,6 +375,8 @@ export default function App() {
   const [phaseIITab, setPhaseIITab] = useState<'equipment' | 'water_rcx' | 'ecms' | 'solar'>('equipment');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [copiedBanner, setCopiedBanner] = useState<string | null>(null);
+  const briefRequestIdRef = useRef(0);
+  const copyTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     document.documentElement.dataset.mode = theme;
@@ -381,7 +384,27 @@ export default function App() {
   }, [theme]);
 
   useEffect(() => {
-    void initFirebaseContext().then(setFb);
+    const timer = window.setTimeout(() => {
+      setDebouncedWorkspaceCode(workspaceCode.trim() || 'la-ebewe-demo');
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [workspaceCode]);
+
+  useEffect(() => {
+    let active = true;
+    void initFirebaseContext()
+      .then((ctx) => {
+        if (active) setFb(ctx);
+      })
+      .catch(() => {
+        if (active) setSyncError('Firebase initialization unavailable. Showing cached dossier.');
+      });
+    return () => {
+      active = false;
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
   }, []);
 
   useEffect(() => {
@@ -390,7 +413,7 @@ export default function App() {
 
     const buildingsQ = query(
       collection(fb.db, 'buildings'),
-      where('workspaceCode', '==', workspaceCode)
+      where('workspaceCode', '==', debouncedWorkspaceCode)
     );
     const unsubBuildings = onSnapshot(
       buildingsQ,
@@ -412,7 +435,7 @@ export default function App() {
 
     const receiptsQ = query(
       collection(fb.db, 'privacyReceipts'),
-      where('workspaceCode', '==', workspaceCode)
+      where('workspaceCode', '==', debouncedWorkspaceCode)
     );
     const unsubReceipts = onSnapshot(
       receiptsQ,
@@ -429,7 +452,7 @@ export default function App() {
       unsubBuildings();
       unsubReceipts();
     };
-  }, [fb, workspaceCode]);
+  }, [fb, debouncedWorkspaceCode]);
 
   const activeBuilding = useMemo(
     () => buildings.find((b) => b.id === selectedId) ?? buildings[0] ?? IMMUTABLE_DEMO_BUILDING,
@@ -482,6 +505,7 @@ export default function App() {
   const cloudModelName = fb?.cloudModelName ?? 'gemini-4-neon';
 
   async function handleGenerateBrief() {
+    const reqId = ++briefRequestIdRef.current;
     setBriefLoading(true);
     setBrief({
       text: '',
@@ -493,6 +517,7 @@ export default function App() {
       const res = await generateExecutiveBrief(fb?.app ?? null, cloudModelName, activeBuilding, {
         mode: briefMode,
         onStreamChunk: (accumulated) => {
+          if (briefRequestIdRef.current !== reqId) return;
           setBrief((prev) => ({
             text: accumulated,
             inferenceSource: prev?.inferenceSource ?? 'ON_DEVICE',
@@ -501,13 +526,18 @@ export default function App() {
           }));
         },
         onDeviceDownloadProgress: (pct) => {
+          if (briefRequestIdRef.current !== reqId) return;
           setNanoProgress(pct < 100 ? pct : null);
         },
       });
-      setBrief(res);
+      if (briefRequestIdRef.current === reqId) {
+        setBrief(res);
+      }
     } finally {
-      setNanoProgress(null);
-      setBriefLoading(false);
+      if (briefRequestIdRef.current === reqId) {
+        setNanoProgress(null);
+        setBriefLoading(false);
+      }
     }
   }
 
@@ -528,14 +558,25 @@ export default function App() {
     }
   }
 
-  function handleCopy(key: string, label: string, text: string) {
-    void navigator.clipboard.writeText(text);
-    setCopiedKey(key);
-    setCopiedBanner(`Copied ${label} to clipboard.`);
-    setTimeout(() => {
-      setCopiedKey((prev) => (prev === key ? null : prev));
-      setCopiedBanner((prev) => (prev === `Copied ${label} to clipboard.` ? null : prev));
-    }, 2400);
+  async function handleCopy(key: string, label: string, text: string) {
+    try {
+      if (!navigator.clipboard?.writeText) {
+        setCopiedBanner(`Clipboard unavailable in this context for ${label}.`);
+        return;
+      }
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      setCopiedBanner(`Copied ${label} to clipboard.`);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopiedKey((prev) => (prev === key ? null : prev));
+        setCopiedBanner((prev) => (prev === `Copied ${label} to clipboard.` ? null : prev));
+      }, 2400);
+    } catch {
+      setCopiedBanner(`Could not copy ${label} to clipboard.`);
+    }
   }
 
   const activePassedRules = Math.max(
@@ -590,7 +631,7 @@ export default function App() {
                 </span>
               </div>
               <p className="text-xs" style={{ color: 'var(--ink-2)' }}>
-                iOS Field Instrument + Chrome Gemini Nano 4 / Firebase AI Logic (
+                iOS Field Instrument + Chrome Gemini Nano / Firebase AI Logic (
                 <span className="font-mono" style={{ color: 'var(--silver)' }}>
                   {cloudModelName}
                 </span>
@@ -741,6 +782,8 @@ export default function App() {
                   type="button"
                   aria-pressed={isSelected}
                   onClick={() => {
+                    briefRequestIdRef.current += 1;
+                    setBriefLoading(false);
                     setSelectedId(b.id);
                     setBrief(null);
                   }}
@@ -837,7 +880,7 @@ export default function App() {
                     PREFER_ON_DEVICE · $0
                   </div>
                   <p className="mt-0.5 leading-relaxed" style={{ color: 'var(--ink-2)' }}>
-                    Apple Foundation Models on iOS and Chrome Gemini Nano 4 on desktop.
+                    Apple Foundation Models on iOS and Chrome Gemini Nano on desktop.
                   </p>
                 </div>
               </div>
@@ -1624,7 +1667,7 @@ export default function App() {
                               {activeBuilding.solarAssessment.maxPanelCount} Panels · {activeBuilding.solarAssessment.systemCapacityKWdc.toFixed(1)} kWdc
                             </span>
                           </div>
-                          <div className="grid grid-cols-3 gap-2 font-mono text-[11px]">
+                          <div className="grid grid-cols-1 gap-2 font-mono text-[11px] sm:grid-cols-3">
                             <div>
                               <span style={{ color: 'var(--ink-3)' }}>ROOF: </span>
                               <strong>{activeBuilding.solarAssessment.roofGroundAreaSqFt.toLocaleString()} ft²</strong>

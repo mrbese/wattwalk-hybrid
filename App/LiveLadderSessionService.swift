@@ -109,7 +109,7 @@ final class LiveLadderSessionService {
             speech: SpeechConfig(voiceName: "Kore"),
             inputAudioTranscription: AudioTranscriptionConfig(),
             outputAudioTranscription: AudioTranscriptionConfig(),
-            contextWindowCompression: ContextWindowCompressionConfig()
+            contextWindowCompression: ContextWindowCompressionConfig(slidingWindow: SlidingWindow())
         )
 
         let primary = RemoteConfigService.shared.liveModelName
@@ -261,10 +261,13 @@ final class LiveLadderSessionService {
             playerNode.play()
         } catch {
             logger.info("AVAudioEngine start failed: \(error.localizedDescription, privacy: .public)")
+            stopSession()
+            connectionState = .error("Audio engine failed to start: \(error.localizedDescription)")
+            return
         }
 
         if let micStream {
-            micStreamTask = Task { [weak self] in
+            micStreamTask = Task.detached(priority: .userInitiated) { [weak self] in
                 for await pcmChunk in micStream {
                     guard !Task.isCancelled else { break }
                     let muted = await MainActor.run { self?.isMuted ?? true }
@@ -361,7 +364,7 @@ final class LiveLadderSessionService {
                 self.isCameraStreaming = (configured != nil)
             }
         }
-        videoStreamTask = Task { [weak self] in
+        videoStreamTask = Task.detached(priority: .utility) { [weak self] in
             for await jpegData in frameStream {
                 guard !Task.isCancelled else { break }
                 let paused = await MainActor.run { self?.isCameraPaused ?? true }
@@ -537,13 +540,19 @@ private final class LadderCameraStreamer: NSObject, AVCaptureVideoDataOutputSamp
     private var captureSession: AVCaptureSession?
     private var continuation: AsyncStream<Data>.Continuation?
     private var lastFrameTimestamp: CFTimeInterval = 0
+    private var activeGeneration: Int = 0
 
     func start(onSessionReady: @escaping @Sendable (AVCaptureSession?) -> Void) -> AsyncStream<Data> {
         AsyncStream { cont in
-            cont.onTermination = { [weak self] _ in
-                self?.stop()
-            }
             self.queue.async {
+                self.activeGeneration &+= 1
+                let gen = self.activeGeneration
+                cont.onTermination = { [weak self] _ in
+                    self?.stop(generation: gen)
+                }
+
+                self.captureSession?.stopRunning()
+                self.captureSession = nil
                 self.continuation = cont
                 self.lastFrameTimestamp = 0
 
@@ -578,8 +587,14 @@ private final class LadderCameraStreamer: NSObject, AVCaptureVideoDataOutputSamp
         }
     }
 
-    func stop() {
+    func stop(generation: Int? = nil) {
         queue.async {
+            if let generation, generation != self.activeGeneration {
+                return
+            }
+            if generation == nil {
+                self.activeGeneration &+= 1
+            }
             self.captureSession?.stopRunning()
             self.captureSession = nil
             self.continuation?.finish()

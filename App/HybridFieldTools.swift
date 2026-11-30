@@ -204,22 +204,26 @@ enum HybridFieldCopilot {
         let clock = ContinuousClock()
         let start = clock.now
         let context = FieldAuditToolContext(building: building, queuedCount: queuedCount)
-        let recorder = ToolCallRecorder()
 
         if #available(iOS 27.0, *) {
-            let tools: [any FoundationModels.Tool] = [
-                CheckSiteReadinessTool(context: context, recorder: recorder),
-                CheckDQCAndDeadlinesTool(context: context, recorder: recorder),
-                CheckEnergyBaselineTool(context: context, recorder: recorder),
-            ]
             let instructions = Prompts.fieldCopilotInstructions()
+            let makeTools: (ToolCallRecorder) -> [any FoundationModels.Tool] = { rec in
+                [
+                    CheckSiteReadinessTool(context: context, recorder: rec),
+                    CheckDQCAndDeadlinesTool(context: context, recorder: rec),
+                    CheckEnergyBaselineTool(context: context, recorder: rec),
+                ]
+            }
 
-            // 1. Prefer On-Device Apple FM with FoundationModels.Tool ($0, works in basement)
-            if routingMode == .preferOnDevice, HybridAI.onDeviceUnavailableReason == nil {
+            // 1. On-Device Apple FM with FoundationModels.Tool ($0, handles .preferOnDevice, .onlyOnDevice, and offline .preferInCloud)
+            let tryOnDeviceFirst = (routingMode == .preferOnDevice || routingMode == .onlyOnDevice)
+                || (routingMode == .preferInCloud && !isOnline)
+            if tryOnDeviceFirst, HybridAI.onDeviceUnavailableReason == nil {
+                let onDeviceRecorder = ToolCallRecorder()
                 do {
                     let session = LanguageModelSession(
                         model: SystemLanguageModel.default,
-                        tools: tools,
+                        tools: makeTools(onDeviceRecorder),
                         instructions: instructions
                     )
                     var latest = ""
@@ -229,17 +233,17 @@ enum HybridFieldCopilot {
                         // FoundationModels snapshots are cumulative; assign, never append.
                         latest = snapshot.content
                         totalTokens = snapshot.usage.input.totalTokenCount + snapshot.usage.output.totalTokenCount
-                        onPartial(latest, recorder.invokedNames)
+                        onPartial(latest, onDeviceRecorder.invokedNames)
                     }
                     let finalText = latest.trimmingCharacters(in: .whitespacesAndNewlines)
                     if !finalText.isEmpty {
                         return CopilotReply(
                             text: finalText,
-                            invokedTools: recorder.invokedNames,
+                            invokedTools: onDeviceRecorder.invokedNames,
                             tokenCount: totalTokens > 0 ? totalTokens : nil,
                             telemetry: InferenceTelemetry(
                                 taskName: "Hybrid Tool Copilot",
-                                routingMode: .preferOnDevice,
+                                routingMode: routingMode,
                                 engine: .appleFoundationModels,
                                 modelName: "SystemLanguageModel + Tools",
                                 latencyMs: elapsedMs(since: start, clock: clock),
@@ -255,7 +259,7 @@ enum HybridFieldCopilot {
             }
 
             // 2. Cloud Gemini via Firebase AI Logic LanguageModelSession using the EXACT same FoundationModels.Tool array
-            if isOnline && FirebaseApp.app() != nil {
+            if routingMode != .onlyOnDevice, isOnline, FirebaseApp.app() != nil {
                 let primary = HybridAI.cloudModelName
                 let fallback = HybridAI.fallbackCloudModelName
                 let candidates = primary == fallback ? [primary] : [primary, fallback]
@@ -264,11 +268,12 @@ enum HybridFieldCopilot {
                     : (HybridAI.onDeviceUnavailableReason ?? "on-device tool session fallback")
 
                 for candidateModel in candidates {
+                    let cloudRecorder = ToolCallRecorder()
                     do {
                         let model = HybridAI.firebaseAI.geminiLanguageModel(name: candidateModel)
                         let session = LanguageModelSession(
                             model: model,
-                            tools: tools,
+                            tools: makeTools(cloudRecorder),
                             instructions: instructions
                         )
                         var latest = ""
@@ -277,13 +282,13 @@ enum HybridFieldCopilot {
                         for try await snapshot in stream {
                             latest = snapshot.content
                             totalTokens = snapshot.usage.input.totalTokenCount + snapshot.usage.output.totalTokenCount
-                            onPartial(latest, recorder.invokedNames)
+                            onPartial(latest, cloudRecorder.invokedNames)
                         }
                         let finalText = latest.trimmingCharacters(in: .whitespacesAndNewlines)
                         if !finalText.isEmpty {
                             return CopilotReply(
                                 text: finalText,
-                                invokedTools: recorder.invokedNames,
+                                invokedTools: cloudRecorder.invokedNames,
                                 tokenCount: totalTokens > 0 ? totalTokens : nil,
                                 telemetry: InferenceTelemetry(
                                     taskName: "Hybrid Tool Copilot",
@@ -304,14 +309,15 @@ enum HybridFieldCopilot {
             }
 
             // 3. Deterministic local tool fallback when offline or unconfigured on Simulator
-            let readiness = (try? await CheckSiteReadinessTool(context: context, recorder: recorder).call(arguments: .init())) ?? ""
-            let dqc = (try? await CheckDQCAndDeadlinesTool(context: context, recorder: recorder).call(arguments: .init())) ?? ""
-            let energy = (try? await CheckEnergyBaselineTool(context: context, recorder: recorder).call(arguments: .init())) ?? ""
+            let localRecorder = ToolCallRecorder()
+            let readiness = (try? await CheckSiteReadinessTool(context: context, recorder: localRecorder).call(arguments: .init())) ?? ""
+            let dqc = (try? await CheckDQCAndDeadlinesTool(context: context, recorder: localRecorder).call(arguments: .init())) ?? ""
+            let energy = (try? await CheckEnergyBaselineTool(context: context, recorder: localRecorder).call(arguments: .init())) ?? ""
             let combined = [readiness, dqc, energy].filter { !$0.isEmpty }.joined(separator: "\n\n")
-            onPartial(combined, recorder.invokedNames)
+            onPartial(combined, localRecorder.invokedNames)
             return CopilotReply(
                 text: combined,
-                invokedTools: recorder.invokedNames,
+                invokedTools: localRecorder.invokedNames,
                 tokenCount: nil,
                 telemetry: InferenceTelemetry(
                     taskName: "Hybrid Tool Copilot",

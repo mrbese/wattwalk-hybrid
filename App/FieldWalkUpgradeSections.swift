@@ -141,7 +141,8 @@ struct PhaseIIDueDateAndSpatialBarCard: View {
                     .frame(height: 12)
 
                     HStack(spacing: 12) {
-                        legendDot(color: WWTheme.patina, text: "Conditioned \(summary.heatedAndCooledSqFt.formatted()) ft²")
+                        let totalConditioned = summary.heatedAndCooledSqFt + summary.heatedOnlySqFt + summary.cooledOnlySqFt
+                        legendDot(color: WWTheme.patina, text: "Conditioned \(totalConditioned.formatted()) ft²")
                         legendDot(color: WWTheme.silver, text: "Uncond. \(summary.unconditionedSqFt.formatted()) ft²")
                         legendDot(color: WWTheme.amber, text: "Parking \(summary.enclosedParkingSqFt.formatted()) ft²")
                     }
@@ -423,14 +424,15 @@ struct PhaseIIDueDateAndSpatialBarCard: View {
                 videoURL: videoURL,
                 snapshotJPEGs: snapshots
             )
-            building.spatialZones = result.zones
-            let updated = RoomPlanSpatialService.summarize(building: building)
-            building.useDetails.percentHeated = updated.percentHeated
-            building.useDetails.percentCooled = updated.percentCooled
+            store.applyBuildingDelta(buildingID: building.id) { current in
+                current.spatialZones = result.zones
+                let updated = RoomPlanSpatialService.summarize(building: current)
+                current.useDetails.percentHeated = updated.percentHeated
+                current.useDetails.percentCooled = updated.percentCooled
+            }
             spatialStatusNote = result.summaryNote
             spatialTelemetry = result.telemetry
             store.lastTelemetry = result.telemetry
-            store.updateBuilding(building)
             WWHaptics.success()
         } catch {
             spatialStatusNote = "Cloud zone classification unavailable: \(error.localizedDescription)"
@@ -440,14 +442,18 @@ struct PhaseIIDueDateAndSpatialBarCard: View {
     private func runSolarScreening() async {
         isScreeningSolar = true
         defer { isScreeningSolar = false }
+        let snapshot = building
         let assessment = await SolarScreeningService.screenRooftop(
-            building: building,
+            building: snapshot,
             isOnline: store.isOnline
         )
-        building.solarAssessment = assessment
-        addedSolarPV = building.ashraeMeasures.contains(where: { $0.code == "ECM-PV" })
+        store.applyBuildingDelta(buildingID: snapshot.id) { current in
+            current.solarAssessment = assessment
+        }
+        addedSolarPV = (store.buildings.first(where: { $0.id == snapshot.id }) ?? snapshot)
+            .ashraeMeasures
+            .contains(where: { $0.code == "ECM-PV" })
         store.lastTelemetry = assessment.telemetry
-        store.updateBuilding(building)
         WWHaptics.success()
     }
 }
@@ -522,8 +528,8 @@ struct FieldWalkVoiceAndBeforeYouLeaveSection: View {
                     .font(.system(size: 12.5, weight: .bold, design: .monospaced))
                     .padding(.horizontal, 14)
                     .frame(minHeight: 36)
-                    .background(WWTheme.amber, in: Capsule())
-                    .foregroundStyle(.white)
+                    .background(WWTheme.brassFill, in: Capsule())
+                    .foregroundStyle(WWTheme.brassInk)
                 }
                 .padding(12)
                 .background(WWTheme.amber.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -669,6 +675,7 @@ struct FieldWalkVoiceAndBeforeYouLeaveSection: View {
 
                     Button {
                         WWHaptics.medium()
+                        voiceService.stopRecording()
                         showingLiveLadder = true
                     } label: {
                         HStack(spacing: 8) {
@@ -895,8 +902,8 @@ struct FieldWalkVoiceAndBeforeYouLeaveSection: View {
                                         .font(.system(size: 11, weight: .bold, design: .monospaced))
                                         .padding(.horizontal, 10)
                                         .padding(.vertical, 5)
-                                        .background(WWTheme.amber, in: Capsule())
-                                        .foregroundStyle(.white)
+                                        .background(WWTheme.brassFill, in: Capsule())
+                                        .foregroundStyle(WWTheme.brassInk)
                                     } else {
                                         Text(eq.walkTimestamp)
                                             .font(.system(size: 11, weight: .semibold, design: .monospaced))
@@ -1108,6 +1115,7 @@ struct FieldWalkVoiceAndBeforeYouLeaveSection: View {
                     )
                     isScanningPlate = false
                 }
+                selectedPlatePhotoItem = nil
             }
         }
         .sheet(isPresented: $showingPlateCamera) {
@@ -1122,6 +1130,7 @@ struct FieldWalkVoiceAndBeforeYouLeaveSection: View {
                     )
                     isScanningPlate = false
                 }
+                selectedPlatePhotoItem = nil
             }
         }
         .sheet(isPresented: $showingFieldCopilot) {
@@ -1544,21 +1553,23 @@ struct ASHRAE211ReconciliationAndECMCard: View {
         isSynthesizingECMs = true
         defer { isSynthesizingECMs = false }
         do {
+            let snapshot = building
             let result = try await CloudComplianceService.synthesizeASHRAE211ECMsWithGemini(
-                building: building,
+                building: snapshot,
                 baseline: baseline
             )
-            let existingPV = building.ashraeMeasures.first(where: { $0.code == "ECM-PV" })
-            var updatedMeasures = result.measures
-            if let existingPV, !updatedMeasures.contains(where: { $0.code == "ECM-PV" }) {
-                updatedMeasures.append(existingPV)
+            store.applyBuildingDelta(buildingID: snapshot.id) { current in
+                let existingPV = current.ashraeMeasures.first(where: { $0.code == "ECM-PV" })
+                var updatedMeasures = result.measures
+                if let existingPV, !updatedMeasures.contains(where: { $0.code == "ECM-PV" }) {
+                    updatedMeasures.append(existingPV)
+                }
+                current.ashraeMeasures = updatedMeasures
             }
-            building.ashraeMeasures = updatedMeasures
             ecmTelemetry = result.telemetry
             ecmThoughtSummary = result.thoughtSummary
             ecmNote = "Generated \(result.measures.count) ASHRAE Level II measures grounded in real utility tariffs and field captures."
             store.lastTelemetry = result.telemetry
-            store.updateBuilding(building)
             WWHaptics.success()
         } catch {
             ecmNote = "Cloud synthesis skipped (using deterministic ASHRAE 211 engine): \(error.localizedDescription)"

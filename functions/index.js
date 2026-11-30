@@ -30,7 +30,8 @@ exports.screenRooftopSolar = onRequest(
     try {
       await getAppCheck().verifyToken(appCheckToken, { consume: true });
     } catch (err) {
-      res.status(401).json({ error: 'Invalid App Check token', detail: String(err) });
+      console.error('App Check verification failed:', err);
+      res.status(401).json({ error: 'Invalid App Check token' });
       return;
     }
 
@@ -40,18 +41,50 @@ exports.screenRooftopSolar = onRequest(
       return;
     }
 
-    const { address = '', postalCode = '', latitude, longitude } = req.body || {};
-    let lat = typeof latitude === 'number' ? latitude : null;
-    let lng = typeof longitude === 'number' ? longitude : null;
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const address = typeof body.address === 'string' ? body.address.trim() : '';
+    const postalCode = typeof body.postalCode === 'string' ? body.postalCode.trim() : '';
+    if (address.length > 256 || postalCode.length > 16) {
+      res.status(400).json({ error: 'address or postalCode exceeds maximum allowed length' });
+      return;
+    }
+
+    const hasLat = body.latitude !== undefined && body.latitude !== null;
+    const hasLng = body.longitude !== undefined && body.longitude !== null;
+    let lat = null;
+    let lng = null;
+
+    if (hasLat || hasLng) {
+      if (
+        typeof body.latitude !== 'number' ||
+        typeof body.longitude !== 'number' ||
+        !Number.isFinite(body.latitude) ||
+        !Number.isFinite(body.longitude) ||
+        Math.abs(body.latitude) > 90 ||
+        Math.abs(body.longitude) > 180
+      ) {
+        res.status(400).json({ error: 'Invalid latitude/longitude coordinates' });
+        return;
+      }
+      lat = body.latitude;
+      lng = body.longitude;
+    } else if (!address && !postalCode) {
+      res.status(400).json({ error: 'Provide either coordinates or address/postalCode' });
+      return;
+    }
 
     try {
       if (lat === null || lng === null) {
         const query = encodeURIComponent(`${address}, Los Angeles, CA ${postalCode}`.trim());
         const geoUrl = `https://maps.googleapis.com/maps/api/geocode/json?address=${query}&key=${encodeURIComponent(apiKey)}`;
-        const geoResp = await fetch(geoUrl);
+        const geoResp = await fetch(geoUrl, { signal: AbortSignal.timeout(10000) });
+        if (!geoResp.ok) {
+          res.status(502).json({ error: `Geocoding upstream error (HTTP ${geoResp.status})` });
+          return;
+        }
         const geoJson = await geoResp.json();
         const loc = geoJson?.status === 'OK' ? geoJson?.results?.[0]?.geometry?.location : null;
-        if (loc && typeof loc.lat === 'number' && typeof loc.lng === 'number') {
+        if (loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lng)) {
           lat = loc.lat;
           lng = loc.lng;
         } else {
@@ -70,7 +103,7 @@ exports.screenRooftopSolar = onRequest(
           `&location.longitude=${encodeURIComponent(String(lng))}` +
           `&requiredQuality=${quality}` +
           `&key=${encodeURIComponent(apiKey)}`;
-        const solarResp = await fetch(solarUrl);
+        const solarResp = await fetch(solarUrl, { signal: AbortSignal.timeout(10000) });
         if (solarResp.ok) {
           solarJson = await solarResp.json();
           break;
@@ -103,7 +136,8 @@ exports.screenRooftopSolar = onRequest(
         imageryDate,
       });
     } catch (err) {
-      res.status(502).json({ error: 'Solar API proxy failure', detail: String(err) });
+      console.error('Solar API proxy failure:', err);
+      res.status(502).json({ error: 'Solar API proxy failure' });
     }
   }
 );

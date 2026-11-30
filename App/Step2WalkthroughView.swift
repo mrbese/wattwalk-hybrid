@@ -49,7 +49,7 @@ struct Step2WalkthroughView: View {
 
     private var hudCues: [WalkthroughHUDCue] {
         if let findings = building.crossCheckAudit?.findings, !findings.isEmpty {
-            return findings.prefix(3).enumerated().map { idx, finding in
+            return findings.enumerated().map { idx, finding in
                 let ts = (finding.videoTimestamp?.isEmpty == false) ? finding.videoTimestamp! : defaultTimestamp(for: idx)
                 let shortTag = finding.title.split(separator: " ").prefix(2).joined(separator: " ")
                 return WalkthroughHUDCue(
@@ -211,6 +211,7 @@ struct Step2WalkthroughView: View {
                     )
                     isScanningMeter = false
                 }
+                selectedMeterPhotoItem = nil
             }
         }
         .onChange(of: selectedVideoItem) { _, newItem in
@@ -219,6 +220,7 @@ struct Step2WalkthroughView: View {
                 if let movie = try? await newItem.loadTransferable(type: VideoTransferable.self) {
                     store.attachWalkthroughVideo(buildingID: building.id, sourceURL: movie.url)
                 }
+                selectedVideoItem = nil
             }
         }
         .sheet(isPresented: $showingCamera) {

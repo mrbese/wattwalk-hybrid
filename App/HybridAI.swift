@@ -162,17 +162,20 @@ enum HybridAI {
         )
         let prompt = buildMeterPrompt(ocr: ocr, locationNote: locationNote)
 
+        var cloudAttemptError: String?
         if forceCloudUpgrade && isOnline && FirebaseApp.app() != nil {
-            if let cloudResult = try? await cloudScanMeterPlate(
-                imageData: imageData,
-                ocr: ocr,
-                locationNote: locationNote,
-                start: start,
-                clock: clock,
-                upgradedFromLocal: true,
-                fallbackReason: "Wi-Fi reconnected; cloud vision upgrade"
-            ) {
-                return cloudResult
+            do {
+                return try await cloudScanMeterPlate(
+                    imageData: imageData,
+                    ocr: ocr,
+                    locationNote: locationNote,
+                    start: start,
+                    clock: clock,
+                    upgradedFromLocal: true,
+                    fallbackReason: "Wi-Fi reconnected; cloud vision upgrade"
+                )
+            } catch {
+                cloudAttemptError = "cloud upgrade retry needed (\(error.localizedDescription))"
             }
         }
 
@@ -255,36 +258,44 @@ enum HybridAI {
         // 2. If local Apple FM is unavailable and we are online, escalate via Firebase AI Logic LanguageModelSession.
         if isOnline && FirebaseApp.app() != nil {
             let reason = onDeviceUnavailableReason ?? "on-device model failed"
-            if let cloudResult = try? await cloudScanMeterPlate(
-                imageData: imageData,
-                ocr: ocr,
-                locationNote: locationNote,
-                start: start,
-                clock: clock,
-                upgradedFromLocal: false,
-                fallbackReason: reason
-            ) {
-                return cloudResult
+            do {
+                return try await cloudScanMeterPlate(
+                    imageData: imageData,
+                    ocr: ocr,
+                    locationNote: locationNote,
+                    start: start,
+                    clock: clock,
+                    upgradedFromLocal: false,
+                    fallbackReason: reason
+                )
+            } catch {
+                cloudAttemptError = "cloud escalation deferred (\(error.localizedDescription))"
             }
         }
 
         // 3. Deterministic Vision + Regex fallback (works offline or on Simulator without Apple FM).
         let heuristic = heuristicMeterFromOCR(ocr: ocr, locationNote: locationNote)
         let ms = elapsedMs(since: start, clock: clock)
-        let offlineReason = isOnline
-            ? (onDeviceUnavailableReason ?? "Firebase not configured")
-            : "offline; Vision + Regex first pass queued for cloud"
+        let queueForRetry = !isOnline || cloudAttemptError != nil || forceCloudUpgrade
+        let offlineReason: String
+        if let cloudAttemptError {
+            offlineReason = cloudAttemptError
+        } else if isOnline {
+            offlineReason = onDeviceUnavailableReason ?? "Firebase not configured"
+        } else {
+            offlineReason = "offline; Vision + Regex first pass queued for cloud"
+        }
         return MeterScanOutput(
             provider: heuristic.provider,
             meterSerialNumber: heuristic.serial,
             ocrText: ocr,
             confidencePercent: heuristic.confidence,
-            status: isOnline ? .done : .queuedForCloud,
+            status: queueForRetry ? .queuedForCloud : .done,
             telemetry: InferenceTelemetry(
                 taskName: "Meter Plate Scan",
                 routingMode: .preferOnDevice,
-                engine: isOnline ? .localVisionAndRules : .queuedOffline,
-                modelName: "Vision OCR + Regex",
+                engine: queueForRetry ? .queuedOffline : .localVisionAndRules,
+                modelName: queueForRetry ? "Vision OCR + Regex (Queued)" : "Vision OCR + Regex",
                 latencyMs: ms,
                 costLabel: "$0",
                 fallbackReason: offlineReason,
@@ -657,19 +668,22 @@ enum HybridAI {
         }
 
         // 2. Cloud Vision escalation when online and Apple FM is unavailable or skipped.
+        var cloudAttemptError: String?
         if isOnline && FirebaseApp.app() != nil {
             let reason = onDeviceUnavailableReason ?? "on-device model failed"
-            if let cloudOutput = try? await cloudScanEquipmentPlate(
-                imageData: imageData,
-                ocr: ocr,
-                roomOrZone: roomOrZone,
-                walkTimestamp: walkTimestamp,
-                start: start,
-                clock: clock,
-                upgradedFromLocal: false,
-                fallbackReason: reason
-            ) {
-                return cloudOutput
+            do {
+                return try await cloudScanEquipmentPlate(
+                    imageData: imageData,
+                    ocr: ocr,
+                    roomOrZone: roomOrZone,
+                    walkTimestamp: walkTimestamp,
+                    start: start,
+                    clock: clock,
+                    upgradedFromLocal: false,
+                    fallbackReason: reason
+                )
+            } catch {
+                cloudAttemptError = "cloud escalation deferred (\(error.localizedDescription))"
             }
         }
 
@@ -680,7 +694,8 @@ enum HybridAI {
             walkTimestamp: walkTimestamp,
             isOnline: isOnline,
             start: start,
-            clock: clock
+            clock: clock,
+            cloudAttemptError: cloudAttemptError
         )
     }
 
@@ -773,7 +788,12 @@ enum HybridAI {
                 let category = EquipmentCategory(rawValue: decoded.categoryCode.lowercased())
                     ?? inferEquipmentCategory(from: "\(decoded.tagName) \(ocr)")
                 let glare = decoded.glareFlag?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                let hasFlag = !glare.isEmpty
+                let cleanBrand = cleanField(decoded.manufacturer, fallback: "Verify on nameplate")
+                let cleanModel = normalizeObscuredPlateValue(decoded.modelNumber, brand: cleanBrand)
+                let cleanSerial = normalizeObscuredPlateValue(decoded.serialNumber, brand: cleanBrand)
+                let hasMissingIdentity = cleanModel == "Verify on nameplate" || cleanSerial == "Verify on nameplate"
+                let hasFlag = !glare.isEmpty || hasMissingIdentity
+                let effectiveGlare = !glare.isEmpty ? glare : (hasMissingIdentity ? "Verify obscured model/serial on nameplate" : "")
                 let cropTag = roiCropJPEG != nil ? "full plate + ROI crop" : "full plate"
                 let combinedReason = [fallbackReason, "multimodal vision (\(cropTag))"]
                     .compactMap { $0 }
@@ -783,16 +803,16 @@ enum HybridAI {
                     category: category,
                     tagName: cleanField(decoded.tagName, fallback: defaultTag(for: category)),
                     roomOrZone: roomOrZone,
-                    manufacturer: cleanField(decoded.manufacturer, fallback: "Verify on nameplate"),
-                    modelNumber: cleanField(decoded.modelNumber, fallback: "Verify on nameplate"),
-                    serialNumber: cleanField(decoded.serialNumber, fallback: "Verify on nameplate"),
+                    manufacturer: cleanBrand,
+                    modelNumber: cleanModel,
+                    serialNumber: cleanSerial,
                     capacityLabel: cleanField(decoded.capacityLabel, fallback: "Verify capacity"),
                     fuelType: cleanField(decoded.fuelType, fallback: "Electric"),
                     voltagePhase: cleanField(decoded.voltagePhase, fallback: "Verify voltage"),
                     ratedKW: max(0.2, decoded.ratedKW),
                     quantity: 1,
                     hasVFD: decoded.hasVFD,
-                    qualityFlag: hasFlag ? glare : nil,
+                    qualityFlag: hasFlag ? effectiveGlare : nil,
                     qualitySuggestedValues: hasFlag ? ["460V 3-Phase", "208/230V 3-Phase"] : [],
                     walkTimestamp: walkTimestamp,
                     confirmed: !hasFlag,
@@ -838,7 +858,8 @@ enum HybridAI {
         walkTimestamp: String,
         isOnline: Bool,
         start: ContinuousClock.Instant = ContinuousClock().now,
-        clock: ContinuousClock = ContinuousClock()
+        clock: ContinuousClock = ContinuousClock(),
+        cloudAttemptError: String? = nil
     ) -> EquipmentPlateScanOutput {
         let upper = ocr.uppercased()
         let category = inferEquipmentCategory(from: "\(roomOrZone) \(ocr)")
@@ -890,12 +911,19 @@ enum HybridAI {
         let ratedKW = kwParsed ?? (tons.map { $0 * (category == .chiller ? 0.66 : 1.14) }) ?? (hp.map { $0 * 0.82 }) ?? 12.0
         let fuelType = (category == .boiler || category == .waterHeater) ? "Natural Gas" : (category == .rooftopUnit ? "Electric / Gas" : "Electric")
 
-        let needsQueue = !isOnline || hasGlare
+        let needsQueue = !isOnline || hasGlare || cloudAttemptError != nil
         let qualityFlag = hasGlare ? "\(tagName) nameplate obscured by glare; verify model/serial" : nil
         let ms = elapsedMs(since: start, clock: clock)
-        let reason = !isOnline
-            ? "offline; Vision OCR first pass queued for Gemini ROI upgrade"
-            : (hasGlare ? (onDeviceUnavailableReason ?? "glare detected; local Vision pass queued") : (onDeviceUnavailableReason ?? "Vision OCR + Rules"))
+        let reason: String
+        if let cloudAttemptError {
+            reason = cloudAttemptError
+        } else if !isOnline {
+            reason = "offline; Vision OCR first pass queued for Gemini ROI upgrade"
+        } else if hasGlare {
+            reason = onDeviceUnavailableReason ?? "glare detected; local Vision pass queued"
+        } else {
+            reason = onDeviceUnavailableReason ?? "Vision OCR + Rules"
+        }
 
         let item = EquipmentItem(
             category: category,

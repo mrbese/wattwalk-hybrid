@@ -3,13 +3,34 @@ service cloud.firestore {
   match /databases/{database}/documents {
     match /buildings/{buildingId} {
       allow read: if request.auth != null;
-      allow create: if request.auth != null;
-      allow update, delete: if request.auth != null && resource.data.isImmutableDemo != true;
+      allow create: if request.auth != null
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.isImmutableDemo != true;
+      allow update: if request.auth != null
+        && resource.data.isImmutableDemo != true
+        && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.isImmutableDemo != true;
+      allow delete: if request.auth != null
+        && resource.data.isImmutableDemo != true
+        && resource.data.ownerUid == request.auth.uid;
     }
 
     match /privacyReceipts/{receiptId} {
       allow read: if request.auth != null;
-      allow create: if request.auth != null && request.resource.data.bytesSentToCloud == 0;
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasAll([
+          'id', 'buildingId', 'workspaceCode', 'documentLabel', 'redactedSummary', 'bytesSentToCloud'
+        ])
+        && request.resource.data.bytesSentToCloud is int
+        && request.resource.data.bytesSentToCloud == 0
+        && request.resource.data.workspaceCode is string
+        && request.resource.data.workspaceCode.size() > 0
+        && request.resource.data.workspaceCode.size() <= 64
+        && request.resource.data.documentLabel is string
+        && request.resource.data.documentLabel.size() <= 160
+        && request.resource.data.redactedSummary is string
+        && request.resource.data.redactedSummary.size() <= 1000;
       allow update, delete: if false;
     }
   }

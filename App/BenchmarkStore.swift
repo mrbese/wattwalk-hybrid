@@ -46,6 +46,7 @@ final class BenchmarkStore {
     private var firestoreListener: ListenerRegistration?
     private var authStateHandle: AuthStateDidChangeListenerHandle?
     private var syncedReceiptIDs: Set<UUID> = []
+    private var hasHandledInitialNetworkPath = false
 
     private let encoder: JSONEncoder = {
         let enc = JSONEncoder()
@@ -199,6 +200,15 @@ final class BenchmarkStore {
         syncBuildingToFirestore(updated)
     }
 
+    /// Safely mutates the latest version of a building after async work completes,
+    /// avoiding stale value-copy overwrites across await boundaries.
+    func applyBuildingDelta(buildingID: UUID, mutate: (inout EBEWEBuilding) -> Void) {
+        guard let currentIdx = buildings.firstIndex(where: { $0.id == buildingID }) else { return }
+        var updated = buildings[currentIdx]
+        mutate(&updated)
+        updateBuilding(updated)
+    }
+
     func deleteBuildings(at offsets: IndexSet) {
         buildings.remove(atOffsets: offsets)
         saveLocalBuildings()
@@ -236,9 +246,10 @@ final class BenchmarkStore {
             telemetry: output.telemetry
         )
 
-        buildings[idx].meterScans.append(scan)
+        guard let currentIdx = buildings.firstIndex(where: { $0.id == buildingID }) else { return }
+        buildings[currentIdx].meterScans.append(scan)
         lastTelemetry = output.telemetry
-        updateBuilding(buildings[idx])
+        updateBuilding(buildings[currentIdx])
     }
 
     func captureEquipmentPlate(
@@ -247,7 +258,7 @@ final class BenchmarkStore {
         roomOrZone: String,
         walkTimestamp: String
     ) async {
-        guard let idx = buildings.firstIndex(where: { $0.id == buildingID }) else { return }
+        guard buildings.contains(where: { $0.id == buildingID }) else { return }
         let filename = "plate-\(UUID().uuidString).jpg"
         saveMediaData(imageData, filename: filename)
 
@@ -260,9 +271,10 @@ final class BenchmarkStore {
         var item = output.item
         item.platePhotoFilename = filename
 
-        buildings[idx].equipmentInventory.append(item)
+        guard let currentIdx = buildings.firstIndex(where: { $0.id == buildingID }) else { return }
+        buildings[currentIdx].equipmentInventory.append(item)
         lastTelemetry = item.telemetry
-        updateBuilding(buildings[idx])
+        updateBuilding(buildings[currentIdx])
     }
 
     func extractUseDetails(
@@ -279,7 +291,8 @@ final class BenchmarkStore {
             isOnline: isOnline
         )
 
-        var merged = buildings[idx].useDetails
+        guard let currentIdx = buildings.firstIndex(where: { $0.id == buildingID }) else { return }
+        var merged = buildings[currentIdx].useDetails
         if output.details.weeklyOperatingHours > 0 {
             merged.weeklyOperatingHours = output.details.weeklyOperatingHours
         }
@@ -303,9 +316,9 @@ final class BenchmarkStore {
         }
         merged.confirmedByUser = true
 
-        buildings[idx].useDetails = merged
+        buildings[currentIdx].useDetails = merged
         lastTelemetry = output.telemetry
-        updateBuilding(buildings[idx])
+        updateBuilding(buildings[currentIdx])
     }
 
     // MARK: - Step 2B: Strict ONLY_ON_DEVICE Tenant Privacy Gate
@@ -323,9 +336,10 @@ final class BenchmarkStore {
             workspaceCode: buildings[idx].workspaceCode
         )
 
-        buildings[idx].privacyReceipts.insert(receipt, at: 0)
+        guard let currentIdx = buildings.firstIndex(where: { $0.id == buildingID }) else { return }
+        buildings[currentIdx].privacyReceipts.insert(receipt, at: 0)
         lastTelemetry = receipt.telemetry
-        updateBuilding(buildings[idx])
+        updateBuilding(buildings[currentIdx])
         syncPrivacyReceiptToFirestore(receipt)
     }
 
@@ -381,13 +395,15 @@ final class BenchmarkStore {
                 videoURL: videoURL,
                 snapshotJPEGs: jpegs
             )
-            buildings[idx].crossCheckAudit = audit
-            buildings[idx].pendingVideoCrossCheck = false
+            guard let currentIdx = buildings.firstIndex(where: { $0.id == buildingID }) else { return }
+            buildings[currentIdx].crossCheckAudit = audit
+            buildings[currentIdx].pendingVideoCrossCheck = false
             lastTelemetry = audit.telemetry
-            updateBuilding(buildings[idx])
+            updateBuilding(buildings[currentIdx])
         } catch {
-            buildings[idx].pendingVideoCrossCheck = true
-            updateBuilding(buildings[idx])
+            guard let currentIdx = buildings.firstIndex(where: { $0.id == buildingID }) else { return }
+            buildings[currentIdx].pendingVideoCrossCheck = true
+            updateBuilding(buildings[currentIdx])
             statusMessage = "Cross-Check queued after error: \(error.localizedDescription)"
         }
     }
@@ -459,18 +475,19 @@ final class BenchmarkStore {
         saveMediaData(pdfData, filename: localName)
 
         if !isOnline || FirebaseApp.app() == nil {
+            let cloudModel = RemoteConfigService.shared.cloudModelName
             let queued = QueuedPDFImport(
                 filename: filename,
                 localFilename: localName,
                 status: .queuedForCloud,
-                lastError: isOnline ? "Firebase not configured" : "Captured offline; queued for gemini-4-neon PDF OCR"
+                lastError: isOnline ? "Firebase not configured" : "Captured offline; queued for \(cloudModel) PDF OCR"
             )
             buildings[idx].queuedPDFs.append(queued)
             lastTelemetry = InferenceTelemetry(
                 taskName: "Multi-Page Bill PDF OCR",
                 routingMode: .onlyInCloud,
                 engine: .queuedOffline,
-                modelName: RemoteConfigService.shared.cloudModelName,
+                modelName: cloudModel,
                 latencyMs: 1,
                 costLabel: "$0",
                 fallbackReason: queued.lastError,
@@ -482,19 +499,21 @@ final class BenchmarkStore {
 
         do {
             let result = try await CloudComplianceService.parseUtilityBillPDF(pdfData: pdfData, filename: filename)
-            buildings[idx].billEntries.removeAll { $0.sourcePDFName == filename }
-            buildings[idx].billEntries.append(contentsOf: result.entries)
+            guard let currentIdx = buildings.firstIndex(where: { $0.id == buildingID }) else { return }
+            buildings[currentIdx].billEntries.removeAll { $0.sourcePDFName == filename }
+            buildings[currentIdx].billEntries.append(contentsOf: result.entries)
             lastTelemetry = result.telemetry
-            updateBuilding(buildings[idx])
+            updateBuilding(buildings[currentIdx])
         } catch {
+            guard let currentIdx = buildings.firstIndex(where: { $0.id == buildingID }) else { return }
             let queued = QueuedPDFImport(
                 filename: filename,
                 localFilename: localName,
                 status: .queuedForCloud,
                 lastError: error.localizedDescription
             )
-            buildings[idx].queuedPDFs.append(queued)
-            updateBuilding(buildings[idx])
+            buildings[currentIdx].queuedPDFs.append(queued)
+            updateBuilding(buildings[currentIdx])
             statusMessage = "PDF queued after error: \(error.localizedDescription)"
         }
     }
@@ -512,9 +531,10 @@ final class BenchmarkStore {
                 building: building,
                 issues: issues
             )
-            buildings[idx].dqcAIRemediation = remediation
+            guard let currentIdx = buildings.firstIndex(where: { $0.id == buildingID }) else { return }
+            buildings[currentIdx].dqcAIRemediation = remediation
             lastTelemetry = remediation.telemetry
-            updateBuilding(buildings[idx])
+            updateBuilding(buildings[currentIdx])
         } catch {
             statusMessage = "DQC AI remediation failed: \(error.localizedDescription)"
         }
@@ -522,10 +542,16 @@ final class BenchmarkStore {
 
     // MARK: - Automatic Wi-Fi Queue Upgrade
 
+    private func ensureSignedInIfOnline() async {
+        guard isOnline, FirebaseApp.app() != nil, Auth.auth().currentUser == nil else { return }
+        _ = try? await Auth.auth().signInAnonymously()
+    }
+
     func processWiFiQueue() async {
         guard isOnline, FirebaseApp.app() != nil, !isProcessingQueue else { return }
         isProcessingQueue = true
         defer { isProcessingQueue = false }
+        await ensureSignedInIfOnline()
 
         let buildingIDs = buildings.map(\.id)
         for buildingID in buildingIDs {
@@ -756,11 +782,21 @@ final class BenchmarkStore {
 
     private func syncBuildingToFirestore(_ building: EBEWEBuilding) {
         guard FirebaseApp.app() != nil, !building.isImmutableDemo else { return }
-        guard let dict = encodeDictionary(building) else { return }
+        guard let currentUID = Auth.auth().currentUser?.uid else { return }
+
+        var payloadBuilding = building
+        if payloadBuilding.ownerUid == "local" || payloadBuilding.ownerUid.isEmpty {
+            payloadBuilding.ownerUid = currentUID
+            if let idx = buildings.firstIndex(where: { $0.id == building.id }) {
+                buildings[idx].ownerUid = currentUID
+                saveLocalBuildings()
+            }
+        }
+        guard let dict = encodeDictionary(payloadBuilding) else { return }
 
         Firestore.firestore()
             .collection("buildings")
-            .document(building.id.uuidString)
+            .document(payloadBuilding.id.uuidString)
             .setData(dict, merge: true) { [weak self] error in
                 if let error {
                     Task { @MainActor in
@@ -832,7 +868,9 @@ final class BenchmarkStore {
                 let wasEffectivelyOnline = self.isOnline
                 self.systemOnline = online
                 self.isOnWiFi = wifiEligible
-                if !wasEffectivelyOnline && self.isOnline {
+                let isInitialSatisfied = !self.hasHandledInitialNetworkPath
+                self.hasHandledInitialNetworkPath = true
+                if self.isOnline && ((!wasEffectivelyOnline) || (isInitialSatisfied && self.totalQueuedItemsCount > 0)) {
                     await self.processWiFiQueue()
                 }
             }

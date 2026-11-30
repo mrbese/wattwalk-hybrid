@@ -38,6 +38,7 @@ enum PrivacyRedactor {
         // Step A: Deterministic regex scrubbing BEFORE any LLM call.
         // Guarantees 0 leaked digits/emails/phones/names and prevents Apple FM safety refusals.
         let scrubbed = scrubPII(in: rawText)
+        let safeDocumentLabel = scrubPII(in: documentLabel).scrubbedText
         let boundedInput = String(scrubbed.scrubbedText.prefix(3_800))
 
         var hasLeaseClause = false
@@ -57,7 +58,7 @@ enum PrivacyRedactor {
                     instructions: Prompts.redactedLeaseComplianceInstructions()
                 )
                 let response = try await session.respond(
-                    to: "Document label: \(documentLabel)\n\nRedacted text:\n\(boundedInput)",
+                    to: "Document label: \(safeDocumentLabel)\n\nRedacted text:\n\(boundedInput)",
                     generating: RedactedComplianceFlags.self
                 )
                 hasLeaseClause = response.content.hasUtilityDisclosureLeaseClause
@@ -97,7 +98,7 @@ enum PrivacyRedactor {
         return PrivacyReceipt(
             buildingId: buildingId,
             workspaceCode: workspaceCode,
-            documentLabel: documentLabel,
+            documentLabel: safeDocumentLabel,
             redactedSummary: summary,
             hasUtilityDisclosureLeaseClause: hasLeaseClause,
             cisrEPABenchmarkingChecked: cisrChecked,
@@ -115,7 +116,7 @@ enum PrivacyRedactor {
         var current = text
 
         let labeledAccountResult = replaceRegex(
-            pattern: #"(?i)(acct|account|ssn|card)\s*#?:?[ \t]*[\d \t-]{6,}"#,
+            pattern: #"(?i)(acct|account|ssn|card)(?:\s*(?:no\.?|number|#))?:?[ \t]*[\d \t-]{6,}"#,
             options: [],
             in: current,
             template: "$1 [REDACTED_ACCOUNT]"
@@ -139,7 +140,7 @@ enum PrivacyRedactor {
         current = phoneResult.output
 
         let numericAccountResult = replaceRegex(
-            pattern: #"\b\d{3}[ \t-]?\d{2,3}[ \t-]?\d{4}\b"#,
+            pattern: #"\b(?:\d{8,14}|\d{3}[ \t-]?\d{2,4}[ \t-]?\d{4})\b"#,
             options: [],
             in: current,
             template: "[REDACTED_ACCOUNT]"
@@ -147,7 +148,7 @@ enum PrivacyRedactor {
         current = numericAccountResult.output
 
         let nameResult = replaceRegex(
-            pattern: #"(?im)\b(tenant|lessee|customer of record|contact|signed by)\s*:\s*(?!\[REDACTED_NAME\])[^\n,;]+"#,
+            pattern: #"(?im)\b((?:tenant|lessee|customer of record|authorized signatory|contact|signed by)(?:\s*name)?)\s*:\s*(?!\[REDACTED_NAME\])[^\n,;]+"#,
             options: [],
             in: current,
             template: "$1: [REDACTED_NAME]"

@@ -410,7 +410,10 @@ enum EBEWERulesEngine {
         }
 
         // PM-GFA-01: ESPM Property GFA must be positive and exclude parking
-        if building.espmGrossSqFt <= 0 || (building.useDetails.totalParkingSqFt > 0 && building.espmGrossSqFt > building.cbcGrossSqFt) {
+        let maxNonParkingSqFt = building.useDetails.completelyEnclosedParkingSqFt > 0
+            ? max(0, building.cbcGrossSqFt - building.useDetails.completelyEnclosedParkingSqFt)
+            : building.cbcGrossSqFt
+        if building.espmGrossSqFt <= 0 || (building.useDetails.totalParkingSqFt > 0 && building.espmGrossSqFt > maxNonParkingSqFt) {
             issues.append(ValidationIssue(
                 ruleID: "PM-GFA-01",
                 layer: "ESPM",

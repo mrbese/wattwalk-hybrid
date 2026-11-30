@@ -34,7 +34,7 @@ struct ASHRAE211BaselineReport: Equatable, Sendable {
 
 enum ASHRAE211Engine {
     // LADWP / California CAMX eGRID average electric factor + EPA natural gas factor
-    private static let electricMTCO2ePerKWh = 0.000241
+    private static let electricMTCO2ePerKWh = 0.000285
     private static let gasMTCO2ePerTherm = 0.005302
     private static let electricSiteToSourceFactor = 2.80
     private static let gasSiteToSourceFactor = 1.05
