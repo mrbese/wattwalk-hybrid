@@ -368,6 +368,7 @@ struct FieldWalkVoiceAndBeforeYouLeaveSection: View {
     @State private var selectedPlatePhotoItem: PhotosPickerItem?
     @State private var showingPlateCamera = false
     @State private var isScanningPlate = false
+    @State private var showingFieldCopilot = false
 
     @State private var lookingUpEquipmentID: UUID?
     @State private var rebateLookupTag: String?
@@ -913,6 +914,26 @@ struct FieldWalkVoiceAndBeforeYouLeaveSection: View {
                 ProgressView(value: Double(coveredCount), total: Double(max(1, checklistItems.count)))
                     .tint(coveredCount == checklistItems.count ? WWTheme.patina : WWTheme.copperInk)
 
+                Button {
+                    WWHaptics.light()
+                    showingFieldCopilot = true
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "wrench.and.screwdriver.fill")
+                        Text("Ask Field Copilot (Hybrid Tools)")
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.84)
+                        Spacer()
+                        Text("STREAM")
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background(WWTheme.patina.opacity(0.16), in: Capsule())
+                            .foregroundStyle(WWTheme.patina)
+                    }
+                }
+                .buttonStyle(WWActionButtonStyle(variant: .outline))
+
                 if showBeforeYouLeave {
                     VStack(spacing: 6) {
                         ForEach(checklistItems) { item in
@@ -969,6 +990,9 @@ struct FieldWalkVoiceAndBeforeYouLeaveSection: View {
                     isScanningPlate = false
                 }
             }
+        }
+        .sheet(isPresented: $showingFieldCopilot) {
+            FieldCopilotSheet(building: building, store: store)
         }
         .sheet(item: $fixingEquipment) { item in
             NavigationStack {
@@ -1494,5 +1518,186 @@ private struct EquipmentPlateCameraSheet: UIViewControllerRepresentable {
         func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
             parent.dismiss()
         }
+    }
+}
+
+private struct FieldCopilotSheet: View {
+    let building: EBEWEBuilding
+    let store: BenchmarkStore
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var routingMode: EBEWERoutingMode = .preferOnDevice
+    @State private var question: String = "Can I leave the site yet?"
+    @State private var streamedAnswer: String = ""
+    @State private var invokedTools: [String] = []
+    @State private var replyTelemetry: InferenceTelemetry?
+    @State private var tokenCount: Int?
+    @State private var isStreaming = false
+    @FocusState private var isQuestionFocused: Bool
+
+    private let quickPrompts = [
+        "Can I leave the site yet?",
+        "Why is DQC failing and what is the fine?",
+        "Summarize Site EUI and top RCx savings.",
+    ]
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    WWCard {
+                        WWSectionHeader(
+                            eyebrow: "FOUNDATIONMODELS.TOOL + GEMINI ADAPTER",
+                            title: "Hybrid Field Audit Copilot",
+                            systemImage: "sparkles.rectangle.stack.fill",
+                            policyTag: routingMode == .preferOnDevice ? "PREFER_ON_DEVICE $0" : "PREFER_IN_CLOUD",
+                            policyColor: routingMode == .preferOnDevice ? WWTheme.patina : WWTheme.silver
+                        )
+
+                        Text("Runs the exact same Swift FoundationModels.Tool definitions on Apple SystemLanguageModel ($0 offline) or Firebase AI Logic geminiLanguageModel in the cloud.")
+                            .font(.system(size: 12.5))
+                            .foregroundStyle(WWTheme.inkSecondary)
+
+                        HStack(spacing: 8) {
+                            modePill("Prefer On-Device ($0)", mode: .preferOnDevice, tint: WWTheme.patina)
+                            modePill("Prefer Cloud (Gemini)", mode: .preferInCloud, tint: WWTheme.silver)
+                        }
+
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 6) {
+                                ForEach(quickPrompts, id: \.self) { prompt in
+                                    Button(prompt) {
+                                        WWHaptics.selection()
+                                        question = prompt
+                                        Task { await runAsk(prompt) }
+                                    }
+                                    .font(.system(size: 11.5, weight: .semibold))
+                                    .padding(.horizontal, 11)
+                                    .padding(.vertical, 7)
+                                    .background(WWTheme.surfaceSubtle, in: Capsule())
+                                    .overlay(Capsule().strokeBorder(WWTheme.border, lineWidth: 0.9))
+                                    .foregroundStyle(WWTheme.inkPrimary)
+                                    .buttonStyle(.plain)
+                                    .disabled(isStreaming)
+                                }
+                            }
+                        }
+
+                        WWFieldContainer(label: "Auditor Question") {
+                            TextField("Ask about site checks, DQC, or EUI...", text: $question, axis: .vertical)
+                                .font(.system(size: 13.5))
+                                .lineLimit(1...3)
+                                .focused($isQuestionFocused)
+                        }
+
+                        Button {
+                            isQuestionFocused = false
+                            Task { await runAsk(question) }
+                        } label: {
+                            HStack(spacing: 8) {
+                                if isStreaming {
+                                    ProgressView().tint(.white).scaleEffect(0.85)
+                                } else {
+                                    Image(systemName: "paperplane.fill")
+                                }
+                                Text(isStreaming ? "Streaming Hybrid Tool Response..." : "Ask Field Copilot")
+                            }
+                        }
+                        .buttonStyle(WWActionButtonStyle(variant: .copper))
+                        .disabled(isStreaming || question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
+
+                    if !streamedAnswer.isEmpty || !invokedTools.isEmpty || replyTelemetry != nil {
+                        WWCard {
+                            if let telemetry = replyTelemetry {
+                                TelemetryBadge(telemetry: telemetry)
+                            }
+
+                            if !invokedTools.isEmpty {
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    HStack(spacing: 6) {
+                                        ForEach(invokedTools, id: \.self) { toolName in
+                                            WWStatusPill(
+                                                text: "Tool: \(toolName)",
+                                                systemImage: "hammer.fill",
+                                                color: WWTheme.patina
+                                            )
+                                        }
+                                        if let tokenCount {
+                                            WWStatusPill(
+                                                text: "\(tokenCount) tok",
+                                                systemImage: "number",
+                                                color: WWTheme.silver
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            Text(streamedAnswer)
+                                .font(.system(size: 13.5))
+                                .foregroundStyle(WWTheme.inkPrimary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+                .padding(16)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .background(WWTheme.canvas.ignoresSafeArea())
+            .navigationTitle("Field Copilot")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                        .fontWeight(.semibold)
+                }
+            }
+        }
+    }
+
+    private func modePill(_ title: String, mode: EBEWERoutingMode, tint: Color) -> some View {
+        Button {
+            WWHaptics.selection()
+            routingMode = mode
+        } label: {
+            Text(title)
+                .font(.system(size: 11.5, weight: .semibold))
+                .frame(maxWidth: .infinity)
+                .frame(minHeight: 36)
+                .background(routingMode == mode ? tint.opacity(0.16) : WWTheme.surfaceSubtle, in: Capsule())
+                .overlay(Capsule().strokeBorder(routingMode == mode ? tint : WWTheme.border, lineWidth: 0.9))
+                .foregroundStyle(routingMode == mode ? tint : WWTheme.inkSecondary)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func runAsk(_ prompt: String) async {
+        let trimmed = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        isStreaming = true
+        streamedAnswer = ""
+        invokedTools = []
+        replyTelemetry = nil
+        tokenCount = nil
+
+        let reply = await HybridFieldCopilot.streamAnswer(
+            question: trimmed,
+            building: building,
+            queuedCount: store.totalQueuedItemsCount,
+            routingMode: routingMode,
+            isOnline: store.isOnline
+        ) { partialText, toolsUsed in
+            streamedAnswer = partialText
+            invokedTools = toolsUsed
+        }
+
+        streamedAnswer = reply.text
+        invokedTools = reply.invokedTools
+        tokenCount = reply.tokenCount
+        replyTelemetry = reply.telemetry
+        store.lastTelemetry = reply.telemetry
+        isStreaming = false
+        WWHaptics.success()
     }
 }
