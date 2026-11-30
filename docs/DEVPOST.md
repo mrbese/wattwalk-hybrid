@@ -48,7 +48,7 @@ Full capability-by-capability file and line evidence lives in [`docs/FIREBASE_AI
 - **Public GitHub Repo:** `https://github.com/mrbese/wattwalk-hybrid`
 - **Firebase AI Logic Evidence Catalog:** `https://github.com/mrbese/wattwalk-hybrid/blob/main/docs/FIREBASE_AI_LOGIC_USAGE.md`
 - **TestFlight Public Link (iOS 27):** `https://testflight.apple.com/join/gKQfgFSs`
-- **YouTube Demo Video (<= 3 min):** `<ADD_YOUTUBE_URL>`
+- **YouTube Demo Video (<= 3 min):** `https://youtu.be/NKTUgWSfHSM`
 
 ## 3-Minute Video Beat Sheet (2:46)
 - `0:00 - 0:31`: Urgent LA stakes and why hybrid AI is mandatory: tomorrow's Dec 1, 2026 LA EBEWE Phase II A/RCx deadline (`0`/`1` IDs), 11,498 LA buildings facing the June 1 `$202 -> $707` penalty cliff and permit holds, zero-PE Phase I self-audits, concrete basement dead zones, and the tenant lease PII wall.

@@ -2,7 +2,7 @@
 
 | Verification Surface | Status & Link |
 | --- | --- |
-| **YouTube Demo Video (<= 3 min)** | Pending upload (<= 2:52 physical iPhone + Chrome recording) |
+| **YouTube Demo Video (<= 3 min)** | `https://youtu.be/NKTUgWSfHSM` (`2:46` physical iPhone + Chrome `/judge` recording) |
 | **Live Chrome `/judge` Companion** | `https://judge.wattwalk.co` (Firebase Hosting mirror: `https://wattwalk-judge.web.app`) |
 | **TestFlight Public Link (iOS 27)** | `https://testflight.apple.com/join/gKQfgFSs` (Build `1.0.0 (3)`, `Hackathon Judges` group) |
 | **Open-Source License** | GNU AGPL-3.0 ([`LICENSE`](LICENSE), Copyright 2026 Omer Bese) |
