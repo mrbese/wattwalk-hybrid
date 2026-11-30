@@ -15,17 +15,17 @@ Everything this repo is built against. Read it before any work here.
 | Requirement | Status |
 | --- | --- |
 | Gen AI app that calls Firebase AI Logic at runtime (imported and actually called in code, not just named in the README) | Implemented across `App/HybridAI.swift`, `App/CloudComplianceService.swift`, and `web/src/services/hybridAI.ts` |
-| iOS: Apple Foundation Models for local execution via Firebase AI Logic | Implemented (`SystemLanguageModel.default` + `firebaseAI.geminiLanguageModel(name:)`). Verified in Simulator; final physical iPhone pass pending |
-| App Check (debug tokens accepted) | `App/WattwalkApp.swift`: debug provider in Debug, App Attest in Release (`useLimitedUseAppCheckTokens: true`). Register physical device token in Firebase Console |
+| iOS: Apple Foundation Models for local execution via Firebase AI Logic | Implemented (`SystemLanguageModel.default` + `firebaseAI.geminiLanguageModel(name:)`). Verified on physical iPhone 15 Pro (iOS 27.3) and Simulator |
+| App Check (debug tokens accepted) | `App/WattwalkApp.swift`: debug provider in Debug, App Attest in Release (`useLimitedUseAppCheckTokens: true`). App Attest active in Firebase Console (`fb-ailogic26vrt-3291`) |
 | Public GitHub repo with all source, assets, setup instructions and the value proposition | Complete; ready to flip public when Omer approves |
 | Open source license visible in the About section | AGPL-3.0 (`LICENSE`), surfaced in `AboutView` |
 | No production API keys, live cloud secrets, confidential data or PII in the repo, form or test instructions | Verified clean (`GoogleService-Info.plist` and key files are git-ignored) |
 | Demo video: public on YouTube, 3 minutes or less, English, app running on iOS | Beat sheet ready in `docs/DEVPOST.md`; record on physical iPhone |
 | Devpost text: how we used Firebase AI Logic, features, value proposition | Drafted in `docs/DEVPOST.md` |
 | Pre-existing work disclosed, with a summary of what was built in the period | Disclosed in `README.md` and `docs/DEVPOST.md` |
-| Runs consistently and works as shown | Verified on iPhone 18 Pro Simulator (all 4 steps + `WattwalkTests` 9/9) and Chrome `/judge` |
+| Runs consistently and works as shown | Verified on physical iPhone 15 Pro (`WattwalkTests` 9/9 + `WattwalkPhysicalE2EUITests` E2E), iPhone 18 Pro Simulator, and live Chrome `/judge` |
 | Free, English, no third-party logos or ads in the submission | Verified in UI and `/judge` |
-| Strongly encouraged: a test build for judges (TestFlight public link) | Pending Xcode Archive + TestFlight public link |
+| Strongly encouraged: a test build for judges (TestFlight public link) | Uploaded Build `1.0.0 (2)`, submitted for Beta App Review (`Hackathon Judges`), public link `https://testflight.apple.com/join/gKQfgFSs` |
 
 ## 3. Stage two: how it is scored
 

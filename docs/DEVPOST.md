@@ -27,7 +27,7 @@ Wattwalk guides auditors and building managers through a complete 4-step LA EBEW
 ## Links
 - **Live `/judge` Chrome Companion:** `https://fb-ailogic26vrt-3291.web.app/judge`
 - **Public GitHub Repo:** `https://github.com/mrbese/wattwalk-hybrid`
-- **TestFlight Public Link (iOS 27):** `<ADD_TESTFLIGHT_PUBLIC_LINK>`
+- **TestFlight Public Link (iOS 27):** `https://testflight.apple.com/join/gKQfgFSs`
 - **YouTube Demo Video (<= 3 min):** `<ADD_YOUTUBE_URL>`
 
 ## 3-Minute Video Beat Sheet (<= 2:55)

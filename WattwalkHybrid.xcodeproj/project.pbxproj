@@ -24,6 +24,7 @@
 		65BF3DC1E55B49E1698828D6 /* CloudComplianceService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB9F177653FB81EEF56346D3 /* CloudComplianceService.swift */; };
 		6E5D966A31B52FCFD559B687 /* FirebaseAppCheck in Frameworks */ = {isa = PBXBuildFile; productRef = 738975D5E0E69D4351D40FBA /* FirebaseAppCheck */; };
 		87DB8622C1B64E5135222A44 /* RemoteConfigService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F46D514D476A6F2F6E1E4A5 /* RemoteConfigService.swift */; };
+		8C982A7346667B68628EDEBC /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = D552AE76E2467B4DB37E0332 /* PrivacyInfo.xcprivacy */; };
 		920299CC3FC9D14D091066B4 /* EBEWERulesEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC48F809676F8690D1CB9035 /* EBEWERulesEngine.swift */; };
 		9596B9F58977C13D6947B552 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = 5CFAE08C010D26D811D15DD4 /* FirebaseFirestore */; };
 		A6B6D36F7CC9FC1081F8D97E /* DesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84A901784D78E9DA5B3B6273 /* DesignSystem.swift */; };
@@ -84,6 +85,7 @@
 		C10F398293893F00702723DA /* LocalOCR.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalOCR.swift; sourceTree = "<group>"; };
 		CC6CAE767F505164E5D6C5F8 /* Step3BillsAndDQCView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Step3BillsAndDQCView.swift; sourceTree = "<group>"; };
 		CD8962235F104D99AFE2B720 /* BuildingWorkspaceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuildingWorkspaceView.swift; sourceTree = "<group>"; };
+		D552AE76E2467B4DB37E0332 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		DABE7CDF2E09419802C2DB58 /* Prompts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Prompts.swift; sourceTree = "<group>"; };
 		DF1B29F08D39423F191A6C6F /* DemoFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoFixtures.swift; sourceTree = "<group>"; };
 		FAC66E5852F829736CE95063 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -132,6 +134,7 @@
 				5129918C5BA2A57767518551 /* ESPMExporter.swift */,
 				154F1C01BB3384679EDB59A6 /* HybridAI.swift */,
 				C10F398293893F00702723DA /* LocalOCR.swift */,
+				D552AE76E2467B4DB37E0332 /* PrivacyInfo.xcprivacy */,
 				5F14375B745A5FBB2B3FE4A8 /* PrivacyRedactor.swift */,
 				DABE7CDF2E09419802C2DB58 /* Prompts.swift */,
 				1F46D514D476A6F2F6E1E4A5 /* RemoteConfigService.swift */,
@@ -301,6 +304,7 @@
 			files = (
 				F087EFCD907914E6D7F4D29C /* Assets.xcassets in Resources */,
 				5D4FA65EDF9AD7DB5C6846B9 /* GoogleService-Info.plist in Resources */,
+				8C982A7346667B68628EDEBC /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -451,7 +455,7 @@
 				CODE_SIGN_ENTITLEMENTS = Config/Wattwalk.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Wattwalk;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
@@ -597,7 +601,7 @@
 				CODE_SIGN_ENTITLEMENTS = Config/Wattwalk.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Wattwalk;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
