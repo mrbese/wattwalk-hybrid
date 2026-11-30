@@ -359,11 +359,11 @@ final class LiveLadderSessionService {
             return
         }
 
-        let frameStream = cameraStreamer.start { [weak self] configured in
+        let frameStream = cameraStreamer.start { [weak self] sessionBox in
             Task { @MainActor [weak self] in
                 guard let self, self.connectionState == .live else { return }
-                self.previewSession = configured
-                self.isCameraStreaming = (configured != nil)
+                self.previewSession = sessionBox.session
+                self.isCameraStreaming = (sessionBox.session != nil)
             }
         }
         videoStreamTask = Task.detached(priority: .utility) { [weak self] in
@@ -536,6 +536,11 @@ final class LiveLadderSessionService {
 
 // MARK: - 1 fps Throttled Camera Capture (Off-Main Serial Queue)
 
+/// Transfers an already-configured `AVCaptureSession` to `AVCaptureVideoPreviewLayer` on `@MainActor`.
+private struct UncheckedCaptureSessionBox: @unchecked Sendable {
+    let session: AVCaptureSession?
+}
+
 private final class LadderCameraStreamer: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
     private let queue = DispatchQueue(label: "co.wattwalk.live-camera")
     private let ciContext = CIContext()
@@ -544,7 +549,7 @@ private final class LadderCameraStreamer: NSObject, AVCaptureVideoDataOutputSamp
     private var lastFrameTimestamp: CFTimeInterval = 0
     private var activeGeneration: Int = 0
 
-    func start(onSessionReady: @escaping @Sendable (AVCaptureSession?) -> Void) -> AsyncStream<Data> {
+    func start(onSessionReady: @escaping @Sendable (UncheckedCaptureSessionBox) -> Void) -> AsyncStream<Data> {
         AsyncStream { cont in
             self.queue.async { [weak self] in
                 guard let self else {
@@ -565,7 +570,7 @@ private final class LadderCameraStreamer: NSObject, AVCaptureVideoDataOutputSamp
                 guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
                       let input = try? AVCaptureDeviceInput(device: device)
                 else {
-                    onSessionReady(nil)
+                    onSessionReady(UncheckedCaptureSessionBox(session: nil))
                     cont.finish()
                     return
                 }
@@ -588,7 +593,7 @@ private final class LadderCameraStreamer: NSObject, AVCaptureVideoDataOutputSamp
 
                 self.captureSession = session
                 session.startRunning()
-                onSessionReady(session)
+                onSessionReady(UncheckedCaptureSessionBox(session: session))
             }
         }
     }
