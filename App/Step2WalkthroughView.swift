@@ -26,9 +26,11 @@ struct Step2WalkthroughView: View {
     @State private var isRunningCrossCheck = false
 
     @State private var activeCueIndex = 0
+    @State private var scrollToHUDTrigger = 0
     @FocusState private var focusedField: FieldFocus?
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private enum FieldFocus: Hashable {
         case meterLocation
@@ -90,86 +92,89 @@ struct Step2WalkthroughView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 0) {
-                // Transparent Screen Optical Walkthrough HUD (Liquid Glass .clear strictly over dark media)
-                WalkthroughTransparentHUD(
-                    cues: hudCues,
-                    selectedIndex: $activeCueIndex,
-                    cloudModelName: RemoteConfigService.shared.cloudModelName,
-                    isOnline: store.isOnline,
-                    isAnalyzing: isAnyAIActive,
-                    hasVideoAttached: building.recordedVideoFilename != nil
-                )
-
-                // Lower architectural sheet: seamless dissolve in Dark Mode, crisp elevated limestone sheet in Light Mode
-                VStack(spacing: 16) {
-                    // Live 3-Tier Hybrid Pipeline Telemetry Strip
-                    HStack(spacing: 8) {
-                        WWStatTile(
-                            label: "On-Device",
-                            value: "\(building.meterScans.count)",
-                            accent: WWTheme.patina,
-                            subtitle: "Meters ($0)"
-                        )
-                        WWStatTile(
-                            label: "Privacy Lock",
-                            value: "\(building.privacyReceipts.count)",
-                            accent: WWTheme.enclave,
-                            subtitle: "0B to Cloud"
-                        )
-                        WWStatTile(
-                            label: "Cloud Audit",
-                            value: "\(building.crossCheckAudit?.findings.count ?? 0)",
-                            accent: WWTheme.silver,
-                            subtitle: "Findings"
-                        )
-                    }
-
-                    // 2A. Basement Meter & Lobby Scan (PREFER_ON_DEVICE)
-                    section2AMeterCapture
-
-                    // 2B. Sovereign Tenant Lease & CISR Privacy Gate (ONLY_ON_DEVICE)
-                    section2BPrivacyGate
-
-                    // 2C. Wi-Fi Walkthrough Video Cross-Check (ONLY_IN_CLOUD)
-                    section2CCrossCheck
-
-                    if let onContinue {
-                        Button {
-                            WWHaptics.medium()
-                            onContinue()
-                        } label: {
-                            HStack {
-                                Text("Continue to Bills & DQC")
-                                Spacer()
-                                Image(systemName: "arrow.right")
-                                    .font(.system(size: 14, weight: .bold))
-                            }
-                        }
-                        .buttonStyle(WWActionButtonStyle(variant: .copper))
-                        .padding(.top, 2)
-                    }
-                }
-                .padding(.horizontal, 16)
-                .padding(.top, colorScheme == .dark ? 14 : 20)
-                .padding(.bottom, 24)
-                .background {
-                    if colorScheme == .light {
-                        UnevenRoundedRectangle(
-                            topLeadingRadius: 24,
-                            bottomLeadingRadius: 0,
-                            bottomTrailingRadius: 0,
-                            topTrailingRadius: 24,
+        ScrollViewReader { scrollProxy in
+            ScrollView {
+                VStack(spacing: 0) {
+                    // Transparent Screen Optical Walkthrough HUD (Liquid Glass .clear strictly over dark media)
+                    WalkthroughTransparentHUD(
+                        cues: hudCues,
+                        selectedIndex: $activeCueIndex,
+                        cloudModelName: RemoteConfigService.shared.cloudModelName,
+                        isOnline: store.isOnline,
+                        isAnalyzing: isAnyAIActive,
+                        hasVideoAttached: building.recordedVideoFilename != nil
+                    )
+                    .clipShape(
+                        RoundedRectangle(
+                            cornerRadius: colorScheme == .light ? 22 : 0,
                             style: .continuous
                         )
-                        .fill(WWTheme.canvas)
-                        .shadow(color: Color.black.opacity(0.08), radius: 14, x: 0, y: -4)
-                    } else {
-                        WWTheme.canvas
+                    )
+                    .padding(.horizontal, colorScheme == .light ? 16 : 0)
+                    .padding(.top, colorScheme == .light ? 8 : 0)
+                    .id("walkthrough-hud")
+
+                    VStack(spacing: 16) {
+                        // Live 3-Tier Hybrid Pipeline Telemetry Strip
+                        HStack(spacing: 8) {
+                            WWStatTile(
+                                label: "On-Device",
+                                value: "\(building.meterScans.count)",
+                                accent: WWTheme.patina,
+                                subtitle: "Meters ($0)"
+                            )
+                            WWStatTile(
+                                label: "Privacy Lock",
+                                value: "\(building.privacyReceipts.count)",
+                                accent: WWTheme.enclave,
+                                subtitle: "0B to Cloud"
+                            )
+                            WWStatTile(
+                                label: "Cloud Audit",
+                                value: "\(building.crossCheckAudit?.findings.count ?? 0)",
+                                accent: WWTheme.silver,
+                                subtitle: "Findings"
+                            )
+                        }
+
+                        // 2A. Basement Meter & Lobby Scan (PREFER_ON_DEVICE)
+                        section2AMeterCapture
+
+                        // 2B. Sovereign Tenant Lease & CISR Privacy Gate (ONLY_ON_DEVICE)
+                        section2BPrivacyGate
+
+                        // 2C. Wi-Fi Walkthrough Video Cross-Check (ONLY_IN_CLOUD)
+                        section2CCrossCheck
+
+                        if let onContinue {
+                            Button {
+                                WWHaptics.medium()
+                                onContinue()
+                            } label: {
+                                HStack {
+                                    Text("Continue to Bills & DQC")
+                                    Spacer()
+                                    Image(systemName: "arrow.right")
+                                        .font(.system(size: 14, weight: .bold))
+                                }
+                            }
+                            .buttonStyle(WWActionButtonStyle(variant: .copper))
+                            .padding(.top, 2)
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 14)
+                    .padding(.bottom, 24)
+                }
+            }
+            .onChange(of: scrollToHUDTrigger) { _, _ in
+                if reduceMotion {
+                    scrollProxy.scrollTo("walkthrough-hud", anchor: .top)
+                } else {
+                    withAnimation(.spring(duration: 0.42, bounce: 0.1)) {
+                        scrollProxy.scrollTo("walkthrough-hud", anchor: .top)
                     }
                 }
-                .offset(y: colorScheme == .light ? -16 : 0)
             }
         }
         .scrollContentBackground(.hidden)
@@ -378,8 +383,12 @@ struct Step2WalkthroughView: View {
                 // Compact Live Use Summary + Expandable Editor
                 Button {
                     WWHaptics.selection()
-                    withAnimation(.spring(duration: 0.30, bounce: 0.12)) {
+                    if reduceMotion {
                         showUseDetailsGrid.toggle()
+                    } else {
+                        withAnimation(.spring(duration: 0.30, bounce: 0.12)) {
+                            showUseDetailsGrid.toggle()
+                        }
                     }
                 } label: {
                     HStack(spacing: 8) {
@@ -707,6 +716,7 @@ struct Step2WalkthroughView: View {
                                     WWHaptics.selection()
                                     if idx < hudCues.count {
                                         activeCueIndex = idx
+                                        scrollToHUDTrigger += 1
                                     }
                                 },
                                 onApply: {
@@ -815,7 +825,6 @@ private struct WalkthroughTransparentHUD: View {
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var pulseExpanded = false
 
     private var activeCue: WalkthroughHUDCue {
         let safeIdx = min(max(0, selectedIndex), max(0, cues.count - 1))
@@ -855,23 +864,13 @@ private struct WalkthroughTransparentHUD: View {
                 let ry = geo.size.height * activeCue.reticleNormalized.y
 
                 ZStack {
-                    // Event-driven organic murmuration rings (active ONLY during inference, static brass ring if offline)
+                    // Event-driven organic murmuration rings (mounts fresh when isAnalyzing flips true)
                     if !isOnline {
                         Circle()
                             .stroke(WWTheme.brassFill.opacity(0.65), style: StrokeStyle(lineWidth: 1.1, dash: [4, 4]))
                             .frame(width: 72, height: 72)
                     } else if isAnalyzing && !reduceMotion {
-                        Circle()
-                            .stroke(WWTheme.patina.opacity(pulseExpanded ? 0.0 : 0.55), lineWidth: 1.2)
-                            .frame(width: 64, height: 64)
-                            .scaleEffect(pulseExpanded ? 1.65 : 0.95)
-                            .animation(.easeOut(duration: 1.6).repeatForever(autoreverses: false), value: pulseExpanded)
-
-                        Circle()
-                            .stroke(Color(red: 0.851, green: 0.592, blue: 0.341).opacity(pulseExpanded ? 0.0 : 0.40), lineWidth: 0.9)
-                            .frame(width: 82, height: 82)
-                            .scaleEffect(pulseExpanded ? 1.45 : 0.92)
-                            .animation(.easeOut(duration: 2.1).repeatForever(autoreverses: false), value: pulseExpanded)
+                        HUDMurmurationRings()
                     }
 
                     OpticalReticleCorners(color: isOnline ? Color(red: 0.851, green: 0.592, blue: 0.341) : WWTheme.brassFill)
@@ -964,8 +963,8 @@ private struct WalkthroughTransparentHUD: View {
                                         .foregroundStyle(Color(red: 0.965, green: 0.953, blue: 0.925))
                                         .lineLimit(1)
                                 }
-                                .padding(.horizontal, 11)
-                                .padding(.vertical, 7)
+                                .padding(.horizontal, 12)
+                                .frame(minHeight: 44)
                                 .glassEffect(
                                     selected ? .clear.tint(Color(red: 0.722, green: 0.451, blue: 0.200).opacity(0.38)) : .clear,
                                     in: Capsule()
@@ -984,15 +983,33 @@ private struct WalkthroughTransparentHUD: View {
                     }
                     .padding(.horizontal, 16)
                 }
-                .padding(.bottom, colorScheme == .light ? 32 : 16)
+                .padding(.bottom, 14)
             }
         }
-        .frame(height: 248)
+        .frame(height: 256)
         .clipped()
+    }
+}
+
+private struct HUDMurmurationRings: View {
+    @State private var expanded = false
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .stroke(WWTheme.patina.opacity(expanded ? 0.0 : 0.55), lineWidth: 1.2)
+                .frame(width: 64, height: 64)
+                .scaleEffect(expanded ? 1.65 : 0.95)
+                .animation(.easeOut(duration: 1.6).repeatForever(autoreverses: false), value: expanded)
+
+            Circle()
+                .stroke(Color(red: 0.851, green: 0.592, blue: 0.341).opacity(expanded ? 0.0 : 0.40), lineWidth: 0.9)
+                .frame(width: 82, height: 82)
+                .scaleEffect(expanded ? 1.45 : 0.92)
+                .animation(.easeOut(duration: 2.1).repeatForever(autoreverses: false), value: expanded)
+        }
         .onAppear {
-            if !reduceMotion {
-                pulseExpanded = true
-            }
+            expanded = true
         }
     }
 }
@@ -1202,12 +1219,12 @@ private struct CrossCheckFindingCard: View {
                         Button(action: onSelectTimestamp) {
                             HStack(spacing: 4) {
                                 Image(systemName: "play.fill")
-                                    .font(.system(size: 9))
+                                    .font(.system(size: 10))
                                 Text(ts)
                                     .font(.system(size: 11, weight: .bold, design: .monospaced))
                             }
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
+                            .padding(.horizontal, 12)
+                            .frame(minHeight: 44)
                             .background(WWTheme.surface, in: Capsule())
                             .overlay(Capsule().strokeBorder(WWTheme.border, lineWidth: 0.8))
                             .foregroundStyle(WWTheme.inkPrimary)

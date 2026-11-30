@@ -5,12 +5,17 @@ import UIKit
 struct BuildingsHomeView: View {
     @Bindable var store: BenchmarkStore
     @AppStorage("wattwalk.appearanceMode") private var appearanceMode: String = "dark"
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showingNewBuilding = false
     @State private var showingAbout = false
     @State private var selectedBuildingID: UUID?
 
     private var totalMeterScans: Int {
         store.buildings.reduce(0) { $0 + $1.meterScans.count }
+    }
+
+    private var totalPrivacyReceipts: Int {
+        store.buildings.reduce(0) { $0 + $1.privacyReceipts.count }
     }
 
     private var totalSqFtLabel: String {
@@ -173,8 +178,12 @@ struct BuildingsHomeView: View {
 
                     Button {
                         WWHaptics.light()
-                        withAnimation(.easeInOut(duration: 0.25)) {
+                        if reduceMotion {
                             appearanceMode = appearanceMode == "dark" ? "light" : "dark"
+                        } else {
+                            withAnimation(.easeInOut(duration: 0.25)) {
+                                appearanceMode = appearanceMode == "dark" ? "light" : "dark"
+                            }
                         }
                     } label: {
                         Image(systemName: appearanceMode == "dark" ? "sun.max.fill" : "moon.stars.fill")
@@ -213,7 +222,7 @@ struct BuildingsHomeView: View {
                 Rectangle().fill(WWTheme.border).frame(width: 0.5, height: 42)
                 ledgerCell(
                     label: "On-Device",
-                    value: "\(max(totalMeterScans, store.buildings.count))",
+                    value: "\(totalMeterScans + totalPrivacyReceipts)",
                     sub: "$0 cloud cost",
                     accent: WWTheme.patina
                 )
@@ -257,31 +266,37 @@ struct BuildingsHomeView: View {
         let heroName = featuredBuilding?.buildingName ?? "Wilshire Plaza Tower"
         let heroID = featuredBuilding.map { $0.normalizedBuildingID.isEmpty ? $0.rawBuildingID : $0.normalizedBuildingID } ?? "999000000021"
         let heroSqFt = featuredBuilding?.cbcGrossSqFt ?? 84_500
-        let heroEUI: Double = {
-            guard let b = featuredBuilding, !b.billEntries.isEmpty else { return 58.4 }
-            var elecKBtu = 0.0
-            var elecDays = 0.0
-            var gasKBtu = 0.0
-            var gasDays = 0.0
-            for entry in b.billEntries where !entry.isExcludedSewerOrFire {
-                let days = Double(max(1, entry.daysInPeriod))
-                switch entry.provider {
-                case .ladwpElectric:
-                    elecKBtu += entry.usage * 3.412
-                    elecDays += days
-                case .socalGas:
-                    gasKBtu += entry.usage * 100.0
-                    gasDays += days
-                default:
-                    break
-                }
+        let heroZIP = {
+            if let z = featuredBuilding?.postalCode, !z.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                return z
             }
-            let annualKBtu =
-                (elecDays > 0 ? elecKBtu * 365.0 / min(365.0, elecDays) : 0.0)
-                + (gasDays > 0 ? gasKBtu * 365.0 / min(365.0, gasDays) : 0.0)
+            return "90010"
+        }()
+        let heroEUI: Double = {
+            guard let b = featuredBuilding, !b.billEntries.isEmpty else { return 46.5 }
+            // Group by meterNumber so multi-meter buildings and multi-year histories annualize accurately
+            var perMeter: [String: (kbtu: Double, days: Double)] = [:]
+            for entry in b.billEntries where !entry.isExcludedSewerOrFire {
+                let factor: Double
+                switch entry.provider {
+                case .ladwpElectric: factor = 3.412
+                case .socalGas: factor = 100.0
+                default: continue
+                }
+                let key = "\(entry.provider.rawValue)|\(entry.meterNumber)"
+                let prev = perMeter[key] ?? (0.0, 0.0)
+                perMeter[key] = (
+                    prev.kbtu + entry.usage * factor,
+                    prev.days + Double(max(1, entry.daysInPeriod))
+                )
+            }
+            var annualKBtu = 0.0
+            for stats in perMeter.values where stats.days > 0 {
+                annualKBtu += stats.kbtu * (365.0 / stats.days)
+            }
             let area = max(1.0, Double(b.espmGrossSqFt > 0 ? b.espmGrossSqFt : b.cbcGrossSqFt))
             let computed = annualKBtu / area
-            return computed > 5.0 ? min(115.0, max(24.0, computed)) : 58.4
+            return computed > 5.0 ? min(115.0, max(24.0, computed)) : 46.5
         }()
 
         return WWCard(padding: 16) {
@@ -297,7 +312,7 @@ struct BuildingsHomeView: View {
                         .foregroundStyle(WWTheme.inkPrimary)
                         .lineLimit(2)
 
-                    Text("ID \(heroID)\n\(heroSqFt.formatted()) ft² · LA 90010")
+                    Text("ID \(heroID)\n\(heroSqFt.formatted()) ft² · LA \(heroZIP)")
                         .font(.system(size: 11.5, weight: .medium, design: .monospaced))
                         .foregroundStyle(WWTheme.inkSecondary)
                         .fixedSize(horizontal: false, vertical: true)

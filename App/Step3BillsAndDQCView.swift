@@ -336,8 +336,8 @@ struct Step3BillsAndDQCView: View {
                         } label: {
                             Text(filter.rawValue)
                                 .font(.system(size: 12, weight: .semibold))
-                                .padding(.horizontal, 12)
-                                .frame(minHeight: 34)
+                                .padding(.horizontal, 14)
+                                .frame(minHeight: 44)
                                 .background(
                                     selected ? WWTheme.copperInk.opacity(0.16) : WWTheme.surfaceSubtle,
                                     in: Capsule()

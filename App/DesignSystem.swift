@@ -10,11 +10,11 @@ enum WWTheme {
     static let obsidian = basaltBase
     static let obsidianElevated = basaltCard
 
-    // Hero Flat Copper Ink (Hue 29 deg, WCAG AA+ on both canvases)
+    // Hero Flat Copper Ink (Hue 29 deg, WCAG AA+ >=4.5:1 on both cards and subtle tints)
     static let copperInk = Color(UIColor { traits in
         traits.userInterfaceStyle == .dark
             ? UIColor(red: 0.851, green: 0.592, blue: 0.341, alpha: 1.0)          // #D99757 (7.05:1 on Dark card)
-            : UIColor(red: 0.588, green: 0.329, blue: 0.114, alpha: 1.0)          // #96541D (5.86:1 on Light card)
+            : UIColor(red: 0.529, green: 0.290, blue: 0.090, alpha: 1.0)          // #874A17 (6.89:1 on white, >=4.8:1 on subtle tint)
     })
 
     // Legacy alias kept for source compatibility, mapped to Architectural Copper
@@ -57,20 +57,20 @@ enum WWTheme {
     static let amber = Color(UIColor { traits in
         traits.userInterfaceStyle == .dark
             ? UIColor(red: 0.878, green: 0.667, blue: 0.306, alpha: 1.0)          // #E0AA4E
-            : UIColor(red: 0.588, green: 0.384, blue: 0.071, alpha: 1.0)          // #966212 (5.1:1 on light tint)
+            : UIColor(red: 0.490, green: 0.310, blue: 0.039, alpha: 1.0)          // #7D4F0A (>=5.2:1 on Light subtle tint)
     })
     static let brassFill = Color(UIColor { traits in
         traits.userInterfaceStyle == .dark
             ? UIColor(red: 0.878, green: 0.667, blue: 0.306, alpha: 1.0)          // #E0AA4E
             : UIColor(red: 0.831, green: 0.608, blue: 0.220, alpha: 1.0)          // #D49B38
     })
-    static let brassInk = Color(red: 0.094, green: 0.071, blue: 0.020)            // #181205 (7.2:1+ on brass)
+    static let brassInk = Color(red: 0.094, green: 0.071, blue: 0.020)            // #181205 (7.58:1 on brass)
 
     // Calibrated Architectural Red (Blockers & LADBS Penalty Guard)
     static let crimson = Color(UIColor { traits in
         traits.userInterfaceStyle == .dark
             ? UIColor(red: 0.898, green: 0.388, blue: 0.388, alpha: 1.0)          // #E56363
-            : UIColor(red: 0.722, green: 0.196, blue: 0.196, alpha: 1.0)          // #B83232
+            : UIColor(red: 0.651, green: 0.149, blue: 0.149, alpha: 1.0)          // #A62626 (>=4.8:1 on Light subtle tint)
     })
     static let crimsonLuminous = Color(red: 0.941, green: 0.431, blue: 0.431)     // #F06E6E for fixed dark panels
 
@@ -126,7 +126,7 @@ enum WWTheme {
     static let inkTertiary = Color(UIColor { traits in
         traits.userInterfaceStyle == .dark
             ? UIColor(red: 0.576, green: 0.561, blue: 0.522, alpha: 1.0)          // #938F85 (>5.4:1 AA)
-            : UIColor(red: 0.463, green: 0.443, blue: 0.404, alpha: 1.0)          // #767167 (4.85:1 AA)
+            : UIColor(red: 0.400, green: 0.380, blue: 0.345, alpha: 1.0)          // #666158 (5.14:1 AA on #F1EDE5)
     })
 
     static let cardRadius: CGFloat = 20
@@ -202,15 +202,15 @@ struct WWMontanaCopperBackground: View {
     var body: some View {
         let enableShimmer = scrollReactive && !reduceMotion
         return ZStack {
-            // Cylindrical automotive roll: peaks #B87333 at 65% and rolls to #985420 at 100%
-            // so pure white text & trailing SF Symbol clear >=4.5:1 WCAG AA everywhere.
+            // Cylindrical automotive roll: peaks at #A45D23 (4.79:1 vs white) and rolls to #8F4D1B
+            // so pure white text & trailing SF Symbol strictly clear >=4.5:1 WCAG AA across 100% of width.
             LinearGradient(
                 stops: [
-                    .init(color: Color(red: 0.294, green: 0.165, blue: 0.078), location: 0.00), // #4B2A14
-                    .init(color: Color(red: 0.494, green: 0.278, blue: 0.125), location: 0.34), // #7E4720
-                    .init(color: Color(red: 0.620, green: 0.361, blue: 0.165), location: 0.54), // #9E5C2A
-                    .init(color: Color(red: 0.722, green: 0.451, blue: 0.200), location: 0.68), // #B87333 EMC2050
-                    .init(color: Color(red: 0.596, green: 0.329, blue: 0.125), location: 1.00), // #985420
+                    .init(color: Color(red: 0.294, green: 0.165, blue: 0.078), location: 0.00), // #4B2A14 (12.80:1)
+                    .init(color: Color(red: 0.471, green: 0.263, blue: 0.118), location: 0.34), // #78431E (7.95:1)
+                    .init(color: Color(red: 0.576, green: 0.325, blue: 0.145), location: 0.54), // #935325 (5.92:1)
+                    .init(color: Color(red: 0.643, green: 0.365, blue: 0.137), location: 0.68), // #A45D23 (4.79:1)
+                    .init(color: Color(red: 0.561, green: 0.302, blue: 0.106), location: 1.00), // #8F4D1B (6.46:1)
                 ],
                 startPoint: .leading,
                 endPoint: .trailing
@@ -220,13 +220,15 @@ struct WWMontanaCopperBackground: View {
             Image("CopperGrain")
                 .resizable(resizingMode: .tile)
                 .blendMode(.overlay)
-                .opacity(0.88)
+                .opacity(0.84)
 
-            // Pinpoint champagne-gold specular flake glints (capped at 0.45 over text for WCAG AA)
+            // Pinpoint champagne-gold specular flake glints (capped at 0.28 over text for strict WCAG AA;
+            // padded horizontally by -16pt so +/-14pt scroll shift never exposes an un-glinted edge).
             Image("CopperGlint")
                 .resizable(resizingMode: .tile)
+                .padding(.horizontal, -16)
                 .blendMode(.screen)
-                .opacity(0.45)
+                .opacity(0.28)
                 .visualEffect { layer, proxy in
                     let minY = proxy.frame(in: .scrollView).minY
                     let normalized = max(-1.0, min(1.0, (minY - 360.0) / 480.0))

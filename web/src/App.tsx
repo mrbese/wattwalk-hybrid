@@ -272,26 +272,33 @@ function EUIBenchmarkRuler({ eui, median = 68 }: { eui: number; median?: number 
 
 function estimateSiteEUI(building: EBEWEBuilding): number {
   const sqft = Math.max(1, building.espmGrossSqFt || building.cbcGrossSqFt);
-  let elecKBtu = 0;
-  let elecDays = 0;
-  let gasKBtu = 0;
-  let gasDays = 0;
+  const perMeter = new Map<string, { kbtu: number; days: number }>();
 
   for (const entry of building.billEntries) {
     if (entry.isExcludedSewerOrFire) continue;
-    const days = Math.max(1, entry.daysInPeriod || 30);
+    let factor = 0;
     if (entry.provider === 'LADWP_ELECTRIC') {
-      elecKBtu += entry.usage * 3.412;
-      elecDays += days;
+      factor = 3.412;
     } else if (entry.provider === 'SOCALGAS') {
-      gasKBtu += entry.usage * 100.0;
-      gasDays += days;
+      factor = 100.0;
+    } else {
+      continue;
+    }
+    const key = `${entry.provider}|${entry.meterNumber}`;
+    const prev = perMeter.get(key) ?? { kbtu: 0, days: 0 };
+    perMeter.set(key, {
+      kbtu: prev.kbtu + entry.usage * factor,
+      days: prev.days + Math.max(1, entry.daysInPeriod || 30),
+    });
+  }
+
+  let annualKBtu = 0;
+  for (const stats of perMeter.values()) {
+    if (stats.days > 0) {
+      annualKBtu += (stats.kbtu * 365) / stats.days;
     }
   }
-  const annualKBtu =
-    (elecDays > 0 ? (elecKBtu * 365) / Math.min(365, elecDays) : 0) +
-    (gasDays > 0 ? (gasKBtu * 365) / Math.min(365, gasDays) : 0);
-  if (annualKBtu <= 0) return 54.8;
+  if (annualKBtu <= 0) return 46.5;
   const raw = annualKBtu / sqft;
   return Math.min(115, Math.max(24, raw));
 }
@@ -420,7 +427,7 @@ export default function App() {
       { totalUsage: number; unit: string; multiplier: number; provider: string }
     >();
     for (const entry of activeBuilding.billEntries.filter((e) => !e.isExcludedSewerOrFire)) {
-      const key = `${entry.provider} | ${entry.meterNumber}`;
+      const key = `${entry.provider} | ${entry.meterNumber} (${entry.unit})`;
       const existing = map.get(key);
       if (existing) {
         existing.totalUsage += entry.usage;
@@ -567,9 +574,9 @@ export default function App() {
               {syncError ? 'SYNC DEGRADED' : fb?.configured ? 'FIRESTORE LIVE' : 'LOCAL PREVIEW'}
             </span>
 
-            {/* Workspace Input with Focus Ring */}
+            {/* Workspace Input with Copper Focus Ring */}
             <label
-              className="flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs transition focus-within:ring-2"
+              className="flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs transition focus-within:ring-2 focus-within:ring-[var(--copper-ink)]"
               style={{
                 borderColor: 'var(--hairline-strong)',
                 backgroundColor: 'var(--surface)',
@@ -626,7 +633,7 @@ export default function App() {
               type="button"
               onClick={() => setSyncError(null)}
               className="rounded-full px-3 py-1 font-mono text-[11px] font-semibold"
-              style={{ backgroundColor: 'var(--brass)', color: 'var(--brass-ink)' }}
+              style={{ backgroundColor: 'var(--brass-fill)', color: 'var(--brass-ink)' }}
             >
               Dismiss
             </button>
@@ -1046,13 +1053,14 @@ export default function App() {
                 No physical meter plates synced yet from iOS Step 2A.
               </p>
             ) : (
-              <div className="mt-4 divide-y" style={{ borderColor: 'var(--hairline)' }}>
+              <div className="mt-4">
                 {activeBuilding.meterScans.map((scan) => {
                   const cue = meterScanCue(scan);
                   return (
                     <div
                       key={scan.id}
-                      className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0"
+                      className="flex items-center justify-between gap-4 border-b py-3 first:pt-0 last:border-b-0 last:pb-0"
+                      style={{ borderColor: 'var(--hairline)' }}
                     >
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">

@@ -26,9 +26,34 @@ struct Step4ExportView: View {
         return count
     }
 
-    /// Lightweight digest so PDF/CSV exports only regenerate off-main-thread when building export fields change.
+    /// Complete fingerprint of every field embedded in the LADBS PDF and ESPM CSV so exports never go stale.
     private var exportDigest: String {
-        "\(building.id)-\(building.normalizedBuildingID)-\(building.billEntries.count)-\(gatesCompleted)-\(building.blockerCount)-\(building.reportingYear)"
+        let c = building.checklist
+        return [
+            building.id.uuidString,
+            building.buildingName,
+            building.normalizedBuildingID,
+            building.address,
+            building.postalCode,
+            "\(building.cbcGrossSqFt)",
+            "\(building.espmGrossSqFt)",
+            "\(building.reportingYear)",
+            "\(building.billEntries.count)",
+            "\(building.privacyReceipts.count)",
+            "\(building.blockerCount)",
+            "\(building.warningCount)",
+            "\(gatesCompleted)",
+            c.sharedCorporatePortalEmail,
+            c.ladbsRegistrationReceiptNumber,
+            c.ladbsPropertyAdminID,
+            c.espmSubmissionDateString,
+            "\(c.ladbsRegistrationFeePaid)",
+            "\(c.espmStandardBuildingIDConfigured)",
+            "\(c.espmWholeBuildingMetersAssociated)",
+            "\(c.espmDataQualityCheckerPassed)",
+            "\(c.ladbsDataRequestTransmitted)",
+            "\(c.ladbsComplianceVerifiedPostIngestion)",
+        ].joined(separator: "|")
     }
 
     var body: some View {
@@ -64,8 +89,8 @@ struct Step4ExportView: View {
                         } label: {
                             Label("Copy ID", systemImage: "doc.on.doc")
                                 .font(.system(size: 12.5, weight: .semibold))
-                                .padding(.horizontal, 12)
-                                .frame(minHeight: 38)
+                                .padding(.horizontal, 14)
+                                .frame(minHeight: 44)
                                 .background(WWTheme.copperInk.opacity(0.14), in: Capsule())
                                 .overlay(Capsule().strokeBorder(WWTheme.copperInk.opacity(0.32), lineWidth: 0.9))
                                 .foregroundStyle(WWTheme.copperInk)
@@ -125,8 +150,8 @@ struct Step4ExportView: View {
                                     } label: {
                                         Text("Copy TSV")
                                             .font(.system(size: 12, weight: .semibold))
-                                            .padding(.horizontal, 12)
-                                            .frame(minHeight: 36)
+                                            .padding(.horizontal, 14)
+                                            .frame(minHeight: 44)
                                             .background(WWTheme.patina.opacity(0.14), in: Capsule())
                                             .overlay(Capsule().strokeBorder(WWTheme.patina.opacity(0.30), lineWidth: 0.8))
                                             .foregroundStyle(WWTheme.patina)
@@ -315,6 +340,10 @@ struct Step4ExportView: View {
             }
         }
         .task(id: exportDigest) {
+            if cachedPDFURL != nil {
+                try? await Task.sleep(for: .milliseconds(300))
+                if Task.isCancelled { return }
+            }
             let snapshot = building
             let currentIssues = EBEWERulesEngine.validateBuilding(snapshot)
             let urls: (URL?, URL?) = await Task.detached(priority: .utility) {
@@ -329,8 +358,10 @@ struct Step4ExportView: View {
                 try? pdf.write(to: pdfURL, options: [.atomic])
                 return (csvURL, pdfURL)
             }.value
-            cachedCSVURL = urls.0
-            cachedPDFURL = urls.1
+            if !Task.isCancelled {
+                cachedCSVURL = urls.0
+                cachedPDFURL = urls.1
+            }
         }
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
@@ -411,13 +442,15 @@ struct Step4ExportView: View {
             }
 
             Link(destination: portalURL) {
-                HStack(spacing: 4) {
+                HStack(spacing: 5) {
                     Text(portalDisplay)
                         .font(.system(size: 12, weight: .medium, design: .monospaced))
                         .underline()
                     Image(systemName: "arrow.up.right")
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(.system(size: 11, weight: .semibold))
                 }
+                .frame(minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
                 .foregroundStyle(WWTheme.copperInk)
             }
             .accessibilityLabel("Open \(portalDisplay) in Safari")

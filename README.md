@@ -8,11 +8,11 @@ Wattwalk is a native iOS 27 field compliance app (paired with a thin Chrome `/ju
 - **TestFlight Public Link (iOS 27):** Pending upload after physical device verification.
 - **YouTube Demo Video (<= 3 min):** Pending recording on physical iPhone.
 - **1-Tap Demo Flow Inside the iOS App:**
-  1. Launch Wattwalk and tap **Load 1-Tap LA Judge Demo Building** (`Wilshire Plaza Tower`, `T00021` -> `999000000021`, `84,500` CBC sq ft).
-  2. Toggle **Simulate Basement Offline** ON (or enable Airplane Mode). Scan the sample LADWP Electric (`PM00209-00042119`) and SoCalGas (`48291037`) plates using on-device Apple Vision + Foundation Models (`$0`).
-  3. Open **2B. Tenant Lease & CISR Privacy Gate**, load the sample lease with PII, and run **Redact On-Device**. Inspect the **Privacy Receipts** sheet (`0B Raw PII to Cloud`).
-  4. Turn **Simulate Basement Offline** OFF, generate the **10s Demo Video**, and run **gemini-4-neon Cross-Check** to surface **Go Back & Verify** cards with `MM:SS` timestamps and 1-tap fixes.
-  5. Open **3. Bills** and tap **Import Sample 6-Page PDF** to see `40x` CT multipliers, `SMALL + LARGE` compound water dials (`HCF = ccf`), `LASAN` Sewer/Fire exclusion, and the 17-rule DQC scorecard catching the intentional July billing gap.
+  1. Launch Wattwalk and tap **Launch Wilshire Walkthrough** (`Wilshire Plaza Tower`, `T00021` -> `999000000021`, `84,500` CBC sq ft).
+  2. Toggle **ONLINE** / **VAULT OFFLINE** (or enable Airplane Mode). Scan the sample LADWP Electric (`PM00209-00042119`) and SoCalGas (`48291037`) plates using on-device Apple Vision + Foundation Models (`$0`).
+  3. Open **2B. Tenant Lease & CISR Redaction**, load the sample lease with PII, and run **Redact On-Device (0B to Cloud)**. Inspect the **Privacy Receipts** sheet (`0B Raw PII to Cloud`).
+  4. Reconnect **ONLINE**, generate the **10s Demo Video**, and run **gemini-4-neon Cross-Check** to surface **Go Back & Verify** cards with `MM:SS` timestamps and 1-tap fixes.
+  5. Open **03 Bills** and tap **Sample 6-Page PDF** to see `40x` CT multipliers, `SMALL + LARGE` compound water dials (`HCF = ccf`), `LASAN` Sewer/Fire exclusion, and the 17-rule DQC scorecard catching the intentional July billing gap.
 
 ## Where Firebase AI Logic Is Called
 

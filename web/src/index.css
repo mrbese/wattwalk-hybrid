@@ -22,6 +22,7 @@ html[data-mode="dark"] {
   --enclave: #F6F3EC;
   --enclave-soft: rgba(246, 243, 236, 0.08);
   --brass: #E0AA4E;
+  --brass-fill: #E0AA4E;
   --brass-soft: rgba(224, 170, 78, 0.14);
   --brass-ink: #181205;
   --crimson: #E56363;
@@ -37,24 +38,25 @@ html[data-mode="light"] {
   --header-bg: rgba(250, 248, 244, 0.86);
   --ink: #181715;
   --ink-2: #545049;
-  --ink-3: #767167;
+  --ink-3: #666158;
   --hairline: rgba(24, 23, 21, 0.09);
   --hairline-strong: rgba(24, 23, 21, 0.20);
   --specular-top: rgba(255, 255, 255, 0.95);
   --card-shadow: 0 12px 28px -16px rgba(24, 23, 21, 0.10), 0 1px 2px rgba(24, 23, 21, 0.04);
-  --copper-ink: #96541D;
-  --copper-soft: rgba(150, 84, 29, 0.10);
+  --copper-ink: #874A17;
+  --copper-soft: rgba(135, 74, 23, 0.10);
   --patina: #246B58;
   --patina-soft: rgba(36, 107, 88, 0.10);
   --silver: #49545E;
   --silver-soft: rgba(73, 84, 94, 0.10);
   --enclave: #181715;
   --enclave-soft: rgba(24, 23, 21, 0.06);
-  --brass: #966212;
+  --brass: #7D4F0A;
+  --brass-fill: #D49B38;
   --brass-soft: rgba(212, 155, 56, 0.14);
   --brass-ink: #181205;
-  --crimson: #B83232;
-  --crimson-soft: rgba(184, 50, 50, 0.10);
+  --crimson: #A62626;
+  --crimson-soft: rgba(166, 38, 38, 0.10);
   --ambient-glow: radial-gradient(circle at 86% -4%, rgba(184, 115, 51, 0.08), transparent 42%);
   color-scheme: light;
 }
@@ -110,7 +112,7 @@ html[data-mode="light"] {
   border-top: 1px dashed var(--hairline-strong);
 }
 
-/* Authentic Montana EMC2050 (#B87333) Metallic Flake Copper CTA (WCAG AA Judge-fixed cylindrical roll) */
+/* Authentic Montana EMC2050 Metallic Flake Copper CTA (WCAG AA >=4.5:1 across 100% of width) */
 .montana-copper {
   position: relative;
   overflow: hidden;
@@ -121,12 +123,12 @@ html[data-mode="light"] {
   background: linear-gradient(
     96deg,
     #4B2A14 0%,
-    #7E4720 34%,
-    #9E5C2A 54%,
-    #B87333 68%,
-    #985420 100%
+    #78431E 34%,
+    #935325 54%,
+    #A45D23 68%,
+    #8F4D1B 100%
   );
-  border: 1px solid rgba(251, 228, 195, 0.32);
+  border: 1px solid rgba(251, 228, 195, 0.34);
   box-shadow:
     inset 0 1px 0 rgba(255, 240, 218, 0.34),
     inset 0 -1px 0 rgba(36, 18, 6, 0.42),
@@ -143,7 +145,7 @@ html[data-mode="light"] {
   background-size: 128px 128px;
   background-repeat: repeat;
   mix-blend-mode: overlay;
-  opacity: 0.88;
+  opacity: 0.84;
   pointer-events: none;
 }
 
@@ -156,8 +158,14 @@ html[data-mode="light"] {
   background-size: 128px 128px;
   background-repeat: repeat;
   mix-blend-mode: screen;
-  opacity: 0.45;
+  opacity: 0.28;
   pointer-events: none;
+}
+
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--copper-ink);
+  outline-offset: 2px;
 }
 
 .montana-copper:hover:not(:disabled) {
