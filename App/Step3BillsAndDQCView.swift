@@ -140,10 +140,11 @@ struct Step3BillsAndDQCView: View {
                     }
                 } label: {
                     Label("Sample 6-Page PDF", systemImage: "doc.fill.badge.plus")
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.82)
                 }
                 .buttonStyle(WWActionButtonStyle(variant: .primary(WWTheme.cobaltSolid)))
                 .disabled(isImportingPDF)
-                .layoutPriority(1)
 
                 Button {
                     WWHaptics.light()
@@ -151,9 +152,10 @@ struct Step3BillsAndDQCView: View {
                 } label: {
                     Label("Pick PDF", systemImage: "folder")
                         .lineLimit(1)
+                        .minimumScaleFactor(0.88)
                 }
                 .buttonStyle(WWActionButtonStyle(variant: .outline))
-                .frame(minWidth: 108, maxWidth: 132)
+                .frame(width: 124)
             }
 
             if isImportingPDF {

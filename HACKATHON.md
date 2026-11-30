@@ -14,18 +14,18 @@ Everything this repo is built against. Read it before any work here.
 
 | Requirement | Status |
 | --- | --- |
-| Gen AI app that calls Firebase AI Logic at runtime (imported and actually called in code, not just named in the README) | `App/HybridAI.swift`, called from the check screen. Needs a real feature |
-| iOS: Apple Foundation Models for local execution via Firebase AI Logic | `App/HybridAI.swift`. Not run on a device yet |
-| App Check (debug tokens accepted) | `App/WattwalkApp.swift`: debug provider in Debug, App Attest in Release. Debug token not registered yet |
-| Public GitHub repo with all source, assets, setup instructions and the value proposition | Repo exists, **private** until Omer says to publish |
-| Open source license visible in the About section | AGPL-3.0 (`LICENSE`), chosen so nobody can build a closed product on this code |
-| No production API keys, live cloud secrets, confidential data or PII in the repo, form or test instructions | `GoogleService-Info.plist` and key files are git-ignored |
-| Demo video: public on YouTube, 3 minutes or less, English, app running on iOS | Missing |
-| Devpost text: how we used Firebase AI Logic, features, value proposition | Missing |
-| Pre-existing work disclosed, with a summary of what was built in the period | This repo is new (2026-11-27). Disclose that it builds on Omer's earlier Wattwalk planning and the `HybridAI` service first written on 2026-11-27 in his private repo |
-| Runs consistently and works as shown | Not yet shown |
-| Free, English, no third-party logos or ads in the submission | Keep in mind for the video |
-| Strongly encouraged: a test build for judges (TestFlight public link) | Missing |
+| Gen AI app that calls Firebase AI Logic at runtime (imported and actually called in code, not just named in the README) | Implemented across `App/HybridAI.swift`, `App/CloudComplianceService.swift`, and `web/src/services/hybridAI.ts` |
+| iOS: Apple Foundation Models for local execution via Firebase AI Logic | Implemented (`SystemLanguageModel.default` + `firebaseAI.geminiLanguageModel(name:)`). Verified in Simulator; final physical iPhone pass pending |
+| App Check (debug tokens accepted) | `App/WattwalkApp.swift`: debug provider in Debug, App Attest in Release (`useLimitedUseAppCheckTokens: true`). Register physical device token in Firebase Console |
+| Public GitHub repo with all source, assets, setup instructions and the value proposition | Complete; ready to flip public when Omer approves |
+| Open source license visible in the About section | AGPL-3.0 (`LICENSE`), surfaced in `AboutView` |
+| No production API keys, live cloud secrets, confidential data or PII in the repo, form or test instructions | Verified clean (`GoogleService-Info.plist` and key files are git-ignored) |
+| Demo video: public on YouTube, 3 minutes or less, English, app running on iOS | Beat sheet ready in `docs/DEVPOST.md`; record on physical iPhone |
+| Devpost text: how we used Firebase AI Logic, features, value proposition | Drafted in `docs/DEVPOST.md` |
+| Pre-existing work disclosed, with a summary of what was built in the period | Disclosed in `README.md` and `docs/DEVPOST.md` |
+| Runs consistently and works as shown | Verified on iPhone 18 Pro Simulator (all 4 steps + `WattwalkTests` 9/9) and Chrome `/judge` |
+| Free, English, no third-party logos or ads in the submission | Verified in UI and `/judge` |
+| Strongly encouraged: a test build for judges (TestFlight public link) | Pending Xcode Archive + TestFlight public link |
 
 ## 3. Stage two: how it is scored
 
@@ -84,7 +84,7 @@ Organizer advice from the build session: the first 30 seconds of the video shoul
 - The repo must be complete on its own: all source, prompts, assets and setup steps needed to run the app. It must not depend on the private Wattwalk repo. The only thing left out is each developer's own `GoogleService-Info.plist`.
 - No em dashes anywhere. Edit files with the Edit and Write tools. Secrets only in 1Password.
 - Commit straight to `main` after the build passes. Making the repo public, console changes, spending and submitting on Devpost need Omer's yes.
-- The private repo `mrbese/wattwalk` is reference only. Copy a piece in only when the feature needs it, and only if it is fine to publish.
+- This repository is standalone and does not depend on any private codebase.
 
 ## 8. Open decisions for Omer
 

@@ -106,14 +106,14 @@ struct Step1IntakeView: View {
                     )
 
                     HStack(spacing: 10) {
-                        WWFieldContainer(label: "CBC Gross (ft²)", hint: "Incl. parking") {
+                        WWFieldContainer(label: "CBC (ft²)", hint: "+ Parking") {
                             TextField("84500", value: $building.cbcGrossSqFt, format: .number)
                                 .font(.system(size: 16, weight: .semibold, design: .monospaced))
                                 .keyboardType(.numberPad)
                                 .focused($isNumericFocused)
                         }
 
-                        WWFieldContainer(label: "ESPM Gross (ft²)", hint: "Excl. parking") {
+                        WWFieldContainer(label: "ESPM (ft²)", hint: "No Parking") {
                             TextField("72000", value: $building.espmGrossSqFt, format: .number)
                                 .font(.system(size: 16, weight: .semibold, design: .monospaced))
                                 .keyboardType(.numberPad)

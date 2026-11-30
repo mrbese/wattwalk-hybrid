@@ -270,6 +270,8 @@ struct Step2WalkthroughView: View {
                         }
                     } label: {
                         Label("LADWP Electric", systemImage: "bolt.fill")
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.84)
                     }
                     .buttonStyle(WWActionButtonStyle(variant: .subtle(WWTheme.patina)))
                     .disabled(isScanningMeter)
@@ -287,6 +289,8 @@ struct Step2WalkthroughView: View {
                         }
                     } label: {
                         Label("SoCalGas", systemImage: "flame.fill")
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.84)
                     }
                     .buttonStyle(WWActionButtonStyle(variant: .subtle(WWTheme.amber)))
                     .disabled(isScanningMeter)
@@ -395,10 +399,11 @@ struct Step2WalkthroughView: View {
                         Image(systemName: building.useDetails.confirmedByUser ? "checkmark.circle.fill" : "slider.horizontal.3")
                             .font(.system(size: 13, weight: .bold))
                             .foregroundStyle(building.useDetails.confirmedByUser ? WWTheme.patina : WWTheme.inkSecondary)
-                        Text("Property Use: \(Int(building.useDetails.weeklyOperatingHours)) hrs/wk · \(building.useDetails.numberOfComputers) PCs · \(building.useDetails.commercialRefrigerationUnits) refrig")
+                        Text("\(Int(building.useDetails.weeklyOperatingHours)) hrs/wk · \(building.useDetails.numberOfComputers) PCs · \(building.useDetails.commercialRefrigerationUnits) refrig")
                             .font(.system(size: 12, weight: .semibold, design: .monospaced))
                             .foregroundStyle(WWTheme.inkPrimary)
                             .lineLimit(1)
+                            .minimumScaleFactor(0.85)
                         Spacer()
                         Image(systemName: "chevron.down")
                             .font(.system(size: 11, weight: .bold))
@@ -601,6 +606,8 @@ struct Step2WalkthroughView: View {
                     }
                 } label: {
                     Label(isGeneratingVideo ? "Generating..." : "10s Demo Video", systemImage: "video.badge.plus")
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.82)
                 }
                 .buttonStyle(WWActionButtonStyle(variant: .subtle(WWTheme.silver)))
                 .disabled(isGeneratingVideo)

@@ -201,12 +201,12 @@ struct Step4ExportView: View {
 
                             HStack(spacing: 8) {
                                 WWFieldContainer(label: "Receipt #") {
-                                    TextField("LADBS Receipt #", text: $building.checklist.ladbsRegistrationReceiptNumber)
+                                    TextField("Receipt #", text: $building.checklist.ladbsRegistrationReceiptNumber)
                                         .font(.system(size: 13.5, design: .monospaced))
                                         .focused($isFieldFocused)
                                 }
                                 WWFieldContainer(label: "LADWP Admin ID") {
-                                    TextField("Property Admin ID", text: $building.checklist.ladbsPropertyAdminID)
+                                    TextField("Admin ID", text: $building.checklist.ladbsPropertyAdminID)
                                         .font(.system(size: 13.5, design: .monospaced))
                                         .focused($isFieldFocused)
                                 }
@@ -246,8 +246,9 @@ struct Step4ExportView: View {
                         ShareLink(item: pdfURL) {
                             HStack {
                                 Image(systemName: "doc.richtext.fill")
-                                Text("Share LADBS 3-Gate Compliance PDF")
+                                Text("Share LADBS Compliance PDF")
                                     .lineLimit(1)
+                                    .minimumScaleFactor(0.88)
                                 Spacer()
                                 Image(systemName: "square.and.arrow.up")
                                     .font(.system(size: 14, weight: .semibold))

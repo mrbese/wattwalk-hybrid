@@ -18,11 +18,22 @@ Wattwalk guides auditors and building managers through a complete 4-step LA EBEW
 - **Cloud Multimodal & Server Templates (`App/CloudComplianceService.swift`):** Uses `generativeModel` with strict JSON `Schema` for walkthrough video/snapshot cross-checking and multi-page utility PDF parsing, plus `templateGenerativeModel` for Server Prompt Template DQC remediation (`prompts/ebewe-espm-dqc-audit-v1.md`).
 - **Chrome Desktop Companion (`web/src/services/hybridAI.ts`):** Uses `firebase/ai` `InferenceMode.PREFER_ON_DEVICE` (Chrome Gemini Nano 4 with `gemini-4-neon` fallback) reading `response.inferenceSource` honestly.
 - **Governance & Security:** Firebase App Check (`AppAttestProvider` + `useLimitedUseAppCheckTokens: true`), Firebase Remote Config (`cloud_model_name`, `local_confidence_threshold`), Firestore offline cache, and append-only `privacyReceipts` rules.
+- **Design & Accessibility:** Dual-canvas architectural design system (Honed Basalt Dark and Sunlit California Limestone Light) with native iOS 27 Liquid Glass navigation chrome, WCAG AA contrast verification, freestanding parametric 3D building maquettes, true-scale Site EUI benchmark ruler, and full Reduce Motion support.
+
+## Pre-Existing Work Disclosure
+- **Pre-existing context:** Prior Wattwalk commercial energy auditing product research and an initial `HybridAI` scaffold written on Nov 27, 2026.
+- **Built during #BuildHybridAI 2026 (Nov 27-30, 2026):** The complete 4-step LA EBEWE Phase I domain engine, `T -> 999` ID normalizer, 9 exemption pathways, 17-rule `LA-*`/`PM-*` validator, `ONLY_ON_DEVICE` regex-first `PrivacyRedactor` + append-only `PrivacyReceipt` log, `gemini-4-neon` Walkthrough Video/Snapshot Cross-Check + Transparent Screen HUD, multi-page LADWP/SoCalGas PDF parser, Server Prompt Template DQC remediation, synthetic LA fixtures, ESPM CSV/TSV/XML + LADBS 3-Gate PDF exporter, Firestore offline persistence + `NWPathMonitor` queue, Basalt/Limestone/Copper iOS 27 + Chrome `/judge` UI, and `WattwalkTests` unit suite.
+
+## Links
+- **Live `/judge` Chrome Companion:** `https://fb-ailogic26vrt-3291.web.app/judge`
+- **Public GitHub Repo:** `https://github.com/mrbese/wattwalk-hybrid`
+- **TestFlight Public Link (iOS 27):** `<ADD_TESTFLIGHT_PUBLIC_LINK>`
+- **YouTube Demo Video (<= 3 min):** `<ADD_YOUTUBE_URL>`
 
 ## 3-Minute Video Beat Sheet (<= 2:55)
 - `0:00 - 0:25`: Audience & pain (LA EBEWE 11,498 buildings, June 1 deadline, $202 -> $707 cliff, concrete basement dead zones).
-- `0:25 - 0:55`: Airplane Mode on iPhone: load `Wilshire Plaza Tower`, scan LADWP electric + SoCalGas plates and lobby hours (`On-Device · Apple FM · $0`).
-- `0:55 - 1:20`: Still offline: run `ONLY_ON_DEVICE` Tenant Lease PII Gate, open Privacy Receipts (`0B Raw PII to Cloud`, `Pending Sync`).
-- `1:20 - 2:00`: Turn network back on: queued items sync, run `gemini-4-neon` Walkthrough Video + Snapshot Cross-Check, apply `00:08` missed compound water meter fix in 1 tap.
-- `2:00 - 2:30`: Import 6-page LADWP/SoCalGas PDF, inspect `40x` CT multiplier + `SMALL+LARGE` water + `LASAN` exclusion, run 17-rule DQC + Server Template remediation catching July gap.
-- `2:30 - 2:55`: Open Chrome `/judge` desk synced live from iOS, generate Chrome Gemini Nano 4 brief, copy meter TSV & share LADBS 3-Gate PDF.
+- `0:25 - 0:55`: Airplane Mode on iPhone: tap **Launch Wilshire Walkthrough**, scan LADWP electric + SoCalGas plates and lobby hours (`On-Device · Apple FM · $0`).
+- `0:55 - 1:20`: Still offline: run **2B Tenant Lease & CISR Redaction** (`ONLY_ON_DEVICE`), open Privacy Receipts (`0B Raw PII to Cloud`, `LOCAL CACHE`).
+- `1:20 - 2:00`: Turn network back on: queued items sync (`ONLINE · SYNCED`), generate 10s Demo Video, run `gemini-4-neon` Walkthrough Video Cross-Check, tap `00:08` timestamp cue to jump to HUD and apply missed compound water meter fix in 1 tap.
+- `2:00 - 2:30`: Open **03 Bills**, tap **Sample 6-Page PDF**, inspect `40x` CT multiplier + `SMALL+LARGE` water + `LASAN` exclusion, run 17-rule DQC + Server Template remediation catching July gap.
+- `2:30 - 2:55`: Open Chrome `/judge` desk (`https://fb-ailogic26vrt-3291.web.app/judge`) synced live from iOS, generate Chrome Gemini Nano 4 brief, copy meter TSV & tap **Share LADBS Compliance PDF**.

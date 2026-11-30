@@ -167,7 +167,7 @@ struct BuildingsHomeView: View {
                 BuildingWorkspaceView(store: store, buildingID: id)
             }
             .toolbar {
-                ToolbarItemGroup(placement: .topBarLeading) {
+                ToolbarItem(placement: .topBarLeading) {
                     Button {
                         WWHaptics.light()
                         showingAbout = true
@@ -175,7 +175,9 @@ struct BuildingsHomeView: View {
                         Image(systemName: "slider.horizontal.3")
                     }
                     .accessibilityLabel("Runtime & Workspace Settings")
+                }
 
+                ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         WWHaptics.light()
                         if reduceMotion {
@@ -187,7 +189,6 @@ struct BuildingsHomeView: View {
                         }
                     } label: {
                         Image(systemName: appearanceMode == "dark" ? "sun.max.fill" : "moon.stars.fill")
-                            .contentTransition(.symbolEffect(.replace))
                     }
                     .accessibilityLabel("Toggle Honed Basalt Dark or Sunlit Limestone Light")
                 }
