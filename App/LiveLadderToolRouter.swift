@@ -96,17 +96,21 @@ enum LiveLadderToolRouter {
                 $0.tagName.caseInsensitiveCompare(tag) == .orderedSame
                     && $0.roomOrZone.caseInsensitiveCompare(room) == .orderedSame
             }) {
-                building.equipmentInventory[existingIdx].hasVFD = hasVFD || building.equipmentInventory[existingIdx].hasVFD
+                let upgradedVFD = hasVFD && !building.equipmentInventory[existingIdx].hasVFD
+                if upgradedVFD {
+                    building.equipmentInventory[existingIdx].hasVFD = true
+                }
                 let resp = FunctionResponsePart(
                     name: call.name,
                     response: [
-                        "status": .string("already_logged"),
+                        "status": .string(upgradedVFD ? "updated_vfd" : "already_logged"),
                         "tag_name": .string(building.equipmentInventory[existingIdx].tagName),
                         "room_or_zone": .string(room),
+                        "has_vfd": .bool(building.equipmentInventory[existingIdx].hasVFD),
                     ],
                     functionId: call.functionId
                 )
-                return (resp, "Verified \(tag) in \(room)", false)
+                return (resp, upgradedVFD ? "Updated \(tag) VFD" : "Verified \(tag) in \(room)", upgradedVFD)
             }
 
             let item = EquipmentItem(

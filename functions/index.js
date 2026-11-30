@@ -50,14 +50,15 @@ exports.screenRooftopSolar = onRequest(
         const geoUrl = `https://maps.googleapis.com/maps/api/geocode/json?address=${query}&key=${encodeURIComponent(apiKey)}`;
         const geoResp = await fetch(geoUrl);
         const geoJson = await geoResp.json();
-        const loc = geoJson?.results?.[0]?.geometry?.location;
+        const loc = geoJson?.status === 'OK' ? geoJson?.results?.[0]?.geometry?.location : null;
         if (loc && typeof loc.lat === 'number' && typeof loc.lng === 'number') {
           lat = loc.lat;
           lng = loc.lng;
         } else {
-          // Wilshire Plaza fallback coordinates if address geocoding returns empty
-          lat = 34.0618;
-          lng = -118.3004;
+          res.status(422).json({
+            error: `Unable to geocode building address for Solar API (status=${geoJson?.status || 'UNKNOWN'})`,
+          });
+          return;
         }
       }
 

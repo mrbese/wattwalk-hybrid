@@ -489,35 +489,43 @@ export default function App() {
       modelLabel: 'Streaming...',
       latencyMs: 0,
     });
-    const res = await generateExecutiveBrief(fb?.app ?? null, cloudModelName, activeBuilding, {
-      mode: briefMode,
-      onStreamChunk: (accumulated) => {
-        setBrief((prev) => ({
-          text: accumulated,
-          inferenceSource: prev?.inferenceSource ?? 'ON_DEVICE',
-          modelLabel: 'Streaming...',
-          latencyMs: prev?.latencyMs ?? 0,
-        }));
-      },
-      onDeviceDownloadProgress: (pct) => {
-        setNanoProgress(pct < 100 ? pct : null);
-      },
-    });
-    setBrief(res);
-    setBriefLoading(false);
+    try {
+      const res = await generateExecutiveBrief(fb?.app ?? null, cloudModelName, activeBuilding, {
+        mode: briefMode,
+        onStreamChunk: (accumulated) => {
+          setBrief((prev) => ({
+            text: accumulated,
+            inferenceSource: prev?.inferenceSource ?? 'ON_DEVICE',
+            modelLabel: 'Streaming...',
+            latencyMs: prev?.latencyMs ?? 0,
+          }));
+        },
+        onDeviceDownloadProgress: (pct) => {
+          setNanoProgress(pct < 100 ? pct : null);
+        },
+      });
+      setBrief(res);
+    } finally {
+      setNanoProgress(null);
+      setBriefLoading(false);
+    }
   }
 
   async function handleInspectSamplePlate() {
     setPlateLoading(true);
-    const base64 = renderSyntheticChillerPlateBase64();
-    const res = await inspectSampleNameplateHybrid(
-      fb?.app ?? null,
-      cloudModelName,
-      base64,
-      (pct) => setNanoProgress(pct < 100 ? pct : null)
-    );
-    setPlateCheck(res);
-    setPlateLoading(false);
+    try {
+      const base64 = renderSyntheticChillerPlateBase64();
+      const res = await inspectSampleNameplateHybrid(
+        fb?.app ?? null,
+        cloudModelName,
+        base64,
+        (pct) => setNanoProgress(pct < 100 ? pct : null)
+      );
+      setPlateCheck(res);
+    } finally {
+      setNanoProgress(null);
+      setPlateLoading(false);
+    }
   }
 
   function handleCopy(key: string, label: string, text: string) {

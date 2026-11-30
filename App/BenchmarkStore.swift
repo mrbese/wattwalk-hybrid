@@ -334,11 +334,18 @@ final class BenchmarkStore {
     func attachWalkthroughVideo(buildingID: UUID, sourceURL: URL) {
         guard let idx = buildings.firstIndex(where: { $0.id == buildingID }) else { return }
         let filename = "walkthrough-\(UUID().uuidString).mp4"
-        if let data = try? Data(contentsOf: sourceURL) {
-            saveMediaData(data, filename: filename)
+        let destURL = mediaURL(filename: filename)
+        do {
+            try FileManager.default.createDirectory(at: mediaDirectory, withIntermediateDirectories: true)
+            if FileManager.default.fileExists(atPath: destURL.path) {
+                try? FileManager.default.removeItem(at: destURL)
+            }
+            try FileManager.default.copyItem(at: sourceURL, to: destURL)
             buildings[idx].recordedVideoFilename = filename
             updateBuilding(buildings[idx])
             statusMessage = "Attached walkthrough video (\(filename))."
+        } catch {
+            logger.error("Failed to copy walkthrough video: \(error.localizedDescription, privacy: .public)")
         }
     }
 
@@ -520,12 +527,16 @@ final class BenchmarkStore {
         isProcessingQueue = true
         defer { isProcessingQueue = false }
 
-        for bIdx in buildings.indices {
+        let buildingIDs = buildings.map(\.id)
+        for buildingID in buildingIDs {
             var modified = false
 
             // 1. Upgrade queued meter scans
-            for sIdx in buildings[bIdx].meterScans.indices {
-                guard buildings[bIdx].meterScans[sIdx].status == .queuedForCloud,
+            let meterScanIDs = buildings.first(where: { $0.id == buildingID })?.meterScans.map(\.id) ?? []
+            for scanID in meterScanIDs {
+                guard let bIdx = buildings.firstIndex(where: { $0.id == buildingID }),
+                      let sIdx = buildings[bIdx].meterScans.firstIndex(where: { $0.id == scanID }),
+                      buildings[bIdx].meterScans[sIdx].status == .queuedForCloud,
                       let photoFilename = buildings[bIdx].meterScans[sIdx].photoFilename,
                       let jpegData = loadMediaData(filename: photoFilename)
                 else { continue }
@@ -539,27 +550,34 @@ final class BenchmarkStore {
                     forceCloudUpgrade: true
                 )
 
+                guard let bNow = buildings.firstIndex(where: { $0.id == buildingID }),
+                      let sNow = buildings[bNow].meterScans.firstIndex(where: { $0.id == scanID })
+                else { continue }
+
                 if output.telemetry.engine == .cloudGemini {
                     var upgradedTelemetry = output.telemetry
                     upgradedTelemetry.upgradedFromLocal = true
-                    buildings[bIdx].meterScans[sIdx].provider = output.provider
-                    buildings[bIdx].meterScans[sIdx].meterSerialNumber = output.meterSerialNumber
-                    buildings[bIdx].meterScans[sIdx].confidencePercent = output.confidencePercent
-                    buildings[bIdx].meterScans[sIdx].status = .done
-                    buildings[bIdx].meterScans[sIdx].telemetry = upgradedTelemetry
+                    buildings[bNow].meterScans[sNow].provider = output.provider
+                    buildings[bNow].meterScans[sNow].meterSerialNumber = output.meterSerialNumber
+                    buildings[bNow].meterScans[sNow].confidencePercent = output.confidencePercent
+                    buildings[bNow].meterScans[sNow].status = .done
+                    buildings[bNow].meterScans[sNow].telemetry = upgradedTelemetry
                     lastTelemetry = upgradedTelemetry
                     modified = true
                 } else {
                     // Cloud upgrade did not succeed (e.g. App Check/network hiccup); keep queued for retry.
-                    buildings[bIdx].meterScans[sIdx].status = .queuedForCloud
-                    buildings[bIdx].meterScans[sIdx].telemetry = output.telemetry
+                    buildings[bNow].meterScans[sNow].status = .queuedForCloud
+                    buildings[bNow].meterScans[sNow].telemetry = output.telemetry
                     lastTelemetry = output.telemetry
                 }
             }
 
             // 1B. Upgrade queued equipment nameplate scans
-            for eIdx in buildings[bIdx].equipmentInventory.indices {
-                guard buildings[bIdx].equipmentInventory[eIdx].captureStatus == .queuedForCloud,
+            let equipmentIDs = buildings.first(where: { $0.id == buildingID })?.equipmentInventory.map(\.id) ?? []
+            for eqID in equipmentIDs {
+                guard let bIdx = buildings.firstIndex(where: { $0.id == buildingID }),
+                      let eIdx = buildings[bIdx].equipmentInventory.firstIndex(where: { $0.id == eqID }),
+                      buildings[bIdx].equipmentInventory[eIdx].captureStatus == .queuedForCloud,
                       let plateFilename = buildings[bIdx].equipmentInventory[eIdx].platePhotoFilename,
                       let jpegData = loadMediaData(filename: plateFilename)
                 else { continue }
@@ -575,26 +593,34 @@ final class BenchmarkStore {
                     forceCloudUpgrade: true
                 )
 
+                guard let bNow = buildings.firstIndex(where: { $0.id == buildingID }),
+                      let eNow = buildings[bNow].equipmentInventory.firstIndex(where: { $0.id == eqID })
+                else { continue }
+
                 if output.item.telemetry.engine == .cloudGemini {
                     var upgraded = output.item
-                    upgraded.id = buildings[bIdx].equipmentInventory[eIdx].id
-                    upgraded.createdAt = buildings[bIdx].equipmentInventory[eIdx].createdAt
+                    upgraded.id = buildings[bNow].equipmentInventory[eNow].id
+                    upgraded.createdAt = buildings[bNow].equipmentInventory[eNow].createdAt
                     upgraded.platePhotoFilename = plateFilename
                     upgraded.captureStatus = .done
                     upgraded.telemetry.upgradedFromLocal = true
-                    buildings[bIdx].equipmentInventory[eIdx] = upgraded
+                    buildings[bNow].equipmentInventory[eNow] = upgraded
                     lastTelemetry = upgraded.telemetry
                     modified = true
                 } else {
-                    buildings[bIdx].equipmentInventory[eIdx].captureStatus = .queuedForCloud
-                    buildings[bIdx].equipmentInventory[eIdx].telemetry = output.item.telemetry
+                    buildings[bNow].equipmentInventory[eNow].captureStatus = .queuedForCloud
+                    buildings[bNow].equipmentInventory[eNow].telemetry = output.item.telemetry
                     lastTelemetry = output.item.telemetry
                 }
             }
 
             // 2. Process queued multi-page PDF bills
-            for pIdx in buildings[bIdx].queuedPDFs.indices {
-                guard buildings[bIdx].queuedPDFs[pIdx].status == .queuedForCloud else { continue }
+            let pdfIDs = buildings.first(where: { $0.id == buildingID })?.queuedPDFs.map(\.id) ?? []
+            for pdfID in pdfIDs {
+                guard let bIdx = buildings.firstIndex(where: { $0.id == buildingID }),
+                      let pIdx = buildings[bIdx].queuedPDFs.firstIndex(where: { $0.id == pdfID }),
+                      buildings[bIdx].queuedPDFs[pIdx].status == .queuedForCloud
+                else { continue }
                 let queued = buildings[bIdx].queuedPDFs[pIdx]
                 guard let pdfData = loadMediaData(filename: queued.localFilename) else { continue }
 
@@ -604,20 +630,29 @@ final class BenchmarkStore {
                         pdfData: pdfData,
                         filename: queued.filename
                     )
-                    buildings[bIdx].billEntries.removeAll { $0.sourcePDFName == queued.filename }
-                    buildings[bIdx].billEntries.append(contentsOf: result.entries)
-                    buildings[bIdx].queuedPDFs[pIdx].status = .done
-                    buildings[bIdx].queuedPDFs[pIdx].lastError = nil
+                    guard let bNow = buildings.firstIndex(where: { $0.id == buildingID }),
+                          let pNow = buildings[bNow].queuedPDFs.firstIndex(where: { $0.id == pdfID })
+                    else { continue }
+                    buildings[bNow].billEntries.removeAll { $0.sourcePDFName == queued.filename }
+                    buildings[bNow].billEntries.append(contentsOf: result.entries)
+                    buildings[bNow].queuedPDFs[pNow].status = .done
+                    buildings[bNow].queuedPDFs[pNow].lastError = nil
                     lastTelemetry = result.telemetry
                     modified = true
                 } catch {
-                    buildings[bIdx].queuedPDFs[pIdx].status = .queuedForCloud
-                    buildings[bIdx].queuedPDFs[pIdx].lastError = error.localizedDescription
+                    if let bNow = buildings.firstIndex(where: { $0.id == buildingID }),
+                       let pNow = buildings[bNow].queuedPDFs.firstIndex(where: { $0.id == pdfID })
+                    {
+                        buildings[bNow].queuedPDFs[pNow].status = .queuedForCloud
+                        buildings[bNow].queuedPDFs[pNow].lastError = error.localizedDescription
+                    }
                 }
             }
 
             // 3. Process queued full-resolution walkthrough cross-check
-            if buildings[bIdx].pendingVideoCrossCheck {
+            if let bIdx = buildings.firstIndex(where: { $0.id == buildingID }),
+               buildings[bIdx].pendingVideoCrossCheck
+            {
                 let snapshotBuilding = buildings[bIdx]
                 let videoURL = snapshotBuilding.recordedVideoFilename.map { mediaURL(filename: $0) }
                 let jpegs = snapshotJPEGsForCrossCheck(building: snapshotBuilding)
@@ -627,9 +662,10 @@ final class BenchmarkStore {
                         videoURL: videoURL,
                         snapshotJPEGs: jpegs
                     )
+                    guard let bNow = buildings.firstIndex(where: { $0.id == buildingID }) else { continue }
                     audit.telemetry.upgradedFromLocal = true
-                    buildings[bIdx].crossCheckAudit = audit
-                    buildings[bIdx].pendingVideoCrossCheck = false
+                    buildings[bNow].crossCheckAudit = audit
+                    buildings[bNow].pendingVideoCrossCheck = false
                     lastTelemetry = audit.telemetry
                     modified = true
                 } catch {
@@ -637,7 +673,7 @@ final class BenchmarkStore {
                 }
             }
 
-            if modified {
+            if modified, let bIdx = buildings.firstIndex(where: { $0.id == buildingID }) {
                 updateBuilding(buildings[bIdx])
             }
         }

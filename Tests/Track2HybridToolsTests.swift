@@ -27,11 +27,17 @@ final class Track2HybridToolsTests: XCTestCase {
             XCTAssertTrue(dqc.contains("Dec 1, 2026"))
             XCTAssertTrue(energy.contains("Site EUI"))
 
+            // Verify deduplication when the same tool runs twice
+            _ = try await CheckSiteReadinessTool(context: context, recorder: recorder).call(arguments: .init())
+            XCTAssertEqual(recorder.invokedNames, ["check_site_readiness", "check_dqc_and_deadlines", "check_energy_baseline"])
+
             // Ensure raw tenant PII from DemoFixtures never appears in any tool context payload.
             let combined = "\(readiness)\n\(dqc)\n\(energy)"
             XCTAssertFalse(combined.contains("Jane Doe"))
-            XCTAssertFalse(combined.contains("310-555-0148"))
-            XCTAssertFalse(combined.contains("jane.doe@"))
+            XCTAssertFalse(combined.contains("213"))
+            XCTAssertFalse(combined.contains("555-0199"))
+            XCTAssertFalse(combined.contains("jdoe@tenant-example.com"))
+            XCTAssertFalse(combined.contains("573-685-9912"))
         }
     }
 
@@ -51,6 +57,22 @@ final class Track2HybridToolsTests: XCTestCase {
 
         XCTAssertFalse(reply.text.isEmpty)
         XCTAssertGreaterThan(partialCount, 0)
+        XCTAssertEqual(reply.telemetry.costLabel, "$0")
+    }
+
+    @MainActor
+    func testCloudModeWhileOfflineDegradesCleanlyWithoutCrashing() async {
+        let building = DemoFixtures.makeJudgeDemoBuilding()
+        let reply = await HybridFieldCopilot.streamAnswer(
+            question: "Check ENERGY STAR DQC readiness",
+            building: building,
+            queuedCount: 1,
+            routingMode: .onlyInCloud,
+            isOnline: false
+        ) { _, _ in }
+
+        XCTAssertFalse(reply.text.isEmpty)
+        XCTAssertEqual(reply.telemetry.engine, .localVisionAndRules)
         XCTAssertEqual(reply.telemetry.costLabel, "$0")
     }
 }

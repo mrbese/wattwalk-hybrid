@@ -89,6 +89,7 @@ final class VoiceDictationService {
             timerTask = Task { [weak self] in
                 while !Task.isCancelled {
                     try? await Task.sleep(for: .seconds(1))
+                    guard !Task.isCancelled else { break }
                     self?.elapsedSeconds += 1
                 }
             }

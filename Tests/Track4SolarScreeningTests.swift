@@ -30,4 +30,24 @@ final class Track4SolarScreeningTests: XCTestCase {
         let decoded = try JSONDecoder().decode(EBEWEBuilding.self, from: encoded)
         XCTAssertEqual(decoded.solarAssessment?.maxPanelCount, assessment.maxPanelCount)
     }
+
+    @MainActor
+    func testSingleStoryWarehouseRoofExceedsMultiStoryOfficeAndRemoteConfigDefaultsMatch() async {
+        var office = DemoFixtures.makeJudgeDemoBuilding()
+        office.cbcGrossSqFt = 60_000
+        office.primaryType = .office
+
+        var warehouse = DemoFixtures.makeJudgeDemoBuilding()
+        warehouse.cbcGrossSqFt = 60_000
+        warehouse.primaryType = .warehouse
+
+        let officeSolar = await SolarScreeningService.screenRooftop(building: office, isOnline: false)
+        let warehouseSolar = await SolarScreeningService.screenRooftop(building: warehouse, isOnline: false)
+
+        XCTAssertGreaterThan(warehouseSolar.roofGroundAreaSqFt, officeSolar.roofGroundAreaSqFt)
+        XCTAssertGreaterThan(warehouseSolar.systemCapacityKWdc, officeSolar.systemCapacityKWdc)
+        XCTAssertEqual(RemoteConfigService.defaultLiveModelName, "gemini-3.1-flash-live-preview")
+        XCTAssertEqual(RemoteConfigService.defaultCloudModelName, "gemini-4-neon")
+        XCTAssertEqual(RemoteConfigService.defaultSolarFunctionURL, "")
+    }
 }

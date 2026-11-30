@@ -47,11 +47,11 @@ final class LiveLadderSessionService {
     private var videoStreamTask: Task<Void, Never>?
     private var clockTask: Task<Void, Never>?
     private var didInstallMicTap = false
+    private var shouldResetUserTranscript = false
+    private var shouldResetModelTranscript = false
     private let cameraStreamer = LadderCameraStreamer()
 
-    var previewSession: AVCaptureSession? {
-        cameraStreamer.session
-    }
+    private(set) var previewSession: AVCaptureSession?
 
     /// Pure PCM conversion helper: converts Gemini Live 24 kHz little-endian Int16 PCM bytes into
     /// non-interleaved Float32 AVAudioPCMBuffer required by AVAudioPlayerNode.
@@ -129,13 +129,25 @@ final class LiveLadderSessionService {
                     systemInstruction: ModelContent(role: "system", parts: [TextPart(instructions)])
                 )
                 let session = try await model.connect(sessionResumption: SessionResumptionConfig())
+                if Task.isCancelled {
+                    await session.close()
+                    return
+                }
                 connectedSession = session
                 chosenModel = candidate
                 break
             } catch {
+                if Task.isCancelled { return }
                 lastError = error
                 logger.info("Live connect failed on \(candidate, privacy: .public): \(error.localizedDescription, privacy: .public)")
             }
+        }
+
+        guard !Task.isCancelled else {
+            if let connectedSession {
+                await connectedSession.close()
+            }
+            return
         }
 
         guard let session = connectedSession else {
@@ -150,6 +162,10 @@ final class LiveLadderSessionService {
         startClock()
         await startAudioPipeline(session: session)
         await startCameraPipeline(session: session)
+        guard !Task.isCancelled else {
+            stopSession()
+            return
+        }
         startReceiveLoop(session: session, buildingID: buildingID, store: store)
     }
 
@@ -194,7 +210,10 @@ final class LiveLadderSessionService {
         }
 
         cameraStreamer.stop()
+        previewSession = nil
         isCameraStreaming = false
+        shouldResetUserTranscript = false
+        shouldResetModelTranscript = false
 
         if let session = liveSession {
             liveSession = nil
@@ -225,6 +244,7 @@ final class LiveLadderSessionService {
         audioEngine.connect(playerNode, to: audioEngine.mainMixerNode, format: playbackFormat)
 
         let micGranted = await AVAudioApplication.requestRecordPermission()
+        guard !Task.isCancelled else { return }
         let inputNode = audioEngine.inputNode
         let inputFormat = inputNode.outputFormat(forBus: 0)
         var micStream: AsyncStream<Data>?
@@ -322,6 +342,10 @@ final class LiveLadderSessionService {
             granted = true
         } else if status == .notDetermined {
             granted = await AVCaptureDevice.requestAccess(for: .video)
+            guard !Task.isCancelled else {
+                isCameraStreaming = false
+                return
+            }
         } else {
             granted = false
         }
@@ -330,8 +354,13 @@ final class LiveLadderSessionService {
             return
         }
 
-        let frameStream = cameraStreamer.start()
-        isCameraStreaming = (cameraStreamer.session != nil)
+        let frameStream = cameraStreamer.start { [weak self] configured in
+            Task { @MainActor [weak self] in
+                guard let self, self.connectionState == .live else { return }
+                self.previewSession = configured
+                self.isCameraStreaming = (configured != nil)
+            }
+        }
         videoStreamTask = Task { [weak self] in
             for await jpegData in frameStream {
                 guard !Task.isCancelled else { break }
@@ -342,6 +371,24 @@ final class LiveLadderSessionService {
             }
         }
         #endif
+    }
+
+    /// Pure transcript accumulator for incremental Gemini Live STT/TTS deltas within a turn.
+    nonisolated static func appendTranscriptChunk(
+        existing: String,
+        chunk: String,
+        shouldReset: Bool
+    ) -> String {
+        let trimmedChunk = chunk.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedChunk.isEmpty else {
+            return shouldReset ? "" : existing
+        }
+        if shouldReset || existing.isEmpty {
+            return trimmedChunk
+        }
+        let needsSpace = existing.last.map { !$0.isWhitespace } ?? false
+        let startsWithPunctuation = trimmedChunk.first.map { ",.!?;:".contains($0) } ?? false
+        return needsSpace && !startsWithPunctuation ? "\(existing) \(trimmedChunk)" : "\(existing)\(trimmedChunk)"
     }
 
     // MARK: - Receive Loop
@@ -365,13 +412,25 @@ final class LiveLadderSessionService {
                             if self.audioEngine.isRunning {
                                 self.playerNode.play()
                             }
+                            self.shouldResetModelTranscript = true
                         }
 
                         if let inputText = content.inputAudioTranscription?.text, !inputText.isEmpty {
-                            self.liveUserTranscript = inputText
+                            self.liveUserTranscript = Self.appendTranscriptChunk(
+                                existing: self.liveUserTranscript,
+                                chunk: inputText,
+                                shouldReset: self.shouldResetUserTranscript
+                            )
+                            self.shouldResetUserTranscript = false
                         }
                         if let outputText = content.outputAudioTranscription?.text, !outputText.isEmpty {
-                            self.liveModelTranscript = outputText
+                            self.liveModelTranscript = Self.appendTranscriptChunk(
+                                existing: self.liveModelTranscript,
+                                chunk: outputText,
+                                shouldReset: self.shouldResetModelTranscript
+                            )
+                            self.shouldResetModelTranscript = false
+                            self.shouldResetUserTranscript = true
                         }
 
                         if let parts = content.modelTurn?.parts {
@@ -384,14 +443,35 @@ final class LiveLadderSessionService {
                                           !textPart.isThought,
                                           !textPart.text.isEmpty
                                 {
-                                    self.liveModelTranscript = textPart.text
+                                    self.liveModelTranscript = Self.appendTranscriptChunk(
+                                        existing: self.liveModelTranscript,
+                                        chunk: textPart.text,
+                                        shouldReset: self.shouldResetModelTranscript
+                                    )
+                                    self.shouldResetModelTranscript = false
+                                    self.shouldResetUserTranscript = true
                                 }
                             }
                         }
 
+                        if content.isTurnComplete {
+                            self.shouldResetUserTranscript = true
+                            self.shouldResetModelTranscript = true
+                        }
+
                     case let .toolCall(toolCall):
                         guard let calls = toolCall.functionCalls, !calls.isEmpty else { continue }
-                        guard var building = store.buildings.first(where: { $0.id == buildingID }) else { continue }
+                        guard var building = store.buildings.first(where: { $0.id == buildingID }) else {
+                            let errorResponses = calls.map { call in
+                                FunctionResponsePart(
+                                    name: call.name,
+                                    response: ["status": .string("building_not_found")],
+                                    functionId: call.functionId
+                                )
+                            }
+                            await session.sendFunctionResponses(errorResponses)
+                            continue
+                        }
                         var responses: [FunctionResponsePart] = []
                         var didChangeBuilding = false
 
@@ -458,10 +538,11 @@ private final class LadderCameraStreamer: NSObject, AVCaptureVideoDataOutputSamp
     private var continuation: AsyncStream<Data>.Continuation?
     private var lastFrameTimestamp: CFTimeInterval = 0
 
-    var session: AVCaptureSession? { captureSession }
-
-    func start() -> AsyncStream<Data> {
+    func start(onSessionReady: @escaping @Sendable (AVCaptureSession?) -> Void) -> AsyncStream<Data> {
         AsyncStream { cont in
+            cont.onTermination = { [weak self] _ in
+                self?.stop()
+            }
             self.queue.async {
                 self.continuation = cont
                 self.lastFrameTimestamp = 0
@@ -469,6 +550,7 @@ private final class LadderCameraStreamer: NSObject, AVCaptureVideoDataOutputSamp
                 guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
                       let input = try? AVCaptureDeviceInput(device: device)
                 else {
+                    onSessionReady(nil)
                     cont.finish()
                     return
                 }
@@ -491,6 +573,7 @@ private final class LadderCameraStreamer: NSObject, AVCaptureVideoDataOutputSamp
 
                 self.captureSession = session
                 session.startRunning()
+                onSessionReady(session)
             }
         }
     }

@@ -681,8 +681,11 @@ struct FieldWalkVoiceAndBeforeYouLeaveSection: View {
                                 .font(.system(size: 10, weight: .bold, design: .monospaced))
                                 .padding(.horizontal, 7)
                                 .padding(.vertical, 3)
-                                .background((store.isOnline ? WWTheme.silver : WWTheme.amber).opacity(0.18), in: Capsule())
-                                .foregroundStyle(store.isOnline ? WWTheme.silver : WWTheme.amber)
+                                .background(
+                                    (store.isOnline ? Color.white : WWTheme.amber).opacity(0.18),
+                                    in: Capsule()
+                                )
+                                .foregroundStyle(store.isOnline ? Color.white.opacity(0.94) : WWTheme.amber)
                         }
                     }
                     .buttonStyle(WWActionButtonStyle(variant: store.isOnline ? .primary(WWTheme.cobaltSolid) : .outline))

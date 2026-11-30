@@ -78,6 +78,7 @@ struct LiveLadderSheet: View {
         .onDisappear {
             service.stopSession()
         }
+        .environment(\.colorScheme, .dark)
     }
 
     private var topHUDBar: some View {

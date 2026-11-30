@@ -63,4 +63,31 @@ final class Track1CaptureTests: XCTestCase {
         store.buildings = [decoded]
         XCTAssertEqual(store.totalQueuedItemsCount, 1)
     }
+
+    @MainActor
+    func testCroppedTextRegionAndWeatherMasterGuardAndARcxFlagCoverage() async {
+        let chillerJPEG = DemoFixtures.makeChillerPlateJPEG()
+        let cropped = await LocalOCR.croppedTextRegionJPEG(from: chillerJPEG)
+        XCTAssertNotNil(cropped)
+
+        let productWordOnly = HybridAI.heuristicEquipmentFromOCR(
+            ocr: "CARRIER WEATHERMASTER PACKAGED ROOFTOP UNIT GLARE OBSCURED",
+            roomOrZone: "Roof Zone A",
+            walkTimestamp: "00:18",
+            isOnline: false
+        )
+        XCTAssertEqual(productWordOnly.item.modelNumber, "Verify on nameplate")
+        XCTAssertEqual(productWordOnly.item.serialNumber, "Verify on nameplate")
+        XCTAssertEqual(productWordOnly.item.captureStatus, .queuedForCloud)
+        XCTAssertNotNil(productWordOnly.item.qualityFlag)
+
+        var building = DemoFixtures.makeJudgeDemoBuilding()
+        building.equipmentInventory = [productWordOnly.item]
+        let flaggedBefore = BeforeYouLeaveEvaluator.evaluate(building: building).first { $0.id == "arcx-flags" }
+        XCTAssertEqual(flaggedBefore?.isCovered, false)
+
+        building.equipmentInventory[0].qualityFlag = nil
+        let flaggedAfter = BeforeYouLeaveEvaluator.evaluate(building: building).first { $0.id == "arcx-flags" }
+        XCTAssertEqual(flaggedAfter?.isCovered, true)
+    }
 }

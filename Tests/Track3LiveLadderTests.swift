@@ -129,4 +129,112 @@ final class Track3LiveLadderTests: XCTestCase {
         service.stopSession()
         XCTAssertEqual(service.connectionState, .idle)
     }
+
+    @MainActor
+    func testStringEncodedArgsVFDUpgradeTrackFilterAndUnknownTool() {
+        var building = DemoFixtures.makeJudgeDemoBuilding()
+
+        let eqInitial = LiveLadderToolRouter.execute(
+            call: FunctionCallPart(
+                name: "log_equipment",
+                args: [
+                    "tag_name": .string("AHU-4"),
+                    "category": .string("rooftop_unit"),
+                    "manufacturer": .string("Trane"),
+                    "capacity_label": .string("15 Tons"),
+                    "has_vfd": .string("false"),
+                ],
+                id: "str-eq-1"
+            ),
+            building: &building,
+            defaultRoom: "Roof",
+            walkTimestamp: "01:02",
+            modelName: "gemini-3.1-flash-live-preview"
+        )
+        XCTAssertTrue(eqInitial.didMutate)
+        XCTAssertEqual(building.equipmentInventory.last?.hasVFD, false)
+
+        // Second pass on same tag upgrades hasVFD when "true" string arrives
+        let eqUpgrade = LiveLadderToolRouter.execute(
+            call: FunctionCallPart(
+                name: "log_equipment",
+                args: [
+                    "tag_name": .string("ahu-4"),
+                    "category": .string("rooftop_unit"),
+                    "has_vfd": .string("true"),
+                ],
+                id: "str-eq-2"
+            ),
+            building: &building,
+            defaultRoom: "Roof",
+            walkTimestamp: "01:05",
+            modelName: "gemini-3.1-flash-live-preview"
+        )
+        XCTAssertTrue(eqUpgrade.didMutate)
+        XCTAssertEqual(building.equipmentInventory.last?.hasVFD, true)
+
+        let waterStringCall = LiveLadderToolRouter.execute(
+            call: FunctionCallPart(
+                name: "log_water_fixture",
+                args: [
+                    "kind": .string("urinal"),
+                    "quantity": .string("4"),
+                    "flow_rate_value": .string("0.5"),
+                    "leak_observed": .string("yes"),
+                ],
+                id: "str-water-1"
+            ),
+            building: &building,
+            defaultRoom: "Restroom 1A",
+            walkTimestamp: "01:10",
+            modelName: "gemini-3.1-flash-live-preview"
+        )
+        XCTAssertTrue(waterStringCall.didMutate)
+        XCTAssertEqual(building.waterFixtures.last?.quantity, 4)
+        XCTAssertEqual(building.waterFixtures.last?.leakObserved, true)
+
+        let energyFilter = LiveLadderToolRouter.execute(
+            call: FunctionCallPart(
+                name: "get_remaining_site_checks",
+                args: ["track_filter": .string("ENERGY")],
+                id: "str-checks-1"
+            ),
+            building: &building,
+            defaultRoom: "Roof",
+            walkTimestamp: "01:12",
+            modelName: "gemini-3.1-flash-live-preview"
+        )
+        XCTAssertFalse(energyFilter.didMutate)
+
+        let unknownCall = LiveLadderToolRouter.execute(
+            call: FunctionCallPart(name: "nonexistent_tool", args: [:], id: "unk-1"),
+            building: &building,
+            defaultRoom: "Roof",
+            walkTimestamp: "01:15",
+            modelName: "gemini-3.1-flash-live-preview"
+        )
+        XCTAssertFalse(unknownCall.didMutate)
+        XCTAssertEqual(unknownCall.response.functionId, "unk-1")
+    }
+
+    func testTranscriptChunkAccumulationAndTurnResets() {
+        var transcript = LiveLadderSessionService.appendTranscriptChunk(
+            existing: "",
+            chunk: "Logged Carrier",
+            shouldReset: false
+        )
+        transcript = LiveLadderSessionService.appendTranscriptChunk(
+            existing: transcript,
+            chunk: "RTU-3.",
+            shouldReset: false
+        )
+        XCTAssertEqual(transcript, "Logged Carrier RTU-3.")
+
+        let nextTurn = LiveLadderSessionService.appendTranscriptChunk(
+            existing: transcript,
+            chunk: "Next zone?",
+            shouldReset: true
+        )
+        XCTAssertEqual(nextTurn, "Next zone?")
+    }
 }
