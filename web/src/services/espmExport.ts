@@ -1,3 +1,8 @@
+/**
+ * Generates EPA Portfolio Manager (ESPM) property CSV and per-meter TSV clipboard exports
+ * with spreadsheet formula-injection neutralization and excluded sewer/fire filtering.
+ */
+
 import type { EBEWEBuilding } from '../types/ebewe';
 
 function neutralizeFormulaPrefix(s: string): string {

@@ -1,3 +1,8 @@
+/**
+ * Hybrid AI service for Chrome /judge using Firebase AI Logic (GoogleAIBackend, limited-use
+ * App Check tokens, InferenceMode.PREFER_ON_DEVICE, and automatic gemini-4-hydrogen fallback).
+ */
+
 import {
   getAI,
   getGenerativeModel,

@@ -1,3 +1,8 @@
+/**
+ * Firebase Web SDK bootstrap for the Wattwalk /judge filing desk: ReCaptchaEnterpriseProvider
+ * App Check, persistent Firestore cache, anonymous auth, and Remote Config model lookup.
+ */
+
 import { getApp, getApps, initializeApp, type FirebaseApp } from 'firebase/app';
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
 import { getAuth, signInAnonymously, type Auth } from 'firebase/auth';

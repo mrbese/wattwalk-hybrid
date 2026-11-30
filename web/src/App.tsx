@@ -1,3 +1,8 @@
+/**
+ * Wattwalk LA EBEWE Chrome /judge filing desk: live Firestore dossier sync, hybrid Chrome
+ * Gemini Nano + cloud executive brief/nameplate audit, privacy ledger, and ESPM 3-gate export.
+ */
+
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { IMMUTABLE_DEMO_BUILDING, IMMUTABLE_DEMO_RECEIPTS } from './data/demoBuilding';
@@ -51,7 +56,7 @@ function ArchitecturalMaquette({
   const uid = useId().replace(/:/g, '');
   const isDark = theme === 'dark';
 
-  // Judge-audited lifted basalt faces in Dark Mode so walls never sink into #1B1A18 surface
+  // Elevated basalt faces in dark mode so isometric walls remain legible over #1B1A18
   const topHi = isDark ? '#555149' : '#FFFFFF';
   const topMid = isDark ? '#413E38' : '#F5F2EA';
   const leftWall = isDark ? '#34322D' : '#E5DFD2';
@@ -1060,7 +1065,7 @@ export default function App() {
             </div>
           </div>
 
-          {/* 1. Chrome Hybrid AI Executive Brief (Single Montana EMC2050 Copper Hero CTA) */}
+          {/* 1. Chrome Hybrid AI Executive Brief */}
           <div className="ww-card ww-fade-up rounded-3xl p-6">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="min-w-0">
@@ -1202,7 +1207,7 @@ export default function App() {
             )}
           </div>
 
-          {/* 2. Synced On-Device Meter Plate Scans (WW-A6 Fix: Previously Dropped!) */}
+          {/* 2. Synced On-Device Meter Plate Scans */}
           <div className="ww-card ww-fade-up rounded-3xl p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -1383,7 +1388,7 @@ export default function App() {
             )}
           </div>
 
-          {/* 4. Synced DQC AI Remediation Plan (WW-A6 Fix: Previously Dropped!) */}
+          {/* 4. Synced DQC AI Remediation Plan */}
           {activeBuilding.dqcAIRemediation && (
             <div className="ww-card ww-fade-up rounded-3xl p-6">
               <div className="flex flex-wrap items-center justify-between gap-4">
@@ -1723,7 +1728,7 @@ export default function App() {
             );
           })()}
 
-          {/* 5. Sovereign Hardware Privacy Audit Ledger (Achromatic Enclave, Zero Purple) */}
+          {/* 5. Sovereign Hardware Privacy Audit Ledger */}
           <div
             className="ww-card ww-fade-up rounded-3xl p-6"
             style={{ borderColor: 'var(--hairline-strong)' }}
@@ -2003,6 +2008,230 @@ export default function App() {
           </div>
         </section>
       </main>
+
+      {/* Governance, Architecture & Open-Source About Footer */}
+      <footer
+        id="governance-about"
+        aria-label="Governance, Architecture and Open-Source About"
+        className="mx-auto max-w-7xl px-6 pb-10"
+      >
+        <div
+          className="ww-card ww-fade-up rounded-3xl p-6"
+          style={{ borderColor: 'var(--hairline-strong)' }}
+        >
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <span
+                className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em]"
+                style={{ color: 'var(--copper-ink)' }}
+              >
+                GOVERNANCE · ARCHITECTURE · OPEN SOURCE
+              </span>
+              <h2 className="font-serif-display mt-1 text-xl font-medium">
+                Governance, Architecture &amp; Open-Source About
+              </h2>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="ww-sovereign-seal font-mono text-[11px] font-semibold">
+                GNU AGPL-3.0
+              </span>
+              <span
+                className="rounded-full px-3 py-1 font-mono text-[11px] font-semibold"
+                style={{ backgroundColor: 'var(--patina-soft)', color: 'var(--patina)' }}
+              >
+                35/35 XCTESTS · E2E VERIFIED
+              </span>
+            </div>
+          </div>
+
+          <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="ww-subpanel rounded-2xl p-4">
+              <div className="flex items-center gap-2">
+                <span
+                  className="h-2 w-2 shrink-0 rounded-full"
+                  style={{ backgroundColor: 'var(--patina)' }}
+                />
+                <span
+                  className="font-mono text-[11px] font-semibold uppercase tracking-wider"
+                  style={{ color: 'var(--patina)' }}
+                >
+                  Security &amp; App Check
+                </span>
+              </div>
+              <p className="mt-2 break-words text-xs leading-relaxed" style={{ color: 'var(--ink-2)' }}>
+                <code className="font-mono text-[11px]" style={{ color: 'var(--ink)' }}>
+                  ReCaptchaEnterpriseProvider
+                </code>{' '}
+                (Web) +{' '}
+                <code className="font-mono text-[11px]" style={{ color: 'var(--ink)' }}>
+                  AppAttest
+                </code>{' '}
+                (iOS) +{' '}
+                <code className="font-mono text-[11px]" style={{ color: 'var(--ink)' }}>
+                  useLimitedUseAppCheckTokens: true
+                </code>{' '}
+                + App-Check Gen 2 Solar Cloud Function (
+                <code className="font-mono text-[11px]" style={{ color: 'var(--ink)' }}>
+                  consume: true
+                </code>
+                ).
+              </p>
+            </div>
+
+            <div className="ww-subpanel rounded-2xl p-4">
+              <div className="flex items-center gap-2">
+                <span
+                  className="h-2 w-2 shrink-0 rounded-full"
+                  style={{ backgroundColor: 'var(--silver)' }}
+                />
+                <span
+                  className="font-mono text-[11px] font-semibold uppercase tracking-wider"
+                  style={{ color: 'var(--silver)' }}
+                >
+                  Hybrid AI Resilience
+                </span>
+              </div>
+              <p className="mt-2 break-words text-xs leading-relaxed" style={{ color: 'var(--ink-2)' }}>
+                Apple{' '}
+                <code className="font-mono text-[11px]" style={{ color: 'var(--ink)' }}>
+                  SystemLanguageModel.default
+                </code>{' '}
+                (iOS) + Chrome Gemini Nano (Web) + Remote Config (
+                <code className="font-mono text-[11px]" style={{ color: 'var(--ink)' }}>
+                  gemini-4-neon
+                </code>{' '}
+                with automatic free-tier{' '}
+                <code className="font-mono text-[11px]" style={{ color: 'var(--ink)' }}>
+                  gemini-4-hydrogen
+                </code>{' '}
+                fallback).
+              </p>
+            </div>
+
+            <div className="ww-subpanel rounded-2xl p-4">
+              <div className="flex items-center gap-2">
+                <span
+                  className="h-2 w-2 shrink-0 rounded-full"
+                  style={{ backgroundColor: 'var(--enclave)' }}
+                />
+                <span
+                  className="font-mono text-[11px] font-semibold uppercase tracking-wider"
+                  style={{ color: 'var(--enclave)' }}
+                >
+                  Strict Privacy Boundary
+                </span>
+              </div>
+              <p className="mt-2 break-words text-xs leading-relaxed" style={{ color: 'var(--ink-2)' }}>
+                <code className="font-mono text-[11px]" style={{ color: 'var(--ink)' }}>
+                  ONLY_ON_DEVICE
+                </code>{' '}
+                <code className="font-mono text-[11px]" style={{ color: 'var(--ink)' }}>
+                  PrivacyRedactor.swift
+                </code>{' '}
+                (0B Raw PII to Cloud, zero Firebase imports), backed by append-only Firestore{' '}
+                <code className="font-mono text-[11px]" style={{ color: 'var(--ink)' }}>
+                  privacyReceipts
+                </code>{' '}
+                rules.
+              </p>
+            </div>
+
+            <div className="ww-subpanel rounded-2xl p-4">
+              <div className="flex items-center gap-2">
+                <span
+                  className="h-2 w-2 shrink-0 rounded-full"
+                  style={{ backgroundColor: 'var(--copper-ink)' }}
+                />
+                <span
+                  className="font-mono text-[11px] font-semibold uppercase tracking-wider"
+                  style={{ color: 'var(--copper-ink)' }}
+                >
+                  Verification &amp; Open Source
+                </span>
+              </div>
+              <p className="mt-2 break-words text-xs leading-relaxed" style={{ color: 'var(--ink-2)' }}>
+                <span className="font-mono font-semibold" style={{ color: 'var(--ink)' }}>
+                  35/35
+                </span>{' '}
+                XCTests + Physical iPhone E2E. Pre-existing LA EBEWE regulatory reference specs
+                disclosed; iOS 27 hybrid app, Gen 2 function, and Chrome /judge desk built Nov
+                11-30, 2026.
+              </p>
+            </div>
+          </div>
+
+          <div className="ww-perforated mt-5 flex flex-wrap items-center justify-between gap-3 pt-4">
+            <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] font-semibold">
+              <a
+                href="https://github.com/mrbese/wattwalk-hybrid"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 transition hover:-translate-y-0.5"
+                style={{
+                  borderColor: 'var(--hairline-strong)',
+                  backgroundColor: 'var(--surface-2)',
+                  color: 'var(--ink)',
+                }}
+              >
+                <span>Public GitHub</span>
+                <span aria-hidden="true" style={{ color: 'var(--copper-ink)' }}>
+                  ↗
+                </span>
+              </a>
+              <a
+                href="https://testflight.apple.com/join/gKQfgFSs"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 transition hover:-translate-y-0.5"
+                style={{
+                  borderColor: 'var(--hairline-strong)',
+                  backgroundColor: 'var(--surface-2)',
+                  color: 'var(--ink)',
+                }}
+              >
+                <span>TestFlight (iOS)</span>
+                <span aria-hidden="true" style={{ color: 'var(--copper-ink)' }}>
+                  ↗
+                </span>
+              </a>
+              <a
+                href="https://wattwalk-judge.web.app"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 transition hover:-translate-y-0.5"
+                style={{
+                  borderColor: 'var(--hairline-strong)',
+                  backgroundColor: 'var(--surface-2)',
+                  color: 'var(--ink)',
+                }}
+              >
+                <span>Firebase Mirror</span>
+                <span aria-hidden="true" style={{ color: 'var(--copper-ink)' }}>
+                  ↗
+                </span>
+              </a>
+              <a
+                href="https://github.com/mrbese/wattwalk-hybrid/blob/main/LICENSE"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 transition hover:-translate-y-0.5"
+                style={{
+                  borderColor: 'var(--copper-ink)',
+                  backgroundColor: 'var(--copper-soft)',
+                  color: 'var(--copper-ink)',
+                }}
+              >
+                <span>LICENSE</span>
+                <span aria-hidden="true">↗</span>
+              </a>
+            </div>
+
+            <div className="font-mono text-[11px] font-semibold" style={{ color: 'var(--ink-2)' }}>
+              GNU AGPL-3.0 (LICENSE) · Copyright 2026 Omer Bese
+            </div>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }

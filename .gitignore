@@ -20,6 +20,8 @@ web/dist/
 *.tsbuildinfo
 functions/node_modules/
 .firebase/
+.wrangler/
+web/.wrangler/
 *.docx
 
 # Xcode

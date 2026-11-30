@@ -1,3 +1,8 @@
+/**
+ * Shared TypeScript schema for LA EBEWE Phase I/II buildings, hybrid AI inference telemetry,
+ * append-only 0B PII privacy receipts, spatial zones, ASHRAE 211 ECMs, and rooftop solar data.
+ */
+
 export type EBEWERoutingMode =
   | 'ONLY_ON_DEVICE'
   | 'PREFER_ON_DEVICE'
