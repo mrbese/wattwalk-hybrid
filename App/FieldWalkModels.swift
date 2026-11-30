@@ -280,8 +280,70 @@ struct SolarRooftopAssessment: Codable, Equatable, Sendable {
     var annualCarbonOffsetMTCO2e: Double
     var siteContextSummary: String
     var mapsCitationsCount: Int
+    var mapsPlaceTitles: [String] = []
+    var mapsPlaceURLs: [String] = []
     var sourceLabel: String
     var telemetry: InferenceTelemetry
+
+    enum CodingKeys: String, CodingKey {
+        case assessedAt, roofGroundAreaSqFt, estimatedStories, cbcImpliedFootprintSqFt
+        case usableSolarAreaSqFt, maxPanelCount, systemCapacityKWdc, annualEnergyAcKWh
+        case annualCarbonOffsetMTCO2e, siteContextSummary, mapsCitationsCount
+        case mapsPlaceTitles, mapsPlaceURLs, sourceLabel, telemetry
+    }
+
+    init(
+        assessedAt: Date = Date(),
+        roofGroundAreaSqFt: Int,
+        estimatedStories: Int,
+        cbcImpliedFootprintSqFt: Int,
+        usableSolarAreaSqFt: Int,
+        maxPanelCount: Int,
+        systemCapacityKWdc: Double,
+        annualEnergyAcKWh: Double,
+        annualCarbonOffsetMTCO2e: Double,
+        siteContextSummary: String,
+        mapsCitationsCount: Int,
+        mapsPlaceTitles: [String] = [],
+        mapsPlaceURLs: [String] = [],
+        sourceLabel: String,
+        telemetry: InferenceTelemetry
+    ) {
+        self.assessedAt = assessedAt
+        self.roofGroundAreaSqFt = roofGroundAreaSqFt
+        self.estimatedStories = estimatedStories
+        self.cbcImpliedFootprintSqFt = cbcImpliedFootprintSqFt
+        self.usableSolarAreaSqFt = usableSolarAreaSqFt
+        self.maxPanelCount = maxPanelCount
+        self.systemCapacityKWdc = systemCapacityKWdc
+        self.annualEnergyAcKWh = annualEnergyAcKWh
+        self.annualCarbonOffsetMTCO2e = annualCarbonOffsetMTCO2e
+        self.siteContextSummary = siteContextSummary
+        self.mapsCitationsCount = mapsCitationsCount
+        self.mapsPlaceTitles = mapsPlaceTitles
+        self.mapsPlaceURLs = mapsPlaceURLs
+        self.sourceLabel = sourceLabel
+        self.telemetry = telemetry
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        assessedAt = try c.decodeIfPresent(Date.self, forKey: .assessedAt) ?? Date()
+        roofGroundAreaSqFt = try c.decode(Int.self, forKey: .roofGroundAreaSqFt)
+        estimatedStories = try c.decode(Int.self, forKey: .estimatedStories)
+        cbcImpliedFootprintSqFt = try c.decode(Int.self, forKey: .cbcImpliedFootprintSqFt)
+        usableSolarAreaSqFt = try c.decode(Int.self, forKey: .usableSolarAreaSqFt)
+        maxPanelCount = try c.decode(Int.self, forKey: .maxPanelCount)
+        systemCapacityKWdc = try c.decode(Double.self, forKey: .systemCapacityKWdc)
+        annualEnergyAcKWh = try c.decode(Double.self, forKey: .annualEnergyAcKWh)
+        annualCarbonOffsetMTCO2e = try c.decode(Double.self, forKey: .annualCarbonOffsetMTCO2e)
+        siteContextSummary = try c.decode(String.self, forKey: .siteContextSummary)
+        mapsCitationsCount = try c.decodeIfPresent(Int.self, forKey: .mapsCitationsCount) ?? 0
+        mapsPlaceTitles = try c.decodeIfPresent([String].self, forKey: .mapsPlaceTitles) ?? []
+        mapsPlaceURLs = try c.decodeIfPresent([String].self, forKey: .mapsPlaceURLs) ?? []
+        sourceLabel = try c.decode(String.self, forKey: .sourceLabel)
+        telemetry = try c.decode(InferenceTelemetry.self, forKey: .telemetry)
+    }
 }
 
 enum CALicenseType: String, Codable, CaseIterable, Equatable, Sendable {

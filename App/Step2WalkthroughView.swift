@@ -376,10 +376,14 @@ struct Step2WalkthroughView: View {
                     WWHaptics.light()
                     Task {
                         isExtractingUseDetails = true
+                        let trimmedNote = walkthroughNote.trimmingCharacters(in: .whitespacesAndNewlines)
+                        let useSampleLobbyPhoto = trimmedNote.isEmpty
                         await store.extractUseDetails(
                             buildingID: building.id,
-                            note: walkthroughNote.isEmpty ? "Lobby hours Mon-Fri 7am-8pm, Sat 8am-1pm (70 hrs/wk)" : walkthroughNote,
-                            lobbyPhotoData: DemoFixtures.makeLobbyHoursSignJPEG()
+                            note: useSampleLobbyPhoto
+                                ? "Lobby hours Mon-Fri 7am-8pm, Sat 8am-1pm (70 hrs/wk)"
+                                : trimmedNote,
+                            lobbyPhotoData: useSampleLobbyPhoto ? DemoFixtures.makeLobbyHoursSignJPEG() : nil
                         )
                         isExtractingUseDetails = false
                     }

@@ -1684,6 +1684,35 @@ export default function App() {
                           <p className="text-[11px]" style={{ color: 'var(--ink-2)' }}>
                             {activeBuilding.solarAssessment.siteContextSummary}
                           </p>
+                          {activeBuilding.solarAssessment.mapsPlaceURLs &&
+                            activeBuilding.solarAssessment.mapsPlaceURLs.length > 0 && (
+                              <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                                <span className="font-mono text-[10px]" style={{ color: 'var(--ink-3)' }}>
+                                  SOURCES FROM GOOGLE MAPS:
+                                </span>
+                                {activeBuilding.solarAssessment.mapsPlaceURLs.map((rawUrl, i) => {
+                                  if (!/^https?:\/\//i.test(rawUrl)) return null;
+                                  const label =
+                                    activeBuilding.solarAssessment?.mapsPlaceTitles?.[i] ??
+                                    activeBuilding.address;
+                                  return (
+                                    <a
+                                      key={rawUrl}
+                                      href={rawUrl}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="rounded-full px-2.5 py-0.5 font-mono text-[10px] font-semibold"
+                                      style={{
+                                        backgroundColor: 'var(--patina-soft)',
+                                        color: 'var(--patina)',
+                                      }}
+                                    >
+                                      {label} (Google Maps) ↗
+                                    </a>
+                                  );
+                                })}
+                              </div>
+                            )}
                         </div>
                       ) : (
                         <p style={{ color: 'var(--ink-2)' }}>Run Screen Rooftop Solar in iOS Step 1 to sync satellite PV sizing.</p>

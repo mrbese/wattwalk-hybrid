@@ -54,6 +54,7 @@ enum CloudComplianceService {
     struct EquipmentRebateLookupResult: Sendable {
         let summary: String
         let sources: [WebSourceCitation]
+        let searchEntryPointHTML: String?
         let telemetry: InferenceTelemetry
     }
 
@@ -402,29 +403,56 @@ enum CloudComplianceService {
         let systemInstruction = ModelContent(role: "system", parts: [TextPart(instructions)])
         let promptText = "Extract all Service Account meter billing rows from \(filename) matching the JSON schema."
 
-        let pdfPart: any Part
-        let useAgentPlatform: Bool
+        var pdfPart: any Part
+        var useAgentPlatform: Bool
         if pdfData.count <= inlineLimitBytes {
             pdfPart = InlineDataPart(data: pdfData, mimeType: "application/pdf")
             useAgentPlatform = false
         } else {
-            let uid = await ensureSignedInUID()
-            let ref = Storage.storage().reference(withPath: "bills/\(uid)/\(UUID().uuidString).pdf")
-            let metadata = StorageMetadata()
-            metadata.contentType = "application/pdf"
-            _ = try await ref.putDataAsync(pdfData, metadata: metadata)
-            pdfPart = FileDataPart(uri: "gs://\(ref.bucket)/\(ref.fullPath)", mimeType: "application/pdf")
-            useAgentPlatform = true
+            do {
+                let uid = await ensureSignedInUID()
+                let ref = Storage.storage().reference(withPath: "bills/\(uid)/\(UUID().uuidString).pdf")
+                let metadata = StorageMetadata()
+                metadata.contentType = "application/pdf"
+                _ = try await ref.putDataAsync(pdfData, metadata: metadata)
+                pdfPart = FileDataPart(uri: "gs://\(ref.bucket)/\(ref.fullPath)", mimeType: "application/pdf")
+                useAgentPlatform = true
+            } catch {
+                logger.info("Storage upload for large PDF failed, retrying inline via googleAI: \(error.localizedDescription, privacy: .public)")
+                pdfPart = InlineDataPart(data: pdfData, mimeType: "application/pdf")
+                useAgentPlatform = false
+            }
         }
 
-        let (response, modelUsed) = try await withModelFallback { candidate in
-            let ai = useAgentPlatform ? agentPlatformAI : firebaseAI
-            let model = ai.generativeModel(
-                modelName: candidate,
-                generationConfig: config,
-                systemInstruction: systemInstruction
-            )
-            return try await model.generateContent([ModelContent(role: "user", parts: [TextPart(promptText), pdfPart])])
+        let response: GenerateContentResponse
+        let modelUsed: String
+        do {
+            let result = try await withModelFallback { candidate in
+                let ai = useAgentPlatform ? agentPlatformAI : firebaseAI
+                let model = ai.generativeModel(
+                    modelName: candidate,
+                    generationConfig: config,
+                    systemInstruction: systemInstruction
+                )
+                return try await model.generateContent([ModelContent(role: "user", parts: [TextPart(promptText), pdfPart])])
+            }
+            response = result.result
+            modelUsed = result.modelUsed
+        } catch {
+            guard useAgentPlatform, pdfData.count <= 19 * 1024 * 1024 else { throw error }
+            logger.info("AgentPlatform PDF parse failed, falling back to inline googleAI: \(error.localizedDescription, privacy: .public)")
+            useAgentPlatform = false
+            let inlinePart = InlineDataPart(data: pdfData, mimeType: "application/pdf")
+            let result = try await withModelFallback { candidate in
+                let model = firebaseAI.generativeModel(
+                    modelName: candidate,
+                    generationConfig: config,
+                    systemInstruction: systemInstruction
+                )
+                return try await model.generateContent([ModelContent(role: "user", parts: [TextPart(promptText), inlinePart])])
+            }
+            response = result.result
+            modelUsed = result.modelUsed
         }
         guard let text = response.text, let data = text.data(using: .utf8) else {
             throw HybridAIError.invalidCloudResponse
@@ -799,7 +827,9 @@ enum CloudComplianceService {
         }
 
         let summary = response.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "No grounded spec/rebate summary returned."
-        let chunks = response.candidates.first?.groundingMetadata?.groundingChunks ?? []
+        let metadata = response.candidates.first?.groundingMetadata
+        let chunks = metadata?.groundingChunks ?? []
+        let searchEntryPointHTML = metadata?.searchEntryPoint?.renderedContent
         let sources: [WebSourceCitation] = chunks.compactMap { chunk in
             guard let web = chunk.web else { return nil }
             return WebSourceCitation(
@@ -819,7 +849,12 @@ enum CloudComplianceService {
             fallbackReason: "Grounded via Google Search (\(sources.count) live citation\(sources.count == 1 ? "" : "s")).",
             upgradedFromLocal: false
         )
-        return EquipmentRebateLookupResult(summary: summary, sources: sources, telemetry: telemetry)
+        return EquipmentRebateLookupResult(
+            summary: summary,
+            sources: sources,
+            searchEntryPointHTML: searchEntryPointHTML,
+            telemetry: telemetry
+        )
     }
 
     // MARK: - 7. ASHRAE Standard 211 ECM & Guideline 0.2 RCx Financial Synthesizer (High Thinking)

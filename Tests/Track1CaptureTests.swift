@@ -90,4 +90,29 @@ final class Track1CaptureTests: XCTestCase {
         let flaggedAfter = BeforeYouLeaveEvaluator.evaluate(building: building).first { $0.id == "arcx-flags" }
         XCTAssertEqual(flaggedAfter?.isCovered, true)
     }
+
+    @MainActor
+    func testForcedCloudFallbackKeepsClearPlateQueuedWithErrorReason() {
+        let clearOCR = "TAG: CH-2 TRANE MODEL: CVHE-150 SERIAL: L24K08912 150 TONS 460V VFD"
+
+        let failedUpgrade = HybridAI.heuristicEquipmentFromOCR(
+            ocr: clearOCR,
+            roomOrZone: "Mechanical Room B1",
+            walkTimestamp: "00:22",
+            isOnline: true,
+            cloudAttemptError: "Cloud upgrade failed: quota exceeded",
+            forceQueueOnFallback: true
+        )
+        XCTAssertEqual(failedUpgrade.item.captureStatus, .queuedForCloud)
+        XCTAssertEqual(failedUpgrade.item.telemetry.fallbackReason, "Cloud upgrade failed: quota exceeded")
+
+        let forcedQueueWithoutError = HybridAI.heuristicEquipmentFromOCR(
+            ocr: clearOCR,
+            roomOrZone: "Mechanical Room B1",
+            walkTimestamp: "00:23",
+            isOnline: true,
+            forceQueueOnFallback: true
+        )
+        XCTAssertEqual(forcedQueueWithoutError.item.captureStatus, .queuedForCloud)
+    }
 }

@@ -113,6 +113,10 @@ enum SolarScreeningService {
                     let response = try await model.generateContent(Prompts.solarScreeningPrompt(building: building))
                     let summary = response.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
                     let mapChunks = (response.candidates.first?.groundingMetadata?.groundingChunks ?? []).compactMap(\.maps)
+                    let linkedPlaces = mapChunks.compactMap { chunk -> (title: String, url: String)? in
+                        guard let urlStr = chunk.url?.absoluteString else { return nil }
+                        return (chunk.title ?? building.address, urlStr)
+                    }
                     if !summary.isEmpty {
                         return SolarRooftopAssessment(
                             assessedAt: Date(),
@@ -126,6 +130,8 @@ enum SolarScreeningService {
                             annualCarbonOffsetMTCO2e: baseline.co2MT,
                             siteContextSummary: summary,
                             mapsCitationsCount: mapChunks.count,
+                            mapsPlaceTitles: linkedPlaces.map(\.title),
+                            mapsPlaceURLs: linkedPlaces.map(\.url),
                             sourceLabel: "Google Maps Grounding + LA NREL PV",
                             telemetry: InferenceTelemetry(
                                 taskName: "Rooftop Solar Screening",

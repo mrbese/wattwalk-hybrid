@@ -19,21 +19,22 @@ Wattwalk is a native iOS 27 field compliance app (paired with a thin Chrome `/ju
 | File & Line | Platform | API & Mode | Purpose |
 | --- | --- | --- | --- |
 | [`App/HybridAI.swift#L17`](App/HybridAI.swift#L17) | iOS 27 | `FirebaseAI.firebaseAI(backend: .googleAI(), useLimitedUseAppCheckTokens: true)` | App Check replay-protected Firebase AI Logic client |
-| [`App/HybridAI.swift#L365`](App/HybridAI.swift#L365) | iOS 27 | `firebaseAI.generativeModel` (`cloudScanMeterPlate`) | Cloud vision escalation & Wi-Fi upgrade for meter plates (`PREFER_ON_DEVICE`) |
-| [`App/HybridAI.swift#L478`](App/HybridAI.swift#L478) | iOS 27 | `firebaseAI.geminiLanguageModel(name:)` inside `LanguageModelSession` | Cloud fallback for lobby hours & Property Use Details (`PREFER_ON_DEVICE`) |
-| [`App/HybridAI.swift#L773`](App/HybridAI.swift#L773) | iOS 27 | `firebaseAI.generativeModel` (`cloudScanEquipmentPlate`) | Cloud escalation & Wi-Fi upgrade for glared/obscured chiller & RTU nameplates (`PREFER_ON_DEVICE`) |
+| [`App/HybridAI.swift#L366`](App/HybridAI.swift#L366) | iOS 27 | `firebaseAI.generativeModel` (`cloudScanMeterPlate`) | Cloud vision escalation & Wi-Fi upgrade for meter plates (`PREFER_ON_DEVICE`, `gemini-4-neon` with `gemini-4-hydrogen` fallback) |
+| [`App/HybridAI.swift#L479`](App/HybridAI.swift#L479) | iOS 27 | `firebaseAI.geminiLanguageModel(name:)` inside `LanguageModelSession` | Cloud fallback for lobby hours & Property Use Details (`PREFER_ON_DEVICE`) |
+| [`App/HybridAI.swift#L778`](App/HybridAI.swift#L778) | iOS 27 | `firebaseAI.generativeModel` (`cloudScanEquipmentPlate`) | Cloud escalation & Wi-Fi upgrade for glared/obscured chiller & RTU nameplates (`PREFER_ON_DEVICE`) |
 | [`App/HybridFieldTools.swift#L273`](App/HybridFieldTools.swift#L273) | iOS 27 | `firebaseAI.geminiLanguageModel(name:)` inside `LanguageModelSession(model:tools:)` | Hybrid Field Copilot sharing 3 `FoundationModels.Tool` implementations across on-device & cloud Gemini |
 | [`App/LiveLadderSessionService.swift#L125`](App/LiveLadderSessionService.swift#L125) | iOS 27 | `ai.liveModel(modelName:)` (`LiveSession`) | Live Ladder Mode: 16 kHz PCM audio, 1 fps camera frames, and 4 live audit function calls |
-| [`App/SolarScreeningService.swift#L104-L110`](App/SolarScreeningService.swift#L104-L110) | iOS 27 | Cloud Function + `ai.generativeModel(..., tools: [.googleMaps()])` + offline math | 3-tier rooftop solar screening producing ASHRAE `ECM-PV` |
-| [`App/CloudComplianceService.swift#L235-L287`](App/CloudComplianceService.swift#L235-L287) | iOS 27 | `agentPlatformAI` / `firebaseAI.generativeModel` | Walkthrough video + meter & nameplate snapshot Cross-Check (`ONLY_IN_CLOUD`) |
-| [`App/CloudComplianceService.swift#L422`](App/CloudComplianceService.swift#L422) | iOS 27 | `firebaseAI.generativeModel` | Multi-page LADWP & SoCalGas PDF Service Account extraction (`ONLY_IN_CLOUD`) |
-| [`App/CloudComplianceService.swift#L493`](App/CloudComplianceService.swift#L493) | iOS 27 | `firebaseAI.templateGenerativeModel()` | Server Prompt Template DQC remediation (`prompts/ebewe-espm-dqc-audit-v1.md`) |
-| [`App/CloudComplianceService.swift#L730`](App/CloudComplianceService.swift#L730) | iOS 27 | `firebaseAI.generativeModel(..., tools: [.googleMaps()])` | Maps Grounding site verification (`ONLY_IN_CLOUD`) |
-| [`App/CloudComplianceService.swift#L908`](App/CloudComplianceService.swift#L908) | iOS 27 | `firebaseAI.generativeModel` | ASHRAE Level II ECM synthesis preserving `ECM-PV` (`ONLY_IN_CLOUD`) |
-| [`App/CloudComplianceService.swift#L1013`](App/CloudComplianceService.swift#L1013) | iOS 27 | `firebaseAI.generativeModel` (Code Execution) | Python code execution verification for ASHRAE payback math (`ONLY_IN_CLOUD`) |
-| [`web/src/services/hybridAI.ts#L42`](web/src/services/hybridAI.ts#L42) | Chrome Web | `getAI(app, { backend: new GoogleAIBackend(), useLimitedUseAppCheckTokens: true })` | Shared limited-use App Check client |
-| [`web/src/services/hybridAI.ts#L109`](web/src/services/hybridAI.ts#L109) | Chrome Web | `getGenerativeModel(ai, { mode: InferenceMode })` (`generateExecutiveBrief`) | Streaming Chrome Gemini Nano brief (`PREFER_ON_DEVICE` / `PREFER_IN_CLOUD` / `ONLY_ON_DEVICE`) reading `response.inferenceSource === InferenceSource.ON_DEVICE` |
-| [`web/src/services/hybridAI.ts#L241`](web/src/services/hybridAI.ts#L241) | Chrome Web | `getGenerativeModel(ai, { mode, inCloudParams, onDeviceParams })` | Hybrid chiller nameplate extraction using `responseSchema` (cloud) and `responseConstraint` (on-device Nano) |
+| [`App/SolarScreeningService.swift#L104`](App/SolarScreeningService.swift#L104) | iOS 27 | Cloud Function + `ai.generativeModel(..., tools: [.googleMaps()])` + offline math | 3-tier rooftop solar screening producing ASHRAE `ECM-PV` with Google Maps citations |
+| [`App/CloudComplianceService.swift#L236-L288`](App/CloudComplianceService.swift#L236-L288) | iOS 27 | `agentPlatformAI` / `firebaseAI.generativeModel` | Walkthrough video + meter & nameplate snapshot Cross-Check (`ONLY_IN_CLOUD`) |
+| [`App/CloudComplianceService.swift#L432`](App/CloudComplianceService.swift#L432) | iOS 27 | `firebaseAI.generativeModel` | Multi-page LADWP & SoCalGas PDF Service Account extraction (`ONLY_IN_CLOUD`) |
+| [`App/CloudComplianceService.swift#L521`](App/CloudComplianceService.swift#L521) | iOS 27 | `firebaseAI.templateGenerativeModel()` | Server Prompt Template DQC remediation (`prompts/ebewe-espm-dqc-audit-v1.md`) |
+| [`App/CloudComplianceService.swift#L752`](App/CloudComplianceService.swift#L752) | iOS 27 | `firebaseAI.generativeModel(..., tools: [.googleMaps()])` | Google Maps Grounding site verification (`ONLY_IN_CLOUD`) |
+| [`App/CloudComplianceService.swift#L818`](App/CloudComplianceService.swift#L818) | iOS 27 | `firebaseAI.generativeModel(..., tools: [.googleSearch()])` | Google Search Grounding equipment spec & LADWP/SoCalGas rebate lookup (`ONLY_IN_CLOUD`) |
+| [`App/CloudComplianceService.swift#L943`](App/CloudComplianceService.swift#L943) | iOS 27 | `firebaseAI.generativeModel` | ASHRAE Level II ECM synthesis preserving `ECM-PV` (`ONLY_IN_CLOUD`) |
+| [`App/CloudComplianceService.swift#L1048`](App/CloudComplianceService.swift#L1048) | iOS 27 | `firebaseAI.generativeModel(..., tools: [.codeExecution()])` | Python code execution verification for ASHRAE payback math (`ONLY_IN_CLOUD`) |
+| [`web/src/services/hybridAI.ts#L46`](web/src/services/hybridAI.ts#L46) | Chrome Web | `getAI(app, { backend: new GoogleAIBackend(), useLimitedUseAppCheckTokens: true })` | Shared limited-use App Check client |
+| [`web/src/services/hybridAI.ts#L122`](web/src/services/hybridAI.ts#L122) | Chrome Web | `getGenerativeModel(ai, { mode: InferenceMode })` (`generateExecutiveBrief`) | Streaming Chrome Gemini Nano brief (`PREFER_ON_DEVICE` / `PREFER_IN_CLOUD` / `ONLY_ON_DEVICE`) reading `response.inferenceSource === InferenceSource.ON_DEVICE` with `gemini-4-hydrogen` fallback |
+| [`web/src/services/hybridAI.ts#L259`](web/src/services/hybridAI.ts#L259) | Chrome Web | `getGenerativeModel(ai, { mode, inCloudParams, onDeviceParams })` | Hybrid chiller nameplate extraction using `responseSchema` (cloud) and `responseConstraint` (on-device Nano) |
 
 ### Key Architectural Pattern (Firebase iOS SDK 13.1.1 + Web SDK 13.4.0)
 
@@ -53,12 +54,20 @@ Wattwalk is a native iOS 27 field compliance app (paired with a thin Chrome `/ju
 
 ## Run It
 
-Requirements: Xcode 27.2+, iOS 27.0, [XcodeGen](https://github.com/yonaskolb/XcodeGen), and Node 20+ (for `web/`).
+Requirements: Xcode 27.2+, iOS 27.0, [XcodeGen](https://github.com/yonaskolb/XcodeGen), Node 22+ (for `web/` and `functions/`), and the Firebase CLI (for rules, Remote Config, Hosting, and Functions).
 
-1. Create a Firebase project, enable **Firebase AI Logic (Gemini Developer API)**, **App Check** (App Attest + Debug), **Anonymous Auth**, **Firestore**, **Remote Config**, and **Storage**.
-2. Download your iOS `GoogleService-Info.plist` into `Config/GoogleService-Info.plist` (git-ignored).
-3. Run `xcodegen generate`, open `WattwalkHybrid.xcodeproj`, and run the `Wattwalk` scheme. On first Debug launch, copy the App Check debug token from the Xcode console and register it in Firebase Console -> App Check -> Apps -> Manage debug tokens.
-4. For the web companion, copy `web/.env.example` to `web/.env.local`, fill in your Firebase Web App + reCAPTCHA v3 keys, and run `cd web && npm install && npm run dev`.
+1. Create a Firebase project, enable **Firebase AI Logic (Gemini Developer API)**, **App Check** (App Attest + Debug + reCAPTCHA v3), **Anonymous Auth**, **Firestore**, **Remote Config**, and **Storage**.
+2. Deploy security rules and Remote Config defaults from this repo:
+   `firebase deploy --only firestore:rules,storage,remoteconfig`
+   (Optional: provision the Server Prompt Template in `prompts/ebewe-espm-dqc-audit-v1.md` under Firebase Console -> AI Logic -> Prompt Templates; if skipped, iOS automatically falls back to the identical prompt in `App/Prompts.swift`.)
+3. (Optional, Tier A satellite solar) Configure the Google Maps Solar API secret and deploy the App-Check-protected Cloud Function:
+   `cd functions && npm install && cd ..`
+   `firebase functions:secrets:set GOOGLE_SOLAR_API_KEY`
+   `firebase deploy --only functions`
+   (If skipped, `SolarScreeningService` automatically falls back to Tier B Google Maps Grounding and Tier C offline LA PV math.)
+4. Download your iOS `GoogleService-Info.plist` into `Config/GoogleService-Info.plist` (git-ignored).
+5. Run `xcodegen generate`, open `WattwalkHybrid.xcodeproj`, set your Apple Development Team, and run the `Wattwalk` scheme (or run unit tests via `xcodebuild -project WattwalkHybrid.xcodeproj -scheme Wattwalk -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -only-testing:WattwalkTests test`). On first Debug launch, copy the App Check debug token from the Xcode console and register it in Firebase Console -> App Check -> Apps -> Manage debug tokens.
+6. For the Chrome desktop companion, copy `web/.env.example` to `web/.env.local`, fill in your Firebase Web App + reCAPTCHA v3 site key, and run `cd web && npm install && npm run dev` (or `npm run build && firebase deploy --only hosting`). Both iOS and Web automatically fall back from `gemini-4-neon` to free-tier `gemini-4-hydrogen` if billing is not active on your Firebase project.
 
 ## License
 

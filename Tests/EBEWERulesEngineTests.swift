@@ -164,6 +164,19 @@ final class EBEWERulesEngineTests: XCTestCase {
         XCTAssertFalse(checklistPDF.isEmpty)
     }
 
+    @MainActor
+    func testBenchmarkStorePendingSyncAndDeleteWorkCleanly() {
+        let store = BenchmarkStore(startMonitors: false)
+        let custom = makeValidBaseBuilding()
+        store.buildings = [custom]
+
+        store.syncPendingLocalRecordsToFirestore()
+        XCTAssertEqual(store.buildings.count, 1)
+
+        store.deleteBuildings(at: IndexSet(integer: 0))
+        XCTAssertTrue(store.buildings.isEmpty)
+    }
+
     // MARK: - Helpers
 
     private func makeValidBaseBuilding() -> EBEWEBuilding {

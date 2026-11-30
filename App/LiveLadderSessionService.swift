@@ -220,7 +220,9 @@ final class LiveLadderSessionService {
             Task { await session.close() }
         }
 
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        DispatchQueue.global(qos: .utility).async {
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        }
         if connectionState != .idle {
             connectionState = .idle
         }
@@ -544,7 +546,11 @@ private final class LadderCameraStreamer: NSObject, AVCaptureVideoDataOutputSamp
 
     func start(onSessionReady: @escaping @Sendable (AVCaptureSession?) -> Void) -> AsyncStream<Data> {
         AsyncStream { cont in
-            self.queue.async {
+            self.queue.async { [weak self] in
+                guard let self else {
+                    cont.finish()
+                    return
+                }
                 self.activeGeneration &+= 1
                 let gen = self.activeGeneration
                 cont.onTermination = { [weak self] _ in

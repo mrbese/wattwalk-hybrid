@@ -2,6 +2,7 @@ import PDFKit
 import PhotosUI
 import SwiftUI
 import UIKit
+import WebKit
 
 // MARK: - 1. Step 1 Card: LAMC Phase II Due Date + Proportional Conditioned Area & LiDAR/Gemini Spatial Bar + Maps Grounding
 
@@ -73,6 +74,9 @@ struct PhaseIIDueDateAndSpatialBarCard: View {
                                 .foregroundStyle(WWTheme.inkPrimary)
                                 .fixedSize(horizontal: false, vertical: true)
                             if !mapsResult.places.isEmpty {
+                                Text("SOURCES FROM GOOGLE MAPS")
+                                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                    .foregroundStyle(WWTheme.inkTertiary)
                                 ScrollView(.horizontal, showsIndicators: false) {
                                     HStack(spacing: 6) {
                                         ForEach(mapsResult.places) { place in
@@ -81,7 +85,7 @@ struct PhaseIIDueDateAndSpatialBarCard: View {
                                                     HStack(spacing: 4) {
                                                         Image(systemName: "mappin.and.ellipse")
                                                             .font(.system(size: 10.5))
-                                                        Text(place.title)
+                                                        Text("\(place.title) (Google Maps)")
                                                             .font(.system(size: 11, weight: .semibold, design: .monospaced))
                                                             .lineLimit(1)
                                                         Image(systemName: "arrow.up.right")
@@ -324,11 +328,43 @@ struct PhaseIIDueDateAndSpatialBarCard: View {
                             .foregroundStyle(WWTheme.inkSecondary)
                             .fixedSize(horizontal: false, vertical: true)
 
+                        if !solar.mapsPlaceURLs.isEmpty {
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text("SOURCES FROM GOOGLE MAPS")
+                                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                                    .foregroundStyle(WWTheme.inkTertiary)
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    HStack(spacing: 6) {
+                                        ForEach(Array(zip(solar.mapsPlaceTitles, solar.mapsPlaceURLs).enumerated()), id: \.offset) { _, pair in
+                                            if let url = URL(string: pair.1) {
+                                                Link(destination: url) {
+                                                    HStack(spacing: 4) {
+                                                        Image(systemName: "mappin.and.ellipse")
+                                                            .font(.system(size: 10))
+                                                        Text("\(pair.0) (Google Maps)")
+                                                            .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                                                            .lineLimit(1)
+                                                        Image(systemName: "arrow.up.right")
+                                                            .font(.system(size: 9))
+                                                    }
+                                                    .padding(.horizontal, 9)
+                                                    .padding(.vertical, 5)
+                                                    .background(WWTheme.patina.opacity(0.12), in: Capsule())
+                                                    .foregroundStyle(WWTheme.patina)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
                         Button {
                             WWHaptics.success()
-                            SolarScreeningService.upsertSolarMeasure(into: &building, assessment: solar)
+                            store.applyBuildingDelta(buildingID: building.id) { current in
+                                SolarScreeningService.upsertSolarMeasure(into: &current, assessment: solar)
+                            }
                             addedSolarPV = true
-                            store.updateBuilding(building)
                         } label: {
                             HStack(spacing: 6) {
                                 Image(systemName: (addedSolarPV || building.ashraeMeasures.contains(where: { $0.code == "ECM-PV" })) ? "checkmark.circle.fill" : "plus.circle.fill")
@@ -350,21 +386,23 @@ struct PhaseIIDueDateAndSpatialBarCard: View {
         }
         .sheet(isPresented: $showLiDARSheet) {
             LiDARRoomScanSheet(defaultZoneName: "Scanned Office Zone") { newZone in
-                building.spatialZones.append(newZone)
-                let updated = RoomPlanSpatialService.summarize(building: building)
-                building.useDetails.percentHeated = updated.percentHeated
-                building.useDetails.percentCooled = updated.percentCooled
-                store.updateBuilding(building)
+                store.applyBuildingDelta(buildingID: building.id) { current in
+                    current.spatialZones.append(newZone)
+                    let updated = RoomPlanSpatialService.summarize(building: current)
+                    current.useDetails.percentHeated = updated.percentHeated
+                    current.useDetails.percentCooled = updated.percentCooled
+                }
             }
         }
     }
 
     private func deleteSpatialZone(_ id: UUID) {
-        building.spatialZones.removeAll { $0.id == id }
-        let updated = RoomPlanSpatialService.summarize(building: building)
-        building.useDetails.percentHeated = updated.percentHeated
-        building.useDetails.percentCooled = updated.percentCooled
-        store.updateBuilding(building)
+        store.applyBuildingDelta(buildingID: building.id) { current in
+            current.spatialZones.removeAll { $0.id == id }
+            let updated = RoomPlanSpatialService.summarize(building: current)
+            current.useDetails.percentHeated = updated.percentHeated
+            current.useDetails.percentCooled = updated.percentCooled
+        }
     }
 
     private func legendDot(color: Color, text: String) -> some View {
@@ -990,6 +1028,11 @@ struct FieldWalkVoiceAndBeforeYouLeaveSection: View {
                             .font(.system(size: 12.5))
                             .foregroundStyle(WWTheme.inkPrimary)
                             .fixedSize(horizontal: false, vertical: true)
+                        if let entryHTML = rebateResult.searchEntryPointHTML, !entryHTML.isEmpty {
+                            SearchSuggestionsWebView(renderedHTML: entryHTML)
+                                .frame(height: 54)
+                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        }
                         if !rebateResult.sources.isEmpty {
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: 6) {
@@ -1186,13 +1229,15 @@ struct FieldWalkVoiceAndBeforeYouLeaveSection: View {
                     Spacer()
 
                     Button {
-                        if let idx = building.equipmentInventory.firstIndex(where: { $0.id == item.id }) {
-                            building.equipmentInventory[idx].voltagePhase = customFixValue.isEmpty ? "460V 3-Phase" : customFixValue
-                            building.equipmentInventory[idx].qualityFlag = nil
-                            building.equipmentInventory[idx].confirmed = true
-                            store.updateBuilding(building)
-                            WWHaptics.success()
+                        let resolvedValue = customFixValue.isEmpty ? "460V 3-Phase" : customFixValue
+                        store.applyBuildingDelta(buildingID: building.id) { current in
+                            if let idx = current.equipmentInventory.firstIndex(where: { $0.id == item.id }) {
+                                current.equipmentInventory[idx].voltagePhase = resolvedValue
+                                current.equipmentInventory[idx].qualityFlag = nil
+                                current.equipmentInventory[idx].confirmed = true
+                            }
                         }
+                        WWHaptics.success()
                         fixingEquipment = nil
                     } label: {
                         Text("Confirm & Clear Flag")
@@ -1249,17 +1294,18 @@ struct FieldWalkVoiceAndBeforeYouLeaveSection: View {
             roomOrZone: currentRoom,
             walkTimestamp: voiceService.elapsedSeconds > 0 ? voiceService.formattedWalkClock : "00:09"
         )
-        building.voiceTimelineNotes.insert(parsed.note, at: 0)
-        for eq in parsed.equipment where !building.equipmentInventory.contains(where: { $0.tagName == eq.tagName && $0.roomOrZone == eq.roomOrZone }) {
-            building.equipmentInventory.append(eq)
+        store.applyBuildingDelta(buildingID: building.id) { current in
+            current.voiceTimelineNotes.insert(parsed.note, at: 0)
+            for eq in parsed.equipment where !current.equipmentInventory.contains(where: { $0.tagName == eq.tagName && $0.roomOrZone == eq.roomOrZone }) {
+                current.equipmentInventory.append(eq)
+            }
+            for wf in parsed.fixtures where !current.waterFixtures.contains(where: { $0.kind == wf.kind && $0.roomOrZone == wf.roomOrZone }) {
+                current.waterFixtures.append(wf)
+            }
+            for r in parsed.rcx where !current.rcxFindings.contains(where: { $0.title == r.title }) {
+                current.rcxFindings.append(r)
+            }
         }
-        for wf in parsed.fixtures where !building.waterFixtures.contains(where: { $0.kind == wf.kind && $0.roomOrZone == wf.roomOrZone }) {
-            building.waterFixtures.append(wf)
-        }
-        for r in parsed.rcx where !building.rcxFindings.contains(where: { $0.title == r.title }) {
-            building.rcxFindings.append(r)
-        }
-        store.updateBuilding(building)
         WWHaptics.success()
     }
 }
@@ -1856,5 +1902,64 @@ private struct FieldCopilotSheet: View {
         store.lastTelemetry = reply.telemetry
         isStreaming = false
         WWHaptics.success()
+    }
+}
+
+/// Renders Google Search Grounding's required SearchEntryPoint HTML/CSS chip safely inside WKWebView
+/// and opens tapped search links externally in Safari.
+private struct SearchSuggestionsWebView: UIViewRepresentable {
+    let renderedHTML: String
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator()
+    }
+
+    func makeUIView(context: Context) -> WKWebView {
+        let config = WKWebViewConfiguration()
+        let webView = WKWebView(frame: .zero, configuration: config)
+        webView.navigationDelegate = context.coordinator
+        webView.isOpaque = false
+        webView.backgroundColor = .clear
+        webView.scrollView.backgroundColor = .clear
+        webView.scrollView.isScrollEnabled = true
+        return webView
+    }
+
+    func updateUIView(_ uiView: WKWebView, context: Context) {
+        guard context.coordinator.lastLoadedHTML != renderedHTML else { return }
+        context.coordinator.lastLoadedHTML = renderedHTML
+        let wrapped = """
+        <!doctype html>
+        <html>
+        <head>
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+        <style>body{margin:0;padding:4px 0;background:transparent;overflow-x:auto;overflow-y:hidden;}</style>
+        </head>
+        <body>\(renderedHTML)</body>
+        </html>
+        """
+        uiView.loadHTMLString(wrapped, baseURL: nil)
+    }
+
+    final class Coordinator: NSObject, WKNavigationDelegate {
+        var lastLoadedHTML: String?
+
+        func webView(
+            _ webView: WKWebView,
+            decidePolicyFor navigationAction: WKNavigationAction,
+            decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void
+        ) {
+            if navigationAction.navigationType == .linkActivated,
+               let url = navigationAction.request.url
+            {
+                let scheme = url.scheme?.lowercased()
+                if scheme == "https" || scheme == "http" {
+                    UIApplication.shared.open(url)
+                }
+                decisionHandler(.cancel)
+                return
+            }
+            decisionHandler(.allow)
+        }
     }
 }

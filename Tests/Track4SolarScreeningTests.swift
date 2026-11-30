@@ -53,4 +53,47 @@ final class Track4SolarScreeningTests: XCTestCase {
             "https://us-central1-fb-ailogic26vrt-3291.cloudfunctions.net/screenRooftopSolar"
         )
     }
+
+    @MainActor
+    func testSolarAssessmentBackwardsCompatibleMapsCitationsDecoding() throws {
+        let legacyJSON = """
+        {
+          "assessedAt": 0,
+          "roofGroundAreaSqFt": 24000,
+          "estimatedStories": 4,
+          "cbcImpliedFootprintSqFt": 21125,
+          "usableSolarAreaSqFt": 14400,
+          "maxPanelCount": 400,
+          "systemCapacityKWdc": 160.0,
+          "annualEnergyAcKWh": 249600,
+          "annualCarbonOffsetMTCO2e": 74.9,
+          "siteContextSummary": "Legacy payload without Maps citation arrays",
+          "mapsCitationsCount": 1,
+          "sourceLabel": "Google Maps Grounding (AI Estimate)",
+          "telemetry": {
+            "taskName": "Rooftop Solar Screening",
+            "routingMode": "PREFER_IN_CLOUD",
+            "engine": "cloud_gemini",
+            "modelName": "gemini-4-neon",
+            "latencyMs": 420,
+            "costLabel": "$0.002",
+            "fallbackReason": null,
+            "upgradedFromLocal": false
+          }
+        }
+        """
+        let decodedLegacy = try JSONDecoder().decode(SolarRooftopAssessment.self, from: Data(legacyJSON.utf8))
+        XCTAssertEqual(decodedLegacy.mapsPlaceTitles, [])
+        XCTAssertEqual(decodedLegacy.mapsPlaceURLs, [])
+
+        var withCitations = decodedLegacy
+        withCitations.mapsPlaceTitles = ["Wilshire Plaza Tower"]
+        withCitations.mapsPlaceURLs = ["https://maps.google.com/?cid=12345"]
+        let roundTripped = try JSONDecoder().decode(
+            SolarRooftopAssessment.self,
+            from: try JSONEncoder().encode(withCitations)
+        )
+        XCTAssertEqual(roundTripped.mapsPlaceTitles, ["Wilshire Plaza Tower"])
+        XCTAssertEqual(roundTripped.mapsPlaceURLs, ["https://maps.google.com/?cid=12345"])
+    }
 }

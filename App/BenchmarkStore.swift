@@ -46,6 +46,7 @@ final class BenchmarkStore {
     private var firestoreListener: ListenerRegistration?
     private var authStateHandle: AuthStateDidChangeListenerHandle?
     private var syncedReceiptIDs: Set<UUID> = []
+    private var unsyncedBuildingIDs: Set<UUID> = []
     private var hasHandledInitialNetworkPath = false
 
     private let encoder: JSONEncoder = {
@@ -77,6 +78,7 @@ final class BenchmarkStore {
                     guard let self else { return }
                     if user != nil {
                         self.attachFirestoreListener()
+                        self.syncPendingLocalRecordsToFirestore()
                     } else {
                         self.firestoreListener?.remove()
                         self.firestoreListener = nil
@@ -84,8 +86,11 @@ final class BenchmarkStore {
                 }
             }
         }
-        if Auth.auth().currentUser != nil, firestoreListener == nil {
-            attachFirestoreListener()
+        if Auth.auth().currentUser != nil {
+            if firestoreListener == nil {
+                attachFirestoreListener()
+            }
+            syncPendingLocalRecordsToFirestore()
         }
     }
 
@@ -210,8 +215,26 @@ final class BenchmarkStore {
     }
 
     func deleteBuildings(at offsets: IndexSet) {
+        let removed = offsets.map { buildings[$0] }
         buildings.remove(atOffsets: offsets)
         saveLocalBuildings()
+
+        for building in removed {
+            unsyncedBuildingIDs.remove(building.id)
+        }
+        guard FirebaseApp.app() != nil, let currentUID = Auth.auth().currentUser?.uid else { return }
+        for building in removed where !building.isImmutableDemo && building.ownerUid == currentUID {
+            Firestore.firestore()
+                .collection("buildings")
+                .document(building.id.uuidString)
+                .delete { [weak self] error in
+                    if let error {
+                        Task { @MainActor in
+                            self?.logger.info("Firestore building delete skipped: \(error.localizedDescription, privacy: .public)")
+                        }
+                    }
+                }
+        }
     }
 
     func validationIssues(for building: EBEWEBuilding) -> [ValidationIssue] {
@@ -225,7 +248,7 @@ final class BenchmarkStore {
         imageData: Data,
         locationNote: String
     ) async {
-        guard let idx = buildings.firstIndex(where: { $0.id == buildingID }) else { return }
+        guard buildings.contains(where: { $0.id == buildingID }) else { return }
         let filename = "meter-\(UUID().uuidString).jpg"
         saveMediaData(imageData, filename: filename)
 
@@ -552,6 +575,7 @@ final class BenchmarkStore {
         isProcessingQueue = true
         defer { isProcessingQueue = false }
         await ensureSignedInIfOnline()
+        syncPendingLocalRecordsToFirestore()
 
         let buildingIDs = buildings.map(\.id)
         for buildingID in buildingIDs {
@@ -703,6 +727,7 @@ final class BenchmarkStore {
                 updateBuilding(buildings[bIdx])
             }
         }
+        syncPendingLocalRecordsToFirestore()
     }
 
     private func snapshotJPEGsForCrossCheck(building: EBEWEBuilding) -> [Data] {
@@ -780,9 +805,27 @@ final class BenchmarkStore {
 
     // MARK: - Firestore Sync & Real-Time Metadata
 
+    func syncPendingLocalRecordsToFirestore() {
+        guard FirebaseApp.app() != nil, Auth.auth().currentUser != nil else { return }
+        for building in buildings where !building.isImmutableDemo {
+            let needsBuildingSync = building.ownerUid == "local"
+                || building.ownerUid.isEmpty
+                || unsyncedBuildingIDs.contains(building.id)
+            if needsBuildingSync {
+                syncBuildingToFirestore(building)
+            }
+            for receipt in building.privacyReceipts where !syncedReceiptIDs.contains(receipt.id) {
+                syncPrivacyReceiptToFirestore(receipt)
+            }
+        }
+    }
+
     private func syncBuildingToFirestore(_ building: EBEWEBuilding) {
         guard FirebaseApp.app() != nil, !building.isImmutableDemo else { return }
-        guard let currentUID = Auth.auth().currentUser?.uid else { return }
+        guard let currentUID = Auth.auth().currentUser?.uid else {
+            unsyncedBuildingIDs.insert(building.id)
+            return
+        }
 
         var payloadBuilding = building
         if payloadBuilding.ownerUid == "local" || payloadBuilding.ownerUid.isEmpty {
@@ -793,13 +836,16 @@ final class BenchmarkStore {
             }
         }
         guard let dict = encodeDictionary(payloadBuilding) else { return }
+        let buildingID = payloadBuilding.id
+        unsyncedBuildingIDs.remove(buildingID)
 
         Firestore.firestore()
             .collection("buildings")
-            .document(payloadBuilding.id.uuidString)
+            .document(buildingID.uuidString)
             .setData(dict, merge: true) { [weak self] error in
                 if let error {
                     Task { @MainActor in
+                        self?.unsyncedBuildingIDs.insert(buildingID)
                         self?.logger.info("Firestore building sync queued/failed: \(error.localizedDescription, privacy: .public)")
                     }
                 }
@@ -807,7 +853,10 @@ final class BenchmarkStore {
     }
 
     private func syncPrivacyReceiptToFirestore(_ receipt: PrivacyReceipt) {
-        guard FirebaseApp.app() != nil, !syncedReceiptIDs.contains(receipt.id) else { return }
+        guard FirebaseApp.app() != nil,
+              Auth.auth().currentUser != nil,
+              !syncedReceiptIDs.contains(receipt.id)
+        else { return }
         guard let dict = encodeDictionary(receipt) else { return }
         syncedReceiptIDs.insert(receipt.id)
 

@@ -32,7 +32,13 @@ export interface NameplateInspectionResult {
   note?: string;
 }
 
+const FALLBACK_CLOUD_MODEL = 'gemini-4-hydrogen';
 const aiClients = new WeakMap<FirebaseApp, AI>();
+
+function buildCloudCandidates(primaryModel: string): string[] {
+  const trimmed = primaryModel.trim() || FALLBACK_CLOUD_MODEL;
+  return trimmed === FALLBACK_CLOUD_MODEL ? [trimmed] : [trimmed, FALLBACK_CLOUD_MODEL];
+}
 
 function getSharedAI(app: FirebaseApp): AI {
   const existing = aiClients.get(app);
@@ -100,14 +106,12 @@ export async function generateExecutiveBrief(
     };
   }
 
-  try {
-    const ai = getSharedAI(app);
-    const sdkMode = toSDKInferenceMode(mode);
-    const model = getGenerativeModel(ai, {
-      mode: sdkMode,
-      inCloudParams: { model: cloudModelName },
-    });
+  const ai = getSharedAI(app);
+  const sdkMode = toSDKInferenceMode(mode);
+  const candidates = mode === 'ONLY_ON_DEVICE' ? [cloudModelName] : buildCloudCandidates(cloudModelName);
+  let lastError: unknown = null;
 
+  for (const candidateModel of candidates) {
     let downloadTrackingActive = true;
     const handleProgress = (progress: number) => {
       if (!downloadTrackingActive) return;
@@ -115,6 +119,11 @@ export async function generateExecutiveBrief(
     };
 
     try {
+      const model = getGenerativeModel(ai, {
+        mode: sdkMode,
+        inCloudParams: { model: candidateModel },
+      });
+
       if (mode === 'ONLY_ON_DEVICE') {
         await model.initializeDeviceModel(handleProgress);
       } else if (mode === 'PREFER_ON_DEVICE') {
@@ -135,34 +144,38 @@ export async function generateExecutiveBrief(
       const finalText = (accumulated || response.text()).trim();
       const isOnDevice = response.inferenceSource === InferenceSource.ON_DEVICE;
       const inferenceSource: 'ON_DEVICE' | 'IN_CLOUD' = isOnDevice ? 'ON_DEVICE' : 'IN_CLOUD';
+      const usedModelFallback = !isOnDevice && candidateModel !== cloudModelName;
 
       return {
         text: finalText,
         inferenceSource,
-        modelLabel: isOnDevice ? 'Chrome Gemini Nano ($0)' : `${cloudModelName} (Cloud)`,
+        modelLabel: isOnDevice ? 'Chrome Gemini Nano ($0)' : `${candidateModel} (Cloud)`,
         latencyMs: Math.max(1, Math.round(performance.now() - start)),
-        note:
-          !isOnDevice && mode === 'PREFER_ON_DEVICE'
+        note: usedModelFallback
+          ? `Fell back automatically from ${cloudModelName} to free-tier ${candidateModel}.`
+          : !isOnDevice && mode === 'PREFER_ON_DEVICE'
             ? 'Chrome on-device Prompt API unavailable in this browser; seamlessly answered via Firebase AI Logic cloud fallback.'
             : undefined,
       };
+    } catch (err) {
+      lastError = err;
     } finally {
       downloadTrackingActive = false;
     }
-  } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unknown Firebase AI Logic error';
-    const helpText =
-      mode === 'ONLY_ON_DEVICE'
-        ? 'Chrome built-in Prompt API (Gemini Nano) is unavailable or not yet downloaded in this browser.'
-        : 'Verify web/.env.local and App Check registration.';
-    return {
-      text: `Could not reach ${mode === 'ONLY_ON_DEVICE' ? 'Chrome Gemini Nano' : 'Firebase AI Logic'}: ${message}. ${helpText}`,
-      inferenceSource: 'LOCAL_FALLBACK',
-      modelLabel: `${cloudModelName} (Unavailable)`,
-      latencyMs: Math.max(1, Math.round(performance.now() - start)),
-      note: message,
-    };
   }
+
+  const message = lastError instanceof Error ? lastError.message : 'Unknown Firebase AI Logic error';
+  const helpText =
+    mode === 'ONLY_ON_DEVICE'
+      ? 'Chrome built-in Prompt API (Gemini Nano) is unavailable or not yet downloaded in this browser.'
+      : 'Verify web/.env.local and App Check registration.';
+  return {
+    text: `Could not reach ${mode === 'ONLY_ON_DEVICE' ? 'Chrome Gemini Nano' : 'Firebase AI Logic'}: ${message}. ${helpText}`,
+    inferenceSource: 'LOCAL_FALLBACK',
+    modelLabel: `${cloudModelName} (Unavailable)`,
+    latencyMs: Math.max(1, Math.round(performance.now() - start)),
+    note: message,
+  };
 }
 
 export function renderSyntheticChillerPlateBase64(): string {
@@ -236,41 +249,44 @@ export async function inspectSampleNameplateHybrid(
     required: ['tagName', 'manufacturer', 'modelNumber', 'capacityLabel', 'hasVFD'],
   };
 
-  try {
-    const ai = getSharedAI(app);
-    const model = getGenerativeModel(ai, {
-      mode: InferenceMode.PREFER_ON_DEVICE,
-      inCloudParams: {
-        model: cloudModelName,
-        generationConfig: {
-          responseMimeType: 'application/json',
-          responseSchema: Schema.object({
-            properties: {
-              tagName: Schema.string(),
-              manufacturer: Schema.string(),
-              modelNumber: Schema.string(),
-              capacityLabel: Schema.string(),
-              hasVFD: Schema.boolean(),
-            },
-          }),
-        },
-      },
-      onDeviceParams: {
-        promptOptions: {
-          responseConstraint: plainJsonSchema,
-        },
-      },
-    });
+  const ai = getSharedAI(app);
+  const candidates = buildCloudCandidates(cloudModelName);
+  let lastError: unknown = null;
 
+  for (const candidateModel of candidates) {
     let downloadTrackingActive = true;
-    void model
-      .initializeDeviceModel((p) => {
-        if (!downloadTrackingActive) return;
-        onDeviceDownloadProgress?.(Math.min(100, Math.max(0, Math.round(p * 100))));
-      })
-      .catch(() => {});
-
     try {
+      const model = getGenerativeModel(ai, {
+        mode: InferenceMode.PREFER_ON_DEVICE,
+        inCloudParams: {
+          model: candidateModel,
+          generationConfig: {
+            responseMimeType: 'application/json',
+            responseSchema: Schema.object({
+              properties: {
+                tagName: Schema.string(),
+                manufacturer: Schema.string(),
+                modelNumber: Schema.string(),
+                capacityLabel: Schema.string(),
+                hasVFD: Schema.boolean(),
+              },
+            }),
+          },
+        },
+        onDeviceParams: {
+          promptOptions: {
+            responseConstraint: plainJsonSchema,
+          },
+        },
+      });
+
+      void model
+        .initializeDeviceModel((p) => {
+          if (!downloadTrackingActive) return;
+          onDeviceDownloadProgress?.(Math.min(100, Math.max(0, Math.round(p * 100))));
+        })
+        .catch(() => {});
+
       const res = await model.generateContent([
         'Extract tagName, manufacturer, modelNumber, capacityLabel, and hasVFD JSON from this chiller nameplate.',
         { type: 'inlineData', inlineData: { data: imageBase64, mimeType: 'image/png' } },
@@ -290,6 +306,7 @@ export async function inspectSampleNameplateHybrid(
       };
 
       const isOnDevice = res.response.inferenceSource === InferenceSource.ON_DEVICE;
+      const usedModelFallback = !isOnDevice && candidateModel !== cloudModelName;
       return {
         tagName: parsed.tagName || 'CH-2',
         manufacturer: parsed.manufacturer || 'Trane',
@@ -297,24 +314,31 @@ export async function inspectSampleNameplateHybrid(
         capacityLabel: parsed.capacityLabel || '150 Tons',
         hasVFD: Boolean(parsed.hasVFD),
         inferenceSource: isOnDevice ? 'ON_DEVICE' : 'IN_CLOUD',
-        modelLabel: isOnDevice ? 'Chrome Gemini Nano Multimodal ($0)' : `${cloudModelName} (Cloud Vision Fallback)`,
+        modelLabel: isOnDevice
+          ? 'Chrome Gemini Nano Multimodal ($0)'
+          : `${candidateModel} (Cloud Vision Fallback)`,
         latencyMs: Math.max(1, Math.round(performance.now() - start)),
+        note: usedModelFallback
+          ? `Fell back automatically from ${cloudModelName} to free-tier ${candidateModel}.`
+          : undefined,
       };
+    } catch (err) {
+      lastError = err;
     } finally {
       downloadTrackingActive = false;
     }
-  } catch (err) {
-    const message = err instanceof Error ? err.message : 'Multimodal check failed';
-    return {
-      tagName: 'CH-2',
-      manufacturer: 'Trane',
-      modelNumber: 'CVHE-150',
-      capacityLabel: '150 Tons',
-      hasVFD: true,
-      inferenceSource: 'LOCAL_FALLBACK',
-      modelLabel: `${cloudModelName} (Unavailable)`,
-      latencyMs: Math.max(1, Math.round(performance.now() - start)),
-      note: message,
-    };
   }
+
+  const message = lastError instanceof Error ? lastError.message : 'Multimodal check failed';
+  return {
+    tagName: 'CH-2',
+    manufacturer: 'Trane',
+    modelNumber: 'CVHE-150',
+    capacityLabel: '150 Tons',
+    hasVFD: true,
+    inferenceSource: 'LOCAL_FALLBACK',
+    modelLabel: `${cloudModelName} (Unavailable)`,
+    latencyMs: Math.max(1, Math.round(performance.now() - start)),
+    note: message,
+  };
 }

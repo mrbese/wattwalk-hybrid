@@ -184,6 +184,8 @@ export interface SolarRooftopAssessment {
   annualCarbonOffsetMTCO2e: number;
   siteContextSummary: string;
   mapsCitationsCount: number;
+  mapsPlaceTitles?: string[];
+  mapsPlaceURLs?: string[];
   sourceLabel: string;
   telemetry: InferenceTelemetry;
 }

@@ -255,8 +255,9 @@ enum HybridAI {
             }
         }
 
-        // 2. If local Apple FM is unavailable and we are online, escalate via Firebase AI Logic LanguageModelSession.
-        if isOnline && FirebaseApp.app() != nil {
+        // 2. If local Apple FM is unavailable and we are online, escalate via Firebase AI Logic.
+        // Skip when forceCloudUpgrade already attempted and failed to avoid duplicate cloud retries.
+        if !forceCloudUpgrade, isOnline, FirebaseApp.app() != nil {
             let reason = onDeviceUnavailableReason ?? "on-device model failed"
             do {
                 return try await cloudScanMeterPlate(
@@ -536,18 +537,21 @@ enum HybridAI {
         )
         let prompt = buildEquipmentPlatePrompt(ocr: ocr, roomOrZone: roomOrZone)
 
+        var cloudAttemptError: String?
         if forceCloudUpgrade && isOnline && FirebaseApp.app() != nil {
-            if let cloudOutput = try? await cloudScanEquipmentPlate(
-                imageData: imageData,
-                ocr: ocr,
-                roomOrZone: roomOrZone,
-                walkTimestamp: walkTimestamp,
-                start: start,
-                clock: clock,
-                upgradedFromLocal: true,
-                fallbackReason: "Wi-Fi reconnected; Gemini ROI nameplate upgrade"
-            ) {
-                return cloudOutput
+            do {
+                return try await cloudScanEquipmentPlate(
+                    imageData: imageData,
+                    ocr: ocr,
+                    roomOrZone: roomOrZone,
+                    walkTimestamp: walkTimestamp,
+                    start: start,
+                    clock: clock,
+                    upgradedFromLocal: true,
+                    fallbackReason: "Wi-Fi reconnected; Gemini ROI nameplate upgrade"
+                )
+            } catch {
+                cloudAttemptError = "cloud upgrade retry needed (\(error.localizedDescription))"
             }
         }
 
@@ -668,8 +672,8 @@ enum HybridAI {
         }
 
         // 2. Cloud Vision escalation when online and Apple FM is unavailable or skipped.
-        var cloudAttemptError: String?
-        if isOnline && FirebaseApp.app() != nil {
+        // Skip when forceCloudUpgrade already attempted and failed to avoid duplicate cloud retries.
+        if !forceCloudUpgrade, isOnline, FirebaseApp.app() != nil {
             let reason = onDeviceUnavailableReason ?? "on-device model failed"
             do {
                 return try await cloudScanEquipmentPlate(
@@ -695,7 +699,8 @@ enum HybridAI {
             isOnline: isOnline,
             start: start,
             clock: clock,
-            cloudAttemptError: cloudAttemptError
+            cloudAttemptError: cloudAttemptError,
+            forceQueueOnFallback: forceCloudUpgrade
         )
     }
 
@@ -859,7 +864,8 @@ enum HybridAI {
         isOnline: Bool,
         start: ContinuousClock.Instant = ContinuousClock().now,
         clock: ContinuousClock = ContinuousClock(),
-        cloudAttemptError: String? = nil
+        cloudAttemptError: String? = nil,
+        forceQueueOnFallback: Bool = false
     ) -> EquipmentPlateScanOutput {
         let upper = ocr.uppercased()
         let category = inferEquipmentCategory(from: "\(roomOrZone) \(ocr)")
@@ -911,7 +917,7 @@ enum HybridAI {
         let ratedKW = kwParsed ?? (tons.map { $0 * (category == .chiller ? 0.66 : 1.14) }) ?? (hp.map { $0 * 0.82 }) ?? 12.0
         let fuelType = (category == .boiler || category == .waterHeater) ? "Natural Gas" : (category == .rooftopUnit ? "Electric / Gas" : "Electric")
 
-        let needsQueue = !isOnline || hasGlare || cloudAttemptError != nil
+        let needsQueue = !isOnline || hasGlare || cloudAttemptError != nil || forceQueueOnFallback
         let qualityFlag = hasGlare ? "\(tagName) nameplate obscured by glare; verify model/serial" : nil
         let ms = elapsedMs(since: start, clock: clock)
         let reason: String

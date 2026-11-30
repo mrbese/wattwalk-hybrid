@@ -133,7 +133,9 @@ final class VoiceDictationService {
             isRecording = false
             statusMessage = "Recording stopped at \(formattedWalkClock)."
         }
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        DispatchQueue.global(qos: .utility).async {
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        }
     }
 
     // Install AVAudioNode tap outside @MainActor isolation because AVAudioNodeTapBlock is NS_SWIFT_NONSENDABLE

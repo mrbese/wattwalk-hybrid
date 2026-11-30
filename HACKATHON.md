@@ -23,9 +23,9 @@ Everything this repo is built against. Read it before any work here.
 | Demo video: public on YouTube, 3 minutes or less, English, app running on iOS | Beat sheet ready in `docs/DEVPOST.md`; record on physical iPhone |
 | Devpost text: how we used Firebase AI Logic, features, value proposition | Drafted in `docs/DEVPOST.md` |
 | Pre-existing work disclosed, with a summary of what was built in the period | Disclosed in `README.md` and `docs/DEVPOST.md` |
-| Runs consistently and works as shown | Verified on physical iPhone 15 Pro (`WattwalkTests` 9/9 + `WattwalkPhysicalE2EUITests` E2E), iPhone 18 Pro Simulator, and live Chrome `/judge` |
+| Runs consistently and works as shown | Verified on physical iPhone 15 Pro (`WattwalkPhysicalE2EUITests` E2E), iOS 27 Simulator (`WattwalkTests` all suites green), live Cloud Function (App Check enforced), and live Chrome `/judge` |
 | Free, English, no third-party logos or ads in the submission | Verified in UI and `/judge` |
-| Strongly encouraged: a test build for judges (TestFlight public link) | Uploaded Build `1.0.0 (2)`, submitted for Beta App Review (`Hackathon Judges`), public link `https://testflight.apple.com/join/gKQfgFSs` |
+| Strongly encouraged: a test build for judges (TestFlight public link) | Public link `https://testflight.apple.com/join/gKQfgFSs` live (currently Build `1.0.0 (2)`; upload Build `1.0.0 (3)` before final submission) |
 
 ## 3. Stage two: how it is scored
 
@@ -61,7 +61,7 @@ Organizer advice from the build session: the first 30 seconds of the video shoul
 
 **Stretch, only after the core works:** hands-free voice capture with the Gemini Live API (auditor's hands are full on a ladder).
 
-**Out of scope:** sync to a server of our own, accounts beyond anonymous sign-in, web app, export formats, anything from the private Wattwalk backend.
+**Out of scope:** sync to a custom backend server, user accounts beyond anonymous sign-in, anything from the private Wattwalk backend. (Note: after the initial Nov 27 plan, scope expanded cleanly to include the thin Chrome `/judge` companion web desk and ESPM/BuildingSync/PDF exports for multi-platform Grand Prize eligibility.)
 
 ## 5. Technical notes
 

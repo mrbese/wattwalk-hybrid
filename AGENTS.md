@@ -8,21 +8,22 @@ Wattwalk: a field capture app for commercial energy auditors, rebuilt from scrat
 
 `HACKATHON.md` has the full contest rules, the judging criteria and the requirement checklist. Every decision should raise the score on those four criteria: hybrid inference doing real work, a complete product experience, a credible real-world problem, and a non-obvious idea.
 
-## Current state (2026-11-27)
+## Current state (2026-11-30)
 
-- SwiftUI app, iOS 27 only, iPhone only. Firebase iOS SDK 13.1.1 (FirebaseCore, FirebaseAILogic, FirebaseAppCheck, FirebaseRemoteConfig).
-- `App/WattwalkApp.swift`: app entry. Sets up App Check (debug provider in Debug, App Attest in Release), then `FirebaseApp.configure()`. Skips Firebase when `Config/GoogleService-Info.plist` is missing.
-- `App/HybridAI.swift`: the routing service. Three modes: prefer on device, on device only, cloud only. Both paths use Apple's `LanguageModelSession`; the cloud path passes Firebase AI Logic's `geminiLanguageModel(name: "gemini-4-hydrogen")` (Gemini Developer API backend) into it. Every reply records which model answered and why it fell back. Firebase SDK 13 has no `HybridModel` on iOS, so the app routes itself.
-- `App/HybridCheckView.swift`: placeholder home screen that runs one prompt in each mode. The real feature replaces it.
-- Builds for the iOS Simulator. **Never run on a device.** The App Check debug token is not registered yet, so cloud calls fail until it is.
+- SwiftUI app, iOS 27 only, iPhone only, paired with a Chrome `/judge` companion in `web/` (Firebase JS SDK `13.4.0`, deployed to Firebase Hosting) and an App-Check-protected Cloud Function (`functions/index.js`, `screenRooftopSolar`).
+- Firebase iOS SDK `13.1.1` (`FirebaseCore`, `FirebaseAILogic`, `FirebaseAppCheck`, `FirebaseRemoteConfig`, `FirebaseFirestore`, `FirebaseAuth`, `FirebaseStorage`).
+- `App/WattwalkApp.swift`: app entry. Sets up App Check (debug provider in Debug, App Attest in Release), configures Firestore 100 MB persistent offline cache, Remote Config, and anonymous auth.
+- `App/HybridAI.swift`: routing service using `SystemLanguageModel.default` + `LanguageModelSession` offline/on-device, `firebaseAI.geminiLanguageModel(name:)` for cloud `LanguageModelSession` fallback, and `firebaseAI.generativeModel` (`gemini-4-neon` with automatic `gemini-4-hydrogen` fallback) for multimodal Vision ROI upgrades.
+- `App/PrivacyRedactor.swift`: strict `ONLY_ON_DEVICE` tenant lease/CISR PII scrubber with zero Firebase imports (`0B` raw PII to cloud).
+- `App/HybridFieldTools.swift`, `App/LiveLadderSessionService.swift`, `App/SolarScreeningService.swift`, `App/CloudComplianceService.swift`, `App/RoomPlanSpatialService.swift`, `App/ASHRAE211Engine.swift`, `App/ESPMExporter.swift`: shared `FoundationModels.Tool` streaming copilot, Gemini Live API Ladder Mode, 3-tier rooftop solar screening, walkthrough video/PDF/Server-Template/Maps/Search/Code-Execution services, RoomPlan LiDAR math, and 3-page PDF + ESPM/BuildingSync XML exports.
+- Unit tests (`WattwalkTests`) pass on iOS Simulator; physical iPhone E2E verified via `WattwalkPhysicalE2EUITests`; TestFlight public link live (update build to `1.0.0 (3)` before final submission).
 
 ## Next steps
 
-1. The feature is decided: `HACKATHON.md` section 4 (building walk, equipment capture, two routing policies, offline queue that upgrades through the cloud, source badges). Build against it; propose changes to Omer before making them.
-2. Run on a simulator, copy the App Check debug token from the console log, register it in the Firebase console (App Check, Manage debug tokens), and confirm the cloud path answers.
-3. Build the feature end to end: capture, on-device result, cloud fallback, a visible "answered on device / in the cloud" indicator, and an offline queue that retries in the cloud when the network returns.
-4. Move model names and prompt variants to Remote Config, with in-code defaults so the app runs without any console setup. Keep every prompt in this repo.
-5. Run on a real iPhone with Apple Intelligence, record the demo video (3 minutes or less), write the Devpost text, and set up a TestFlight public link for judges.
+1. Verify Sprint 3 quota account retention through Dec 10 to 16 judging (and keep `gemini-4-hydrogen` free-tier fallback ready).
+2. Upload TestFlight Build `1.0.0 (3)` so judges test the latest Tracks 1 to 5 build.
+3. Record and upload the public YouTube demo video (<= 3 minutes) showing physical iPhone Airplane Mode + reconnect + Chrome `/judge`.
+4. Flip `mrbese/wattwalk-hybrid` public after Omer's approval and submit on Devpost before Monday Nov 30, 2026, 2:00 PM PT.
 
 ## Build
 
