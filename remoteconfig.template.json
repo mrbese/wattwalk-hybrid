@@ -7,6 +7,20 @@
       "description": "Cloud Gemini model used by Firebase AI Logic across iOS and Web.",
       "valueType": "STRING"
     },
+    "live_model_name": {
+      "defaultValue": {
+        "value": "gemini-3.1-flash-live-preview"
+      },
+      "description": "Gemini Live API model used for hands-free Ladder Mode.",
+      "valueType": "STRING"
+    },
+    "solar_function_url": {
+      "defaultValue": {
+        "value": ""
+      },
+      "description": "Optional App-Check-protected HTTPS Cloud Function URL for Google Solar API screening.",
+      "valueType": "STRING"
+    },
     "dqc_server_template_id": {
       "defaultValue": {
         "value": "ebewe-espm-dqc-audit-v1"

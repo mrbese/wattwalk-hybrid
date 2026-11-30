@@ -11,6 +11,8 @@ final class RemoteConfigService {
 
     enum Keys {
         static let cloudModelName = "cloud_model_name"
+        static let liveModelName = "live_model_name"
+        static let solarFunctionURL = "solar_function_url"
         static let dqcServerTemplateID = "dqc_server_template_id"
         static let localConfidenceThreshold = "local_confidence_threshold"
         static let notePromptVariant = "note_prompt_variant"
@@ -20,6 +22,8 @@ final class RemoteConfigService {
     }
 
     static let defaultCloudModelName = "gemini-4-neon"
+    static let defaultLiveModelName = "gemini-3.1-flash-live-preview"
+    static let defaultSolarFunctionURL = ""
     static let defaultDQCServerTemplateID = "ebewe-espm-dqc-audit-v1"
     static let defaultLocalConfidenceThreshold = 82
     static let defaultPromptVariant = "default"
@@ -31,6 +35,14 @@ final class RemoteConfigService {
 
     var cloudModelName: String {
         stringValue(forKey: Keys.cloudModelName, fallback: Self.defaultCloudModelName)
+    }
+
+    var liveModelName: String {
+        stringValue(forKey: Keys.liveModelName, fallback: Self.defaultLiveModelName)
+    }
+
+    var solarFunctionURL: String {
+        stringValue(forKey: Keys.solarFunctionURL, fallback: Self.defaultSolarFunctionURL)
     }
 
     var dqcServerTemplateID: String {
@@ -73,6 +85,8 @@ final class RemoteConfigService {
             remoteConfig.configSettings = settings
             remoteConfig.setDefaults([
                 Keys.cloudModelName: Self.defaultCloudModelName as NSObject,
+                Keys.liveModelName: Self.defaultLiveModelName as NSObject,
+                Keys.solarFunctionURL: Self.defaultSolarFunctionURL as NSObject,
                 Keys.dqcServerTemplateID: Self.defaultDQCServerTemplateID as NSObject,
                 Keys.localConfidenceThreshold: Self.defaultLocalConfidenceThreshold as NSObject,
                 Keys.notePromptVariant: Self.defaultPromptVariant as NSObject,

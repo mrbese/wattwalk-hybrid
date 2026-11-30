@@ -369,6 +369,7 @@ struct FieldWalkVoiceAndBeforeYouLeaveSection: View {
     @State private var showingPlateCamera = false
     @State private var isScanningPlate = false
     @State private var showingFieldCopilot = false
+    @State private var showingLiveLadder = false
 
     @State private var lookingUpEquipmentID: UUID?
     @State private var rebateLookupTag: String?
@@ -563,6 +564,34 @@ struct FieldWalkVoiceAndBeforeYouLeaveSection: View {
                             .frame(minHeight: 44)
                         }
                         .buttonStyle(WWActionButtonStyle(variant: .outline))
+                    }
+
+                    Button {
+                        WWHaptics.medium()
+                        showingLiveLadder = true
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "dot.radiowaves.left.and.right")
+                            Text("Live Ladder Mode (Gemini Live)")
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.84)
+                            Spacer()
+                            Text(store.isOnline ? "ONLY_IN_CLOUD" : "OFFLINE")
+                                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 3)
+                                .background((store.isOnline ? WWTheme.silver : WWTheme.amber).opacity(0.18), in: Capsule())
+                                .foregroundStyle(store.isOnline ? WWTheme.silver : WWTheme.amber)
+                        }
+                    }
+                    .buttonStyle(WWActionButtonStyle(variant: store.isOnline ? .primary(WWTheme.cobaltSolid) : .outline))
+                    .disabled(!store.isOnline)
+
+                    if !store.isOnline {
+                        Text("Offline or Wi-Fi-Only hold active: Live Ladder WebSocket requires cloud connectivity, so use $0 offline Voice Walk above.")
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(WWTheme.amber)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 } else {
                     VStack(spacing: 8) {
@@ -993,6 +1022,14 @@ struct FieldWalkVoiceAndBeforeYouLeaveSection: View {
         }
         .sheet(isPresented: $showingFieldCopilot) {
             FieldCopilotSheet(building: building, store: store)
+        }
+        .fullScreenCover(isPresented: $showingLiveLadder) {
+            LiveLadderSheet(
+                buildingID: building.id,
+                store: store,
+                initialRoom: currentRoom,
+                rooms: rooms
+            )
         }
         .sheet(item: $fixingEquipment) { item in
             NavigationStack {
