@@ -424,7 +424,31 @@ export default function App() {
       buildingsQ,
       (snap) => {
         setSyncError(null);
-        const remote = snap.docs.map((d) => d.data() as EBEWEBuilding);
+        const rawRemote = snap.docs.map((d) => d.data() as EBEWEBuilding);
+        const dossierScore = (b: EBEWEBuilding) =>
+          (b.billEntries?.length ?? 0) +
+          (b.meterScans?.length ?? 0) * 5 +
+          (b.equipmentInventory?.length ?? 0) * 3 +
+          (b.ashraeMeasures?.length ?? 0) * 4 +
+          (b.privacyReceipts?.length ?? 0) * 2 +
+          (b.crossCheckAudit ? 12 : 0) +
+          (b.solarAssessment ? 6 : 0);
+        const deduped = new Map<string, EBEWEBuilding>();
+        for (const b of rawRemote) {
+          const key = (b.normalizedBuildingID || b.buildingName || b.id).trim().toLowerCase();
+          const prev = deduped.get(key);
+          if (!prev) {
+            deduped.set(key, b);
+          } else {
+            const diff = dossierScore(b) - dossierScore(prev);
+            if (diff > 0 || (diff === 0 && (b.updatedAt || '') > (prev.updatedAt || ''))) {
+              deduped.set(key, b);
+            }
+          }
+        }
+        const remote = Array.from(deduped.values()).sort(
+          (a, b) => dossierScore(b) - dossierScore(a) || (b.updatedAt || '').localeCompare(a.updatedAt || '')
+        );
         if (remote.length > 0) {
           setBuildings(remote);
           setSelectedId((prev) => (remote.some((b) => b.id === prev) ? prev : remote[0].id));
