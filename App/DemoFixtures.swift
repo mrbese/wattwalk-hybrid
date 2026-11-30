@@ -28,6 +28,157 @@ enum DemoFixtures {
         checklist.espmStandardBuildingIDConfigured = true
         checklist.espmWholeBuildingMetersAssociated = true
 
+        let starterTelemetry = InferenceTelemetry(
+            taskName: "Starter Field Walk",
+            routingMode: .preferOnDevice,
+            engine: .appleFoundationModels,
+            modelName: "SystemLanguageModel",
+            latencyMs: 640,
+            costLabel: "$0",
+            fallbackReason: nil,
+            upgradedFromLocal: false
+        )
+
+        let starterZones: [SpatialZoneRecord] = [
+            SpatialZoneRecord(
+                zoneName: "Floors 1-4 Commercial Office",
+                spaceUseLabel: "Office",
+                areaSqFt: 66_800,
+                conditioning: .heatedAndCooled,
+                windowToWallRatioPercent: 36,
+                measurementSource: .mapkitFootprint,
+                hvacVisualEvidence: "VAV supply diffusers, perimeter thermostats, 2 rooftop units + central chiller loop.",
+                walkTimestamp: "00:03"
+            ),
+            SpatialZoneRecord(
+                zoneName: "Mechanical & Electrical Vaults (B1/B2)",
+                spaceUseLabel: "Mechanical Room",
+                areaSqFt: 5_200,
+                conditioning: .unconditioned,
+                windowToWallRatioPercent: 0,
+                measurementSource: .lidarRoomPlan,
+                hvacVisualEvidence: "LiDAR RoomPlan Shoelace scan: bare concrete walls, chiller plant & LADWP switchgear, exhaust only.",
+                walkTimestamp: "00:00"
+            ),
+            SpatialZoneRecord(
+                zoneName: "Subterranean Garage Levels B1-B2",
+                spaceUseLabel: "Enclosed Parking",
+                areaSqFt: 12_500,
+                conditioning: .enclosedParking,
+                windowToWallRatioPercent: 0,
+                measurementSource: .lidarRoomPlan,
+                hvacVisualEvidence: "CO jet exhaust fans only, no heating or cooling; carved out of ESPM Building GFA per LADBS/EPA rule.",
+                walkTimestamp: "00:08"
+            ),
+        ]
+
+        let starterEquipment: [EquipmentItem] = [
+            EquipmentItem(
+                category: .chiller,
+                tagName: "CH-1 Central Chiller",
+                roomOrZone: "Mechanical Room B1",
+                manufacturer: "Trane",
+                modelNumber: "CVHE-150",
+                serialNumber: "L18B04192",
+                capacityLabel: "150 Tons Centrifugal",
+                fuelType: "Electric",
+                voltagePhase: "480V 3-Phase",
+                ratedKW: 102.0,
+                quantity: 1,
+                hasVFD: true,
+                walkTimestamp: "00:01",
+                confirmed: true,
+                telemetry: starterTelemetry
+            ),
+            EquipmentItem(
+                category: .rooftopUnit,
+                tagName: "RTU-2 East Wing",
+                roomOrZone: "Roof Zone A",
+                manufacturer: "Carrier",
+                modelNumber: "48TCED16A2A5",
+                serialNumber: "3418G20941",
+                capacityLabel: "15 Tons Packaged",
+                fuelType: "Electric / Gas",
+                voltagePhase: "Unreadable (glare)",
+                ratedKW: 17.2,
+                quantity: 1,
+                hasVFD: false,
+                qualityFlag: "RTU-2 nameplate voltage obscured by sun glare",
+                qualitySuggestedValues: ["460V 3-Phase", "208/230V 3-Phase"],
+                walkTimestamp: "00:04",
+                confirmed: false,
+                telemetry: starterTelemetry
+            ),
+            EquipmentItem(
+                category: .fanPumpMotor,
+                tagName: "CHWP-1 & CHWP-2",
+                roomOrZone: "Mechanical Room B1",
+                manufacturer: "Bell & Gossett",
+                modelNumber: "e-1510-25HP",
+                serialNumber: "BG-90211",
+                capacityLabel: "2x 25 HP (Constant Speed)",
+                fuelType: "Electric",
+                voltagePhase: "460V 3-Phase",
+                ratedKW: 20.5,
+                quantity: 2,
+                hasVFD: false,
+                walkTimestamp: "00:02",
+                confirmed: true,
+                telemetry: starterTelemetry
+            ),
+            EquipmentItem(
+                category: .lightingFixture,
+                tagName: "2x4 Linear T8 Troffers",
+                roomOrZone: "Floors 1-4 Office",
+                manufacturer: "Lithonia",
+                modelNumber: "2GT8-332A",
+                serialNumber: "ROOM-SURVEY",
+                capacityLabel: "740x 3-Lamp T8 (88W) · Manual Switch",
+                fuelType: "Electric",
+                voltagePhase: "277V",
+                ratedKW: 0.088,
+                quantity: 740,
+                hasVFD: false,
+                walkTimestamp: "00:03",
+                confirmed: true,
+                telemetry: starterTelemetry
+            ),
+        ]
+
+        let starterWater: [WaterFixtureGroup] = [
+            WaterFixtureGroup(
+                kind: .toilet,
+                roomOrZone: "Restrooms Floors 1-4",
+                quantity: 24,
+                flowRateValue: 1.6,
+                flowRateUnit: "gpf",
+                leakObserved: false,
+                walkTimestamp: "00:05",
+                sourceNote: "Flushometer count from walkthrough"
+            ),
+            WaterFixtureGroup(
+                kind: .urinal,
+                roomOrZone: "Restrooms Floors 1-4",
+                quantity: 12,
+                flowRateValue: 1.0,
+                flowRateUnit: "gpf",
+                leakObserved: false,
+                walkTimestamp: "00:05",
+                sourceNote: "Flushometer count from walkthrough"
+            ),
+        ]
+
+        let starterRCx: [RCxFinding] = [
+            RCxFinding(
+                roomOrZone: "Roof Zone A",
+                title: "RTU-2 Economizer Damper Stuck 35% Open",
+                observation: "Voice note at 00:04: actuator linkage slipped; cooling running against hot outside air.",
+                categoryTag: "ASHRAE 0.2 RCx",
+                walkTimestamp: "00:04",
+                linkedEquipmentTag: "RTU-2 East Wing"
+            ),
+        ]
+
         var building = EBEWEBuilding(
             ownerUid: ownerUid,
             workspaceCode: workspaceCode,
@@ -59,8 +210,18 @@ enum DemoFixtures {
             billEntries: [],
             queuedPDFs: [],
             dqcAIRemediation: nil,
-            checklist: checklist
+            checklist: checklist,
+            equipmentInventory: starterEquipment,
+            waterFixtures: starterWater,
+            rcxFindings: starterRCx,
+            spatialZones: starterZones
         )
+
+        let baseline = ASHRAE211Engine.computeBaseline(for: building)
+        building.ashraeMeasures = ASHRAE211Engine.generateDeterministicMeasures(for: building, baseline: baseline)
+        let spatial = RoomPlanSpatialService.summarize(building: building)
+        building.useDetails.percentHeated = spatial.percentHeated
+        building.useDetails.percentCooled = spatial.percentCooled
 
         let issues = EBEWERulesEngine.validateBuilding(building)
         building.blockerCount = issues.filter { $0.severity.isBlockerLike }.count

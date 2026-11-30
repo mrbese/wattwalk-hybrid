@@ -2,6 +2,7 @@ import SwiftUI
 import UIKit
 
 struct Step1IntakeView: View {
+    let store: BenchmarkStore
     @Binding var building: EBEWEBuilding
     var onContinue: (() -> Void)? = nil
 
@@ -292,6 +293,9 @@ struct Step1IntakeView: View {
                         }
                     }
                 }
+
+                // Phase II A/RCx 5-Year Due Date + Hybrid LiDAR/Gemini Conditioned Area Bar
+                PhaseIIDueDateAndSpatialBarCard(building: $building, store: store)
 
                 if let onContinue {
                     Button {

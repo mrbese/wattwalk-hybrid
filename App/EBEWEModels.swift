@@ -405,4 +405,163 @@ struct EBEWEBuilding: Identifiable, Codable, Equatable, Sendable {
     var checklist: LADBSChecklistState = LADBSChecklistState()
     var blockerCount: Int = 0
     var warningCount: Int = 0
+
+    // Phase II (ASHRAE Level II / LA EBEWE A/RCx) & Hybrid Spatial Extensions
+    var equipmentInventory: [EquipmentItem] = []
+    var waterFixtures: [WaterFixtureGroup] = []
+    var rcxFindings: [RCxFinding] = []
+    var spatialZones: [SpatialZoneRecord] = []
+    var voiceTimelineNotes: [VoiceWalkNote] = []
+    var ashraeMeasures: [ASHRAEConservationMeasure] = []
+    var lpCertification: LPCertificationState = LPCertificationState()
+
+    enum CodingKeys: String, CodingKey {
+        case id, ownerUid, workspaceCode, isImmutableDemo, updatedByPlatform
+        case createdAt, updatedAt, reportingYear, buildingName, rawBuildingID, normalizedBuildingID
+        case address, postalCode, ownership, primaryType, cbcGrossSqFt, espmGrossSqFt
+        case yearBuilt, occupancyPercent, hasPhysicalGasMeter, residentialAccountCount
+        case enrolledLADWPWholeBuildingWaterSync, solarMode, mistakenlyLoggedGrossSolarWithNetGrid
+        case exemption, meterScans, useDetails, recordedVideoFilename, crossCheckAudit
+        case privacyReceipts, billEntries, queuedPDFs, dqcAIRemediation, checklist
+        case blockerCount, warningCount
+        case equipmentInventory, waterFixtures, rcxFindings, spatialZones
+        case voiceTimelineNotes, ashraeMeasures, lpCertification
+    }
+
+    init(
+        id: UUID = UUID(),
+        ownerUid: String = "local",
+        workspaceCode: String = "la-ebewe-demo",
+        isImmutableDemo: Bool = false,
+        updatedByPlatform: String = "ios",
+        createdAt: Date = Date(),
+        updatedAt: Date = Date(),
+        reportingYear: Int = 2025,
+        buildingName: String,
+        rawBuildingID: String,
+        normalizedBuildingID: String,
+        address: String,
+        postalCode: String,
+        ownership: OwnershipClassification = .privatelyOwned,
+        primaryType: PrimaryPropertyType = .office,
+        cbcGrossSqFt: Int,
+        espmGrossSqFt: Int,
+        yearBuilt: Int = 1978,
+        occupancyPercent: Int = 90,
+        hasPhysicalGasMeter: Bool = true,
+        residentialAccountCount: Int = 0,
+        enrolledLADWPWholeBuildingWaterSync: Bool = false,
+        solarMode: SolarMeteringMode = .none,
+        mistakenlyLoggedGrossSolarWithNetGrid: Bool = false,
+        exemption: ExemptionScreening = ExemptionScreening(),
+        meterScans: [PhysicalMeterScan] = [],
+        useDetails: PropertyUseDetails = PropertyUseDetails(),
+        recordedVideoFilename: String? = nil,
+        crossCheckAudit: CrossCheckAudit? = nil,
+        privacyReceipts: [PrivacyReceipt] = [],
+        billEntries: [UtilityBillEntry] = [],
+        queuedPDFs: [QueuedPDFImport] = [],
+        dqcAIRemediation: DQCAIRemediation? = nil,
+        checklist: LADBSChecklistState = LADBSChecklistState(),
+        blockerCount: Int = 0,
+        warningCount: Int = 0,
+        equipmentInventory: [EquipmentItem] = [],
+        waterFixtures: [WaterFixtureGroup] = [],
+        rcxFindings: [RCxFinding] = [],
+        spatialZones: [SpatialZoneRecord] = [],
+        voiceTimelineNotes: [VoiceWalkNote] = [],
+        ashraeMeasures: [ASHRAEConservationMeasure] = [],
+        lpCertification: LPCertificationState = LPCertificationState()
+    ) {
+        self.id = id
+        self.ownerUid = ownerUid
+        self.workspaceCode = workspaceCode
+        self.isImmutableDemo = isImmutableDemo
+        self.updatedByPlatform = updatedByPlatform
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+        self.reportingYear = reportingYear
+        self.buildingName = buildingName
+        self.rawBuildingID = rawBuildingID
+        self.normalizedBuildingID = normalizedBuildingID
+        self.address = address
+        self.postalCode = postalCode
+        self.ownership = ownership
+        self.primaryType = primaryType
+        self.cbcGrossSqFt = cbcGrossSqFt
+        self.espmGrossSqFt = espmGrossSqFt
+        self.yearBuilt = yearBuilt
+        self.occupancyPercent = occupancyPercent
+        self.hasPhysicalGasMeter = hasPhysicalGasMeter
+        self.residentialAccountCount = residentialAccountCount
+        self.enrolledLADWPWholeBuildingWaterSync = enrolledLADWPWholeBuildingWaterSync
+        self.solarMode = solarMode
+        self.mistakenlyLoggedGrossSolarWithNetGrid = mistakenlyLoggedGrossSolarWithNetGrid
+        self.exemption = exemption
+        self.meterScans = meterScans
+        self.useDetails = useDetails
+        self.recordedVideoFilename = recordedVideoFilename
+        self.crossCheckAudit = crossCheckAudit
+        self.privacyReceipts = privacyReceipts
+        self.billEntries = billEntries
+        self.queuedPDFs = queuedPDFs
+        self.dqcAIRemediation = dqcAIRemediation
+        self.checklist = checklist
+        self.blockerCount = blockerCount
+        self.warningCount = warningCount
+        self.equipmentInventory = equipmentInventory
+        self.waterFixtures = waterFixtures
+        self.rcxFindings = rcxFindings
+        self.spatialZones = spatialZones
+        self.voiceTimelineNotes = voiceTimelineNotes
+        self.ashraeMeasures = ashraeMeasures
+        self.lpCertification = lpCertification
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        ownerUid = try c.decodeIfPresent(String.self, forKey: .ownerUid) ?? "local"
+        workspaceCode = try c.decodeIfPresent(String.self, forKey: .workspaceCode) ?? "la-ebewe-demo"
+        isImmutableDemo = try c.decodeIfPresent(Bool.self, forKey: .isImmutableDemo) ?? false
+        updatedByPlatform = try c.decodeIfPresent(String.self, forKey: .updatedByPlatform) ?? "ios"
+        createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
+        updatedAt = try c.decodeIfPresent(Date.self, forKey: .updatedAt) ?? Date()
+        reportingYear = try c.decodeIfPresent(Int.self, forKey: .reportingYear) ?? 2025
+        buildingName = try c.decode(String.self, forKey: .buildingName)
+        rawBuildingID = try c.decodeIfPresent(String.self, forKey: .rawBuildingID) ?? ""
+        normalizedBuildingID = try c.decodeIfPresent(String.self, forKey: .normalizedBuildingID) ?? ""
+        address = try c.decodeIfPresent(String.self, forKey: .address) ?? ""
+        postalCode = try c.decodeIfPresent(String.self, forKey: .postalCode) ?? "90010"
+        ownership = try c.decodeIfPresent(OwnershipClassification.self, forKey: .ownership) ?? .privatelyOwned
+        primaryType = try c.decodeIfPresent(PrimaryPropertyType.self, forKey: .primaryType) ?? .office
+        cbcGrossSqFt = try c.decodeIfPresent(Int.self, forKey: .cbcGrossSqFt) ?? 0
+        espmGrossSqFt = try c.decodeIfPresent(Int.self, forKey: .espmGrossSqFt) ?? 0
+        yearBuilt = try c.decodeIfPresent(Int.self, forKey: .yearBuilt) ?? 1978
+        occupancyPercent = try c.decodeIfPresent(Int.self, forKey: .occupancyPercent) ?? 90
+        hasPhysicalGasMeter = try c.decodeIfPresent(Bool.self, forKey: .hasPhysicalGasMeter) ?? true
+        residentialAccountCount = try c.decodeIfPresent(Int.self, forKey: .residentialAccountCount) ?? 0
+        enrolledLADWPWholeBuildingWaterSync = try c.decodeIfPresent(Bool.self, forKey: .enrolledLADWPWholeBuildingWaterSync) ?? false
+        solarMode = try c.decodeIfPresent(SolarMeteringMode.self, forKey: .solarMode) ?? .none
+        mistakenlyLoggedGrossSolarWithNetGrid = try c.decodeIfPresent(Bool.self, forKey: .mistakenlyLoggedGrossSolarWithNetGrid) ?? false
+        exemption = try c.decodeIfPresent(ExemptionScreening.self, forKey: .exemption) ?? ExemptionScreening()
+        meterScans = try c.decodeIfPresent([PhysicalMeterScan].self, forKey: .meterScans) ?? []
+        useDetails = try c.decodeIfPresent(PropertyUseDetails.self, forKey: .useDetails) ?? PropertyUseDetails()
+        recordedVideoFilename = try c.decodeIfPresent(String.self, forKey: .recordedVideoFilename)
+        crossCheckAudit = try c.decodeIfPresent(CrossCheckAudit.self, forKey: .crossCheckAudit)
+        privacyReceipts = try c.decodeIfPresent([PrivacyReceipt].self, forKey: .privacyReceipts) ?? []
+        billEntries = try c.decodeIfPresent([UtilityBillEntry].self, forKey: .billEntries) ?? []
+        queuedPDFs = try c.decodeIfPresent([QueuedPDFImport].self, forKey: .queuedPDFs) ?? []
+        dqcAIRemediation = try c.decodeIfPresent(DQCAIRemediation.self, forKey: .dqcAIRemediation)
+        checklist = try c.decodeIfPresent(LADBSChecklistState.self, forKey: .checklist) ?? LADBSChecklistState()
+        blockerCount = try c.decodeIfPresent(Int.self, forKey: .blockerCount) ?? 0
+        warningCount = try c.decodeIfPresent(Int.self, forKey: .warningCount) ?? 0
+        equipmentInventory = try c.decodeIfPresent([EquipmentItem].self, forKey: .equipmentInventory) ?? []
+        waterFixtures = try c.decodeIfPresent([WaterFixtureGroup].self, forKey: .waterFixtures) ?? []
+        rcxFindings = try c.decodeIfPresent([RCxFinding].self, forKey: .rcxFindings) ?? []
+        spatialZones = try c.decodeIfPresent([SpatialZoneRecord].self, forKey: .spatialZones) ?? []
+        voiceTimelineNotes = try c.decodeIfPresent([VoiceWalkNote].self, forKey: .voiceTimelineNotes) ?? []
+        ashraeMeasures = try c.decodeIfPresent([ASHRAEConservationMeasure].self, forKey: .ashraeMeasures) ?? []
+        lpCertification = try c.decodeIfPresent(LPCertificationState.self, forKey: .lpCertification) ?? LPCertificationState()
+    }
 }

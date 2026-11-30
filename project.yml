@@ -36,8 +36,10 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
-        INFOPLIST_KEY_NSCameraUsageDescription: "Wattwalk uses the camera to scan utility meter nameplates, lobby signage, and walkthrough videos for LA EBEWE benchmarking."
-        INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "Wattwalk uses your photo library to attach meter nameplates, lobby signage, and walkthrough videos for LA EBEWE benchmarking."
+        INFOPLIST_KEY_NSCameraUsageDescription: "Wattwalk uses the camera and LiDAR scanner to capture utility meters, HVAC equipment nameplates, room dimensions, and walkthrough videos for LA EBEWE and ASHRAE Level II audits."
+        INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "Wattwalk uses your photo library to attach meter nameplates, equipment plates, lobby signage, and walkthrough videos for LA EBEWE and ASHRAE Level II audits."
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "Wattwalk uses the microphone during field walkthroughs so auditors can dictate equipment specs, water fixture counts, and retro-commissioning observations hands-free."
+        INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: "Wattwalk uses on-device speech recognition to transcribe walkthrough notes and link them to captured equipment offline in concrete basements."
         MARKETING_VERSION: "1.0.0"
         CURRENT_PROJECT_VERSION: "2"
         CODE_SIGN_STYLE: Automatic

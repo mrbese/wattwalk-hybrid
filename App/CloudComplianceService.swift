@@ -429,6 +429,257 @@ enum CloudComplianceService {
         return json
     }
 
+    // MARK: - 4. Hybrid Spatial Conditioned Area Classification (gemini-4-neon + Metric Anchors)
+
+    private struct SpatialClassificationPayload: Decodable {
+        struct ZoneItem: Decodable {
+            let zoneName: String
+            let spaceUseLabel: String
+            let areaSqFt: Int
+            let conditioning: String
+            let windowToWallRatioPercent: Int
+            let hvacVisualEvidence: String
+        }
+
+        let zones: [ZoneItem]
+        let summaryNote: String
+    }
+
+    static func classifySpatialZonesWithGemini(
+        building: EBEWEBuilding,
+        videoURL: URL?,
+        snapshotJPEGs: [Data]
+    ) async throws -> (zones: [SpatialZoneRecord], summaryNote: String, telemetry: InferenceTelemetry) {
+        guard FirebaseApp.app() != nil else { throw HybridAIError.firebaseNotConfigured }
+        let clock = ContinuousClock()
+        let start = clock.now
+
+        let schema = Schema.object(
+            properties: [
+                "summaryNote": .string(description: "Concise 1-2 sentence explanation of % heated, % cooled, WWR, and parking carve-out."),
+                "zones": .array(
+                    items: .object(
+                        properties: [
+                            "zoneName": .string(description: "Name of building zone."),
+                            "spaceUseLabel": .string(description: "ESPM / ASHRAE space use label."),
+                            "areaSqFt": .integer(description: "Metric-anchored area in sq ft preserving CBC/LiDAR total."),
+                            "conditioning": .enumeration(
+                                values: ["heated_and_cooled", "heated_only", "cooled_only", "unconditioned", "enclosed_parking"],
+                                description: "HVAC conditioning classification from visual diffusers, VAVs, chillers, or garage vents."
+                            ),
+                            "windowToWallRatioPercent": .integer(description: "Estimated WWR 0-95%."),
+                            "hvacVisualEvidence": .string(description: "Concrete visual evidence observed in walkthrough or LiDAR anchor."),
+                        ]
+                    ),
+                    description: "Conditioned and unconditioned zones summing to CBC Gross Floor Area."
+                ),
+            ]
+        )
+
+        let model = firebaseAI.generativeModel(
+            modelName: cloudModelName,
+            generationConfig: GenerationConfig(
+                maxOutputTokens: nil,
+                responseMIMEType: "application/json",
+                responseSchema: schema
+            ),
+            systemInstruction: ModelContent(
+                role: "system",
+                parts: [TextPart("""
+                You are a commercial building energy engineer performing an LA EBEWE + ASHRAE Standard 211 spatial conditioning audit.
+                Preserve the metric-anchored zone square footages provided from Apple RoomPlan LiDAR and parcel/CBC records (do not invent arbitrary total sq ft).
+                Classify each zone's HVAC conditioning status (heated_and_cooled, heated_only, cooled_only, unconditioned, or enclosed_parking) using visual HVAC evidence from walkthrough media and equipment logs.
+                Carve out enclosed parking from ESPM Building GFA per EPA Portfolio Manager rules.
+                """)]
+            )
+        )
+
+        let existingZones = building.spatialZones.map { z in
+            [
+                "zoneName": z.zoneName,
+                "spaceUseLabel": z.spaceUseLabel,
+                "areaSqFt": z.areaSqFt,
+                "source": z.measurementSource.rawValue,
+                "wwrPercent": z.windowToWallRatioPercent,
+            ] as [String: Any]
+        }
+        let contextObj: [String: Any] = [
+            "buildingName": building.buildingName,
+            "cbcGrossSqFt": building.cbcGrossSqFt,
+            "espmGrossSqFt": building.espmGrossSqFt,
+            "enclosedParkingSqFt": building.useDetails.completelyEnclosedParkingSqFt,
+            "metricAnchoredZones": existingZones,
+            "equipmentSummary": building.equipmentInventory.map { "\($0.tagName) (\($0.category.displayName), \($0.capacityLabel)) in \($0.roomOrZone)" },
+        ]
+        let ctxJSON = (try? JSONSerialization.data(withJSONObject: contextObj, options: [.prettyPrinted])).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+
+        var parts: [any Part] = [TextPart(ctxJSON)]
+        if let videoURL, let vData = try? Data(contentsOf: videoURL), vData.count <= inlineLimitBytes {
+            parts.append(InlineDataPart(data: vData, mimeType: "video/mp4"))
+        }
+        for jpeg in snapshotJPEGs.prefix(3) {
+            parts.append(InlineDataPart(data: jpeg, mimeType: "image/jpeg"))
+        }
+
+        let response = try await model.generateContent([ModelContent(role: "user", parts: parts)])
+        guard let text = response.text, let data = text.data(using: .utf8) else {
+            throw HybridAIError.invalidCloudResponse
+        }
+        let decoded = try JSONDecoder().decode(SpatialClassificationPayload.self, from: data)
+        let zones = decoded.zones.map { item in
+            let existingSource = building.spatialZones.first(where: { $0.zoneName.caseInsensitiveCompare(item.zoneName) == .orderedSame })?.measurementSource
+            return SpatialZoneRecord(
+                zoneName: item.zoneName,
+                spaceUseLabel: item.spaceUseLabel,
+                areaSqFt: max(100, item.areaSqFt),
+                conditioning: ConditioningType(rawValue: item.conditioning) ?? .heatedAndCooled,
+                windowToWallRatioPercent: min(95, max(0, item.windowToWallRatioPercent)),
+                measurementSource: existingSource == .lidarRoomPlan ? .lidarRoomPlan : .geminiClassified,
+                hvacVisualEvidence: item.hvacVisualEvidence,
+                walkTimestamp: nil
+            )
+        }
+
+        let telemetry = InferenceTelemetry(
+            taskName: "Spatial Conditioning Audit",
+            routingMode: .onlyInCloud,
+            engine: .cloudGemini,
+            modelName: cloudModelName,
+            latencyMs: elapsedMs(since: start, clock: clock),
+            costLabel: "Cloud",
+            fallbackReason: "Multimodal HVAC conditioning classification anchored on LiDAR/CBC area.",
+            upgradedFromLocal: true
+        )
+        return (zones.isEmpty ? building.spatialZones : zones, decoded.summaryNote, telemetry)
+    }
+
+    // MARK: - 5. ASHRAE Standard 211 ECM & Guideline 0.2 RCx Financial Synthesizer
+
+    private struct ECMSynthesisPayload: Decodable {
+        struct MeasureItem: Decodable {
+            let code: String
+            let track: String
+            let title: String
+            let existingCondition: String
+            let proposedAction: String
+            let annualKWhSavings: Double
+            let annualPeakKWSavings: Double
+            let annualThermsSavings: Double
+            let annualWaterGalSavings: Double
+            let annualCostSavingsUSD: Double
+            let estimatedCapexUSD: Double
+            let simplePaybackYears: Double
+            let annualMTCO2eReduction: Double
+            let interactiveEffectNote: String
+        }
+
+        let measures: [MeasureItem]
+    }
+
+    static func synthesizeASHRAE211ECMsWithGemini(
+        building: EBEWEBuilding,
+        baseline: ASHRAE211BaselineReport
+    ) async throws -> (measures: [ASHRAEConservationMeasure], telemetry: InferenceTelemetry) {
+        guard FirebaseApp.app() != nil else { throw HybridAIError.firebaseNotConfigured }
+        let clock = ContinuousClock()
+        let start = clock.now
+
+        let schema = Schema.object(
+            properties: [
+                "measures": .array(
+                    items: .object(
+                        properties: [
+                            "code": .string(description: "Code like RCx-01, ECM-01, WCM-01."),
+                            "track": .enumeration(values: ["rcx_no_low_cost", "capital_energy_retrofit", "water_retrofit"]),
+                            "title": .string(description: "Concise ASHRAE Level II measure title."),
+                            "existingCondition": .string(description: "Observed field condition from equipment/RCx logs."),
+                            "proposedAction": .string(description: "Specific retrofit or Guideline 0.2 RCx action."),
+                            "annualKWhSavings": .double(),
+                            "annualPeakKWSavings": .double(),
+                            "annualThermsSavings": .double(),
+                            "annualWaterGalSavings": .double(),
+                            "annualCostSavingsUSD": .double(),
+                            "estimatedCapexUSD": .double(),
+                            "simplePaybackYears": .double(),
+                            "annualMTCO2eReduction": .double(),
+                            "interactiveEffectNote": .string(description: "Explicit ASHRAE 211 interactive effects note."),
+                        ]
+                    ),
+                    description: "4 to 6 prioritized ASHRAE Level II ECMs and Guideline 0.2 RCx measures."
+                ),
+            ]
+        )
+
+        let model = firebaseAI.generativeModel(
+            modelName: cloudModelName,
+            generationConfig: GenerationConfig(
+                maxOutputTokens: nil,
+                responseMIMEType: "application/json",
+                responseSchema: schema
+            ),
+            systemInstruction: ModelContent(
+                role: "system",
+                parts: [TextPart("""
+                You are a California Mechanical PE preparing an ASHRAE Standard 211 Level II Energy & Water Audit and ASHRAE Guideline 0.2 Retro-Commissioning measure schedule for LA EBEWE Phase II.
+                Ground every measure in the building's real utility baseline, blended LADWP/SoCalGas tariffs, captured equipment inventory, water fixtures, and RCx observations.
+                Return realistic savings, capex, simple payback (capex / annualCostSavingsUSD), MTCO2e reductions, and interactive effects notes.
+                """)]
+            )
+        )
+
+        let inputObj: [String: Any] = [
+            "buildingName": building.buildingName,
+            "espmGrossSqFt": building.espmGrossSqFt,
+            "siteEUI": baseline.siteEUI,
+            "annualElectricKWh": baseline.annualElectricKWh,
+            "annualGasTherms": baseline.annualGasTherms,
+            "annualWaterGallons": baseline.annualWaterGallons,
+            "blendedElectricRate": baseline.blendedElectricRatePerKWh,
+            "blendedGasRate": baseline.blendedGasRatePerTherm,
+            "lightingPowerDensity": baseline.lightingPowerDensityWPerSqFt,
+            "equipment": building.equipmentInventory.map { "\($0.tagName): \($0.manufacturer) \($0.capacityLabel) (\($0.roomOrZone), VFD=\($0.hasVFD))" },
+            "waterFixtures": building.waterFixtures.map { "\($0.quantity)x \($0.kind.displayName) @ \($0.flowRateValue) \($0.flowRateUnit)" },
+            "rcxFindings": building.rcxFindings.map { "\($0.title): \($0.observation)" },
+        ]
+        let inputJSON = (try? JSONSerialization.data(withJSONObject: inputObj, options: [.prettyPrinted])).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+
+        let response = try await model.generateContent([ModelContent(role: "user", parts: [TextPart(inputJSON)])])
+        guard let text = response.text, let data = text.data(using: .utf8) else {
+            throw HybridAIError.invalidCloudResponse
+        }
+        let decoded = try JSONDecoder().decode(ECMSynthesisPayload.self, from: data)
+        let measures = decoded.measures.map { m in
+            ASHRAEConservationMeasure(
+                code: m.code,
+                track: ConservationMeasureTrack(rawValue: m.track) ?? .capitalEnergyRetrofit,
+                title: m.title,
+                existingCondition: m.existingCondition,
+                proposedAction: m.proposedAction,
+                annualKWhSavings: m.annualKWhSavings,
+                annualPeakKWSavings: m.annualPeakKWSavings,
+                annualThermsSavings: m.annualThermsSavings,
+                annualWaterGalSavings: m.annualWaterGalSavings,
+                annualCostSavingsUSD: m.annualCostSavingsUSD,
+                estimatedCapexUSD: m.estimatedCapexUSD,
+                simplePaybackYears: m.simplePaybackYears > 0 ? m.simplePaybackYears : (m.estimatedCapexUSD / max(1, m.annualCostSavingsUSD)),
+                annualMTCO2eReduction: m.annualMTCO2eReduction,
+                interactiveEffectNote: m.interactiveEffectNote
+            )
+        }
+
+        let telemetry = InferenceTelemetry(
+            taskName: "ASHRAE Level II ECM Synthesis",
+            routingMode: .onlyInCloud,
+            engine: .cloudGemini,
+            modelName: cloudModelName,
+            latencyMs: elapsedMs(since: start, clock: clock),
+            costLabel: "Cloud",
+            fallbackReason: "Cross-system ECM & RCx financial engineering powered by gemini-4-neon.",
+            upgradedFromLocal: false
+        )
+        return (measures.isEmpty ? ASHRAE211Engine.generateDeterministicMeasures(for: building, baseline: baseline) : measures, telemetry)
+    }
+
     private static func elapsedMs(
         since start: ContinuousClock.Instant,
         clock: ContinuousClock

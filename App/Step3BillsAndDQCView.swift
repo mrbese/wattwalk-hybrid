@@ -54,6 +54,7 @@ struct Step3BillsAndDQCView: View {
                 pdfIngestionCard
                 parsedMetersCard
                 dqcScorecardCard
+                ASHRAE211ReconciliationAndECMCard(building: $building, store: store)
                 aggregationHelperCard
 
                 if let onContinue {

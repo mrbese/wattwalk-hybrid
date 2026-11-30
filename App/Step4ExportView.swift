@@ -5,8 +5,11 @@ struct Step4ExportView: View {
     @Binding var building: EBEWEBuilding
     @State private var copiedMessage: String?
     @State private var showXMLPreview = false
+    @State private var showBuildingSyncPreview = false
+    @State private var showPDFPreview = false
     @State private var cachedCSVURL: URL?
     @State private var cachedPDFURL: URL?
+    @State private var cachedPDFData: Data?
     @FocusState private var isFieldFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -40,6 +43,10 @@ struct Step4ExportView: View {
             "\(building.reportingYear)",
             "\(building.billEntries.count)",
             "\(building.privacyReceipts.count)",
+            "\(building.equipmentInventory.count)",
+            "\(building.spatialZones.count)",
+            "\(building.rcxFindings.count)",
+            "\(building.ashraeMeasures.count)",
             "\(building.blockerCount)",
             "\(building.warningCount)",
             "\(gatesCompleted)",
@@ -246,40 +253,61 @@ struct Step4ExportView: View {
                         }
                     }
 
-                    // Authentic Montana EMC2050 Metallic Flake Copper Share CTA
+                    // Authentic Montana EMC2050 Metallic Flake Copper Share CTA + In-App 3-Page PDF Preview
                     if let pdfURL = cachedPDFURL {
-                        ShareLink(item: pdfURL) {
-                            HStack {
-                                Image(systemName: "doc.richtext.fill")
-                                Text("Share LADBS Compliance PDF")
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.88)
-                                Spacer()
-                                Image(systemName: "square.and.arrow.up")
-                                    .font(.system(size: 14, weight: .semibold))
+                        VStack(spacing: 10) {
+                            if cachedPDFData != nil {
+                                Button {
+                                    WWHaptics.light()
+                                    showPDFPreview = true
+                                } label: {
+                                    HStack {
+                                        Image(systemName: "doc.text.magnifyingglass")
+                                        Text("Preview 3-Page Audit & Compliance PDF")
+                                            .lineLimit(1)
+                                            .minimumScaleFactor(0.85)
+                                        Spacer()
+                                        Text("3 PAGES")
+                                            .font(.system(size: 11, weight: .bold, design: .monospaced))
+                                            .foregroundStyle(WWTheme.copperInk)
+                                    }
+                                }
+                                .buttonStyle(WWActionButtonStyle(variant: .outline))
                             }
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .shadow(color: Color(red: 0.11, green: 0.047, blue: 0.012).opacity(0.55), radius: 1.5, x: 0, y: 1)
-                            .padding(.horizontal, 16)
-                            .frame(maxWidth: .infinity, minHeight: 48)
-                            .background(WWMontanaCopperBackground())
-                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                    .strokeBorder(
-                                        LinearGradient(
-                                            colors: [
-                                                Color(red: 0.984, green: 0.894, blue: 0.765).opacity(0.40),
-                                                Color.clear,
-                                                Color(red: 0.141, green: 0.071, blue: 0.024).opacity(0.45)
-                                            ],
-                                            startPoint: .top,
-                                            endPoint: .bottom
-                                        ),
-                                        lineWidth: 1
-                                    )
-                            )
+
+                            ShareLink(item: pdfURL) {
+                                HStack {
+                                    Image(systemName: "doc.richtext.fill")
+                                    Text("Share LADBS Compliance PDF")
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.88)
+                                    Spacer()
+                                    Image(systemName: "square.and.arrow.up")
+                                        .font(.system(size: 14, weight: .semibold))
+                                }
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .shadow(color: Color(red: 0.11, green: 0.047, blue: 0.012).opacity(0.55), radius: 1.5, x: 0, y: 1)
+                                .padding(.horizontal, 16)
+                                .frame(maxWidth: .infinity, minHeight: 48)
+                                .background(WWMontanaCopperBackground())
+                                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                        .strokeBorder(
+                                            LinearGradient(
+                                                colors: [
+                                                    Color(red: 0.984, green: 0.894, blue: 0.765).opacity(0.40),
+                                                    Color.clear,
+                                                    Color(red: 0.141, green: 0.071, blue: 0.024).opacity(0.45)
+                                                ],
+                                                startPoint: .top,
+                                                endPoint: .bottom
+                                            ),
+                                            lineWidth: 1
+                                        )
+                                )
+                            }
                         }
                     }
                 }
@@ -324,9 +352,57 @@ struct Step4ExportView: View {
 
                         Button {
                             UIPasteboard.general.string = xml
-                            showCopied("Copied ESPM v27.0 XML preview.")
+                            showCopied("Copied complete ESPM v27.0 XML.")
                         } label: {
                             Label("Copy v27.0 XML", systemImage: "doc.on.doc")
+                        }
+                        .buttonStyle(WWActionButtonStyle(variant: .outline))
+                    }
+                }
+
+                // Collapsible DOE BuildingSync v2.5 XML (ASHRAE Std 211)
+                WWCard {
+                    Button {
+                        WWHaptics.light()
+                        if reduceMotion {
+                            showBuildingSyncPreview.toggle()
+                        } else {
+                            withAnimation(.spring(duration: 0.3, bounce: 0.12)) {
+                                showBuildingSyncPreview.toggle()
+                            }
+                        }
+                    } label: {
+                        HStack {
+                            WWSectionHeader(
+                                eyebrow: "05 · ASHRAE STD 211 XML",
+                                title: "DOE BuildingSync v2.5 Export",
+                                systemImage: "building.columns.fill",
+                                policyColor: WWTheme.patina
+                            )
+                            Image(systemName: "chevron.down")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(WWTheme.inkSecondary)
+                                .rotationEffect(.degrees(showBuildingSyncPreview ? 180 : 0))
+                        }
+                    }
+                    .buttonStyle(.plain)
+
+                    if showBuildingSyncPreview {
+                        let bsXML = ESPMExporter.generateBuildingSyncXML(for: building)
+                        ScrollView(.horizontal, showsIndicators: true) {
+                            Text(bsXML)
+                                .font(.system(size: 11.5, design: .monospaced))
+                                .foregroundStyle(WWTheme.inkPrimary)
+                                .textSelection(.enabled)
+                                .padding(10)
+                        }
+                        .background(WWTheme.surfaceSubtle, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+                        Button {
+                            UIPasteboard.general.string = bsXML
+                            showCopied("Copied DOE BuildingSync v2.5 XML.")
+                        } label: {
+                            Label("Copy BuildingSync XML", systemImage: "doc.on.doc")
                         }
                         .buttonStyle(WWActionButtonStyle(variant: .outline))
                     }
@@ -352,7 +428,7 @@ struct Step4ExportView: View {
             }
             let snapshot = building
             let currentIssues = EBEWERulesEngine.validateBuilding(snapshot)
-            let urls: (URL?, URL?) = await Task.detached(priority: .utility) {
+            let result: (URL?, URL?, Data?) = await Task.detached(priority: .utility) {
                 let csv = ESPMExporter.generatePropertySetupCSV(for: snapshot)
                 let csvURL = FileManager.default.temporaryDirectory
                     .appendingPathComponent("ESPM_Property_\(snapshot.normalizedBuildingID).csv")
@@ -360,13 +436,19 @@ struct Step4ExportView: View {
 
                 let pdf = ESPMExporter.generateLADBSChecklistPDF(for: snapshot, issues: currentIssues)
                 let pdfURL = FileManager.default.temporaryDirectory
-                    .appendingPathComponent("LADBS_Checklist_\(snapshot.normalizedBuildingID).pdf")
+                    .appendingPathComponent("Wattwalk_Compliance_ASHRAE211_\(snapshot.normalizedBuildingID).pdf")
                 try? pdf.write(to: pdfURL, options: [.atomic])
-                return (csvURL, pdfURL)
+                return (csvURL, pdfURL, pdf)
             }.value
             if !Task.isCancelled {
-                cachedCSVURL = urls.0
-                cachedPDFURL = urls.1
+                cachedCSVURL = result.0
+                cachedPDFURL = result.1
+                cachedPDFData = result.2
+            }
+        }
+        .sheet(isPresented: $showPDFPreview) {
+            if let data = cachedPDFData {
+                PDFDossierPreviewSheet(pdfData: data, title: "Compliance & ASHRAE II Dossier")
             }
         }
         .toolbar {

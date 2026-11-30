@@ -70,7 +70,7 @@ struct BuildingWorkspaceView: View {
                     Group {
                         switch selectedStep {
                         case 0:
-                            Step1IntakeView(building: binding) {
+                            Step1IntakeView(store: store, building: binding) {
                                 switchStep(to: 1)
                             }
                         case 1:

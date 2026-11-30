@@ -146,6 +146,9 @@ struct Step2WalkthroughView: View {
                         // 2C. Wi-Fi Walkthrough Video Cross-Check (ONLY_IN_CLOUD)
                         section2CCrossCheck
 
+                        // 2D. Continuous Voice Walk, Glare Fix Banner, Live Inventory & Before-You-Leave A/RCx Gate
+                        FieldWalkVoiceAndBeforeYouLeaveSection(building: $building, store: store)
+
                         if let onContinue {
                             Button {
                                 WWHaptics.medium()
