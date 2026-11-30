@@ -5,7 +5,7 @@ Wattwalk is a native iOS 27 field compliance app (paired with a thin Chrome `/ju
 ## For Judges (Fast Path)
 
 - **Web Filing Desk (`/judge`):** Live at `https://judge.wattwalk.co` (Firebase Hosting mirror: `https://wattwalk-judge.web.app`, built from `web/` and synced with iOS over Cloud Firestore). Also runs in local demo preview without credentials when cloned.
-- **TestFlight Public Link (iOS 27):** `https://testflight.apple.com/join/gKQfgFSs` (Build `1.0.0 (2)`, `Hackathon Judges` public group, submitted for Beta App Review).
+- **TestFlight Public Link (iOS 27):** `https://testflight.apple.com/join/gKQfgFSs` (Build `1.0.0 (3)`, `Hackathon Judges` public group).
 - **YouTube Demo Video (<= 3 min):** Pending recording on physical iPhone.
 - **1-Tap Demo Flow Inside the iOS App:**
   1. Launch Wattwalk and tap **Launch Wilshire Walkthrough** (`Wilshire Plaza Tower`, `T00021` -> `999000000021`, `84,500` CBC sq ft).
@@ -56,7 +56,7 @@ Wattwalk is a native iOS 27 field compliance app (paired with a thin Chrome `/ju
 
 Requirements: Xcode 27.2+, iOS 27.0, [XcodeGen](https://github.com/yonaskolb/XcodeGen), Node 22+ (for `web/` and `functions/`), and the Firebase CLI (for rules, Remote Config, Hosting, and Functions).
 
-1. Create a Firebase project, enable **Firebase AI Logic (Gemini Developer API)**, **App Check** (App Attest + Debug + reCAPTCHA v3), **Anonymous Auth**, **Firestore**, **Remote Config**, and **Storage**.
+1. Create a Firebase project, enable **Firebase AI Logic (Gemini Developer API)**, **App Check** (App Attest + Debug + reCAPTCHA Enterprise), **Anonymous Auth**, **Firestore**, **Remote Config**, and **Storage**.
 2. Deploy security rules and Remote Config defaults from this repo:
    `firebase deploy --only firestore:rules,storage,remoteconfig`
    (Optional: provision the Server Prompt Template in `prompts/ebewe-espm-dqc-audit-v1.md` under Firebase Console -> AI Logic -> Prompt Templates; if skipped, iOS automatically falls back to the identical prompt in `App/Prompts.swift`.)
@@ -65,9 +65,9 @@ Requirements: Xcode 27.2+, iOS 27.0, [XcodeGen](https://github.com/yonaskolb/Xco
    `firebase functions:secrets:set GOOGLE_SOLAR_API_KEY`
    `firebase deploy --only functions`
    (If skipped, `SolarScreeningService` automatically falls back to Tier B Google Maps Grounding and Tier C offline LA PV math.)
-4. Download your iOS `GoogleService-Info.plist` into `Config/GoogleService-Info.plist` (git-ignored).
+4. Download your iOS `GoogleService-Info.plist` from the Firebase Console into `Config/GoogleService-Info.plist` (git-ignored; see [`Config/GoogleService-Info.example.plist`](Config/GoogleService-Info.example.plist) for the required keys, alongside [`web/.env.example`](web/.env.example) for the Chrome companion).
 5. Run `xcodegen generate`, open `WattwalkHybrid.xcodeproj`, set your Apple Development Team, and run the `Wattwalk` scheme (or run unit tests via `xcodebuild -project WattwalkHybrid.xcodeproj -scheme Wattwalk -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -only-testing:WattwalkTests test`). On first Debug launch, copy the App Check debug token from the Xcode console and register it in Firebase Console -> App Check -> Apps -> Manage debug tokens.
-6. For the Chrome desktop companion, copy `web/.env.example` to `web/.env.local`, fill in your Firebase Web App + reCAPTCHA v3 site key, and run `cd web && npm install && npm run dev` (or `npm run build && firebase deploy --only hosting`). Both iOS and Web automatically fall back from `gemini-4-neon` to free-tier `gemini-4-hydrogen` if billing is not active on your Firebase project.
+6. For the Chrome desktop companion, copy `web/.env.example` to `web/.env.local`, fill in your Firebase Web App + reCAPTCHA Enterprise site key, and run `cd web && npm install && npm run dev` (or `npm run build && firebase deploy --only hosting`). Both iOS and Web automatically fall back from `gemini-4-neon` to free-tier `gemini-4-hydrogen` if billing is not active on your Firebase project.
 
 ## License
 

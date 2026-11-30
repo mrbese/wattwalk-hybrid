@@ -10,20 +10,20 @@ Wattwalk: a field capture app for commercial energy auditors, rebuilt from scrat
 
 ## Current state (2026-11-30)
 
-- SwiftUI app, iOS 27 only, iPhone only, paired with a Chrome `/judge` companion in `web/` (Firebase JS SDK `13.4.0`, deployed to Firebase Hosting) and an App-Check-protected Cloud Function (`functions/index.js`, `screenRooftopSolar`).
+- SwiftUI app, iOS 27 only, iPhone only, paired with a Chrome `/judge` companion in `web/` (Firebase JS SDK `13.4.0`, hosted at `https://judge.wattwalk.co` on Cloudflare Pages and mirrored at `https://wattwalk-judge.web.app` on Firebase Hosting) and an App-Check-protected Cloud Function (`functions/index.js`, `screenRooftopSolar`).
 - Firebase iOS SDK `13.1.1` (`FirebaseCore`, `FirebaseAILogic`, `FirebaseAppCheck`, `FirebaseRemoteConfig`, `FirebaseFirestore`, `FirebaseAuth`, `FirebaseStorage`).
 - `App/WattwalkApp.swift`: app entry. Sets up App Check (debug provider in Debug, App Attest in Release), configures Firestore 100 MB persistent offline cache, Remote Config, and anonymous auth.
 - `App/HybridAI.swift`: routing service using `SystemLanguageModel.default` + `LanguageModelSession` offline/on-device, `firebaseAI.geminiLanguageModel(name:)` for cloud `LanguageModelSession` fallback, and `firebaseAI.generativeModel` (`gemini-4-neon` with automatic `gemini-4-hydrogen` fallback) for multimodal Vision ROI upgrades.
 - `App/PrivacyRedactor.swift`: strict `ONLY_ON_DEVICE` tenant lease/CISR PII scrubber with zero Firebase imports (`0B` raw PII to cloud).
 - `App/HybridFieldTools.swift`, `App/LiveLadderSessionService.swift`, `App/SolarScreeningService.swift`, `App/CloudComplianceService.swift`, `App/RoomPlanSpatialService.swift`, `App/ASHRAE211Engine.swift`, `App/ESPMExporter.swift`: shared `FoundationModels.Tool` streaming copilot, Gemini Live API Ladder Mode, 3-tier rooftop solar screening, walkthrough video/PDF/Server-Template/Maps/Search/Code-Execution services, RoomPlan LiDAR math, and 3-page PDF + ESPM/BuildingSync XML exports.
-- Unit tests (`WattwalkTests`) pass on iOS Simulator; physical iPhone E2E verified via `WattwalkPhysicalE2EUITests`; TestFlight public link live (update build to `1.0.0 (3)` before final submission).
+- Unit tests (`WattwalkTests`, 35/35) pass on iOS Simulator; physical iPhone E2E verified via `WattwalkPhysicalE2EUITests`; TestFlight public link live with Build `1.0.0 (3)` uploaded.
 
 ## Next steps
 
-1. Verify Sprint 3 quota account retention through Dec 10 to 16 judging (and keep `gemini-4-hydrogen` free-tier fallback ready).
-2. Upload TestFlight Build `1.0.0 (3)` so judges test the latest Tracks 1 to 5 build.
-3. Record and upload the public YouTube demo video (<= 3 minutes) showing physical iPhone Airplane Mode + reconnect + Chrome `/judge`.
-4. Flip `mrbese/wattwalk-hybrid` public after Omer's approval and submit on Devpost before Monday Nov 30, 2026, 2:00 PM PT.
+1. Keep TestFlight Build `1.0.0 (3)` stable (no risky app changes before 2:00 PM PT) and keep `gemini-4-hydrogen` free-tier fallback ready for Dec 10 to 16 judging.
+2. Verify App Check reCAPTCHA domains for `https://judge.wattwalk.co` and `https://wattwalk-judge.web.app`.
+3. Record and upload the public YouTube demo video (<= 3 minutes) showing physical iPhone Airplane Mode + reconnect + Live Ladder + CC-BY walkthrough video + Chrome `/judge`.
+4. Add the YouTube URL to `README.md` and `docs/DEVPOST.md`, flip `mrbese/wattwalk-hybrid` public after Omer's approval, and submit on Devpost before Monday Nov 30, 2026, 2:00 PM PT.
 
 ## Build
 

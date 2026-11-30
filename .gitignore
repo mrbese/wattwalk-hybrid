@@ -1,6 +1,7 @@
 # Firebase app config: each developer downloads their own from the Firebase console.
 Config/GoogleService-Info.plist
 GoogleService-Info*.plist
+!Config/GoogleService-Info.example.plist
 
 # Secrets
 .env

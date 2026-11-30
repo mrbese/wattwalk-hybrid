@@ -23,9 +23,9 @@ Everything this repo is built against. Read it before any work here.
 | Demo video: public on YouTube, 3 minutes or less, English, app running on iOS | Beat sheet ready in `docs/DEVPOST.md`; record on physical iPhone |
 | Devpost text: how we used Firebase AI Logic, features, value proposition | Drafted in `docs/DEVPOST.md` |
 | Pre-existing work disclosed, with a summary of what was built in the period | Disclosed in `README.md` and `docs/DEVPOST.md` |
-| Runs consistently and works as shown | Verified on physical iPhone 15 Pro (`WattwalkPhysicalE2EUITests` E2E), iOS 27 Simulator (`WattwalkTests` all suites green), live Cloud Function (App Check enforced), and live Chrome `/judge` |
+| Runs consistently and works as shown | Verified on physical iPhone 15 Pro (`WattwalkPhysicalE2EUITests` E2E), iOS 27 Simulator (`WattwalkTests` 35/35 green), live Cloud Function (App Check enforced), and live Chrome `/judge` (`https://judge.wattwalk.co`, mirror `https://wattwalk-judge.web.app`) |
 | Free, English, no third-party logos or ads in the submission | Verified in UI and `/judge` |
-| Strongly encouraged: a test build for judges (TestFlight public link) | Public link `https://testflight.apple.com/join/gKQfgFSs` live (currently Build `1.0.0 (2)`; upload Build `1.0.0 (3)` before final submission) |
+| Strongly encouraged: a test build for judges (TestFlight public link) | Public link `https://testflight.apple.com/join/gKQfgFSs` live (Build `1.0.0 (3)` uploaded for `Hackathon Judges` public group) |
 
 ## 3. Stage two: how it is scored
 
