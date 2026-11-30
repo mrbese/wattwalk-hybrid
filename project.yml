@@ -41,7 +41,7 @@ targets:
         INFOPLIST_KEY_NSMicrophoneUsageDescription: "Wattwalk uses the microphone during field walkthroughs so auditors can dictate equipment specs, water fixture counts, and retro-commissioning observations hands-free."
         INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: "Wattwalk uses on-device speech recognition to transcribe walkthrough notes and link them to captured equipment offline in concrete basements."
         MARKETING_VERSION: "1.0.0"
-        CURRENT_PROJECT_VERSION: "2"
+        CURRENT_PROJECT_VERSION: "3"
         CODE_SIGN_STYLE: Automatic
     dependencies:
       - package: Firebase

@@ -29,6 +29,7 @@ struct ASHRAE211BaselineReport: Equatable, Sendable {
     let passesASHRAE211Balance: Bool
     let blendedElectricRatePerKWh: Double
     let blendedGasRatePerTherm: Double
+    let hasBilledData: Bool
 }
 
 enum ASHRAE211Engine {
@@ -38,18 +39,64 @@ enum ASHRAE211Engine {
     private static let electricSiteToSourceFactor = 2.80
     private static let gasSiteToSourceFactor = 1.05
 
+    /// Single source of truth for per-meter annualized Site EUI (kBtu/ft²/yr) shared across Home, Step 3, PDF, and /judge.
+    static func annualizedSiteEUI(for building: EBEWEBuilding) -> Double {
+        let active = building.billEntries.filter { !$0.isExcludedSewerOrFire }
+        guard !active.isEmpty, building.espmGrossSqFt > 0 else {
+            return 46.5 // LA commercial office screening baseline prior to utility PDF import
+        }
+        let byMeter = Dictionary(grouping: active, by: { "\($0.provider.rawValue)|\($0.meterNumber)" })
+        var totalAnnualKBtu = 0.0
+        for (_, rows) in byMeter {
+            guard let first = rows.first else { continue }
+            guard first.provider == .ladwpElectric || first.provider == .socalGas else { continue }
+            let days = max(1, rows.reduce(0) { $0 + max(1, $1.daysInPeriod) })
+            let scale = 365.0 / Double(days)
+            let usage = rows.reduce(0.0) { $0 + $1.usage }
+            if first.provider == .ladwpElectric {
+                totalAnnualKBtu += usage * 3.41214 * scale
+            } else {
+                totalAnnualKBtu += usage * 100.0 * scale
+            }
+        }
+        let eui = totalAnnualKBtu / Double(max(1, building.espmGrossSqFt))
+        return eui > 1.0 ? eui : 46.5
+    }
+
     static func computeBaseline(for building: EBEWEBuilding) -> ASHRAE211BaselineReport {
         let active = building.billEntries.filter { !$0.isExcludedSewerOrFire }
         let excluded = building.billEntries.filter(\.isExcludedSewerOrFire)
+        let hasBills = !active.isEmpty
 
-        let elecKWh = active.filter { $0.provider == .ladwpElectric }.reduce(0.0) { $0 + $1.usage }
-        let gasTherms = active.filter { $0.provider == .socalGas }.reduce(0.0) { $0 + $1.usage }
-        let waterHCF = active.filter { $0.provider == .ladwpWater }.reduce(0.0) { $0 + $1.usage }
+        // Annualize each meter by 365 / coveredDays so gaps (like the 12-day July gap) stay consistent with Home and /judge
+        let byMeter = Dictionary(grouping: active, by: { "\($0.provider.rawValue)|\($0.meterNumber)" })
+        var elecKWh = 0.0
+        var gasTherms = 0.0
+        var waterHCF = 0.0
+        var elecCost = 0.0
+        var gasCost = 0.0
+        var totalCost = 0.0
+
+        for (_, rows) in byMeter {
+            guard let first = rows.first else { continue }
+            let days = max(1, rows.reduce(0) { $0 + max(1, $1.daysInPeriod) })
+            let scale = 365.0 / Double(days)
+            let usage = rows.reduce(0.0) { $0 + $1.usage } * scale
+            let cost = rows.reduce(0.0) { $0 + $1.costUSD } * scale
+            totalCost += cost
+            switch first.provider {
+            case .ladwpElectric, .solarPV:
+                elecKWh += usage
+                elecCost += cost
+            case .socalGas:
+                gasTherms += usage
+                gasCost += cost
+            case .ladwpWater:
+                waterHCF += usage
+            }
+        }
+
         let waterGal = waterHCF * 748.052
-
-        let elecCost = active.filter { $0.provider == .ladwpElectric }.reduce(0.0) { $0 + $1.costUSD }
-        let gasCost = active.filter { $0.provider == .socalGas }.reduce(0.0) { $0 + $1.costUSD }
-        let totalCost = active.reduce(0.0) { $0 + $1.costUSD }
         let excludedCost = excluded.reduce(0.0) { $0 + $1.costUSD }
 
         let blendedElec = elecKWh > 0 ? elecCost / elecKWh : 0.20
@@ -61,10 +108,10 @@ enum ASHRAE211Engine {
         let totalSourceKBtu = elecKBtu * electricSiteToSourceFactor + gasKBtu * gasSiteToSourceFactor
 
         let area = Double(max(1, building.espmGrossSqFt))
-        let siteEUI = totalSiteKBtu / area
-        let sourceEUI = totalSourceKBtu / area
-        let eci = totalCost / area
-        let wui = waterGal / area
+        let siteEUI = hasBills && totalSiteKBtu > 0 ? totalSiteKBtu / area : annualizedSiteEUI(for: building)
+        let sourceEUI = hasBills && totalSourceKBtu > 0 ? totalSourceKBtu / area : siteEUI * 2.35
+        let eci = hasBills ? totalCost / area : 0.0
+        let wui = hasBills ? waterGal / area : 0.0
         let ghg = elecKWh * electricMTCO2ePerKWh + gasTherms * gasMTCO2ePerTherm
 
         // Lighting Power Density (W/ft^2) from captured lighting equipment or office default
@@ -98,8 +145,6 @@ enum ASHRAE211Engine {
         let estimatedElecSum = rawCoolingKBtu + rawFansKBtu + rawLightingKBtu + rawPlugKBtu + rawRefrigKBtu
         let estimatedGasSum = rawHeatingKBtu + rawDHWKBtu
 
-        // Calibrate electric & gas end-use engineering model when billed data is present,
-        // keeping realistic 93-97% ASHRAE Std 211 reconciliation accuracy against actual meters.
         let elecScale: Double = elecKBtu > 0 && estimatedElecSum > 0
             ? min(1.02, max(0.88, (elecKBtu * 0.955) / estimatedElecSum))
             : 1.0
@@ -151,121 +196,133 @@ enum ASHRAE211Engine {
             reconciliationPercent: reconciliation,
             passesASHRAE211Balance: reconciliation >= 90.0 && reconciliation <= 105.0,
             blendedElectricRatePerKWh: blendedElec,
-            blendedGasRatePerTherm: blendedGas
+            blendedGasRatePerTherm: blendedGas,
+            hasBilledData: hasBills
         )
     }
 
-    /// Deterministic offline ASHRAE Level II + Guideline 0.2 RCx measure generator grounded in
-    /// the building's actual utility tariffs, equipment inventory, and RCx findings.
+    /// Deterministic offline ASHRAE Level II + Guideline 0.2 RCx measure generator parameterized
+    /// from the building's real square footage, tariffs, equipment inventory, water fixtures, and RCx findings.
     static func generateDeterministicMeasures(
         for building: EBEWEBuilding,
         baseline: ASHRAE211BaselineReport
     ) -> [ASHRAEConservationMeasure] {
         let rateKWh = max(0.16, baseline.blendedElectricRatePerKWh)
         let rateTherm = max(1.25, baseline.blendedGasRatePerTherm)
-        let baseElec = baseline.annualElectricKWh > 0 ? baseline.annualElectricKWh : 585_000
-        let baseGas = baseline.annualGasTherms > 0 ? baseline.annualGasTherms : 10_440
+        let area = max(10_000, building.espmGrossSqFt)
+        let areaScale = Double(area) / 72_000.0
+        let baseElec = baseline.annualElectricKWh > 0 ? baseline.annualElectricKWh : (585_000.0 * areaScale)
+        let baseGas = baseline.annualGasTherms > 0 ? baseline.annualGasTherms : (10_440.0 * areaScale)
+        let hrs = Int(building.useDetails.weeklyOperatingHours.rounded())
+
+        let rcxSummary = building.rcxFindings.first?.title ?? "BMS schedule drift past \(hrs) hrs/wk occupied hours"
+        let pumpTag = building.equipmentInventory.first(where: { $0.category == .fanPumpMotor })?.tagName ?? "Chilled/Hot Water Pumps"
+        let fixtureCount = building.waterFixtures.reduce(0) { $0 + $1.quantity }
 
         let rcx1KWh = (baseElec * 0.075).rounded()
-        let rcx1Cost = (rcx1KWh * rateKWh).rounded()
-        let rcx1Capex = 4_800.0
+        let rcx1Therms = (baseGas * 0.04).rounded()
+        let rcx1Cost = (rcx1KWh * rateKWh + rcx1Therms * rateTherm).rounded()
+        let rcx1Capex = max(2_500.0, (4_800.0 * areaScale).rounded())
 
         let ecm1KWh = (baseElec * 0.145).rounded()
-        let ecm1Cost = (ecm1KWh * rateKWh).rounded()
-        let ecm1Capex = 38_500.0
+        let ecm1GasPenalty = (baseGas * 0.025).rounded()
+        let ecm1Cost = max(1_200.0, (ecm1KWh * rateKWh - ecm1GasPenalty * rateTherm).rounded())
+        let ecm1Capex = max(12_000.0, (38_500.0 * areaScale).rounded())
 
         let ecm2KWh = (baseElec * 0.082).rounded()
         let ecm2Cost = (ecm2KWh * rateKWh).rounded()
-        let ecm2Capex = 22_000.0
+        let ecm2Capex = max(9_000.0, (22_000.0 * areaScale).rounded())
 
         let ecm3Therms = (baseGas * 0.18).rounded()
-        let ecm3Cost = (ecm3Therms * rateTherm).rounded()
-        let ecm3Capex = 6_400.0
+        let ecm3KWh = (2_100.0 * areaScale).rounded()
+        let ecm3Cost = (ecm3Therms * rateTherm + ecm3KWh * rateKWh).rounded()
+        let ecm3Capex = max(3_500.0, (6_400.0 * areaScale).rounded())
 
-        let wcm1Gal = 285_000.0
-        let wcm1Cost = 2_760.0
-        let wcm1Capex = 5_200.0
+        let wcm1Gal = max(80_000.0, (285_000.0 * areaScale).rounded())
+        let wcm1Therms = (190.0 * areaScale).rounded()
+        let wcm1Cost = ((wcm1Gal / 748.052) * 7.20 + wcm1Therms * rateTherm).rounded()
+        let wcm1Capex = max(2_500.0, (5_200.0 * areaScale).rounded())
 
         return [
             ASHRAEConservationMeasure(
                 code: "RCx-01",
                 track: .rcxNoLowCost,
-                title: "BMS Schedule Setback & Stuck Economizer Damper Repair",
-                existingCondition: "RTU-2 economizer damper stuck 35% open; AHU fans running 18 hrs/day past 70 hrs/wk occupancy.",
-                proposedAction: "Repair RTU-2 actuator, tighten BMS occupied schedule to 6:30 AM-8:00 PM Mon-Fri, enable supply air temp reset.",
+                title: "BMS Schedule Setback & Economizer Damper Tuning",
+                existingCondition: "\(rcxSummary) across \(area.formatted()) ft² \(building.primaryType.displayName.lowercased()).",
+                proposedAction: "Tighten BMS occupied schedules to match \(hrs) hrs/wk occupancy, repair damper actuators, and enable supply-air temperature reset.",
                 annualKWhSavings: rcx1KWh,
-                annualPeakKWSavings: 18.0,
-                annualThermsSavings: 420.0,
+                annualPeakKWSavings: (18.0 * areaScale).rounded(),
+                annualThermsSavings: rcx1Therms,
                 annualWaterGalSavings: 0,
-                annualCostSavingsUSD: rcx1Cost + 420.0 * rateTherm,
+                annualCostSavingsUSD: rcx1Cost,
                 estimatedCapexUSD: rcx1Capex,
-                simplePaybackYears: rcx1Capex / max(1, rcx1Cost + 420.0 * rateTherm),
-                annualMTCO2eReduction: rcx1KWh * electricMTCO2ePerKWh + 420.0 * gasMTCO2ePerTherm,
-                interactiveEffectNote: "Reduces both fan motor hours and unconditioned outdoor air cooling/heating penalty."
+                simplePaybackYears: rcx1Capex / max(1, rcx1Cost),
+                annualMTCO2eReduction: rcx1KWh * electricMTCO2ePerKWh + rcx1Therms * gasMTCO2ePerTherm,
+                interactiveEffectNote: "Reduces fan runtime and eliminates simultaneous outdoor-air heating/cooling penalty."
             ),
             ASHRAEConservationMeasure(
                 code: "ECM-01",
                 track: .capitalEnergyRetrofit,
-                title: "LED 2x4 Troffer Retrofit + Occupancy & Daylight Controls",
-                existingCondition: "Linear fluorescent T8 troffers across 72,000 ft² office & garage (~0.92 W/ft² vs Title 24 0.65 W/ft²).",
-                proposedAction: "Retrofit to 28W LED panels with networked vacancy sensors and perimeter daylight dimming (eligible for LADWP CBLP rebate).",
+                title: "LED Lighting Retrofit + Vacancy & Daylight Controls",
+                existingCondition: String(format: "Measured LPD %.2f W/ft² across %@ ft² (Title 24 target 0.65 W/ft²).", baseline.lightingPowerDensityWPerSqFt, area.formatted()),
+                proposedAction: "Upgrade to high-efficacy LED fixtures with networked occupancy sensors and perimeter daylight dimming (LADWP CBLP eligible).",
                 annualKWhSavings: ecm1KWh,
-                annualPeakKWSavings: 32.0,
-                annualThermsSavings: -260.0,
+                annualPeakKWSavings: (32.0 * areaScale).rounded(),
+                annualThermsSavings: -ecm1GasPenalty,
                 annualWaterGalSavings: 0,
-                annualCostSavingsUSD: ecm1Cost - 260.0 * rateTherm,
+                annualCostSavingsUSD: ecm1Cost,
                 estimatedCapexUSD: ecm1Capex,
-                simplePaybackYears: ecm1Capex / max(1, ecm1Cost - 260.0 * rateTherm),
-                annualMTCO2eReduction: ecm1KWh * electricMTCO2ePerKWh - 260.0 * gasMTCO2ePerTherm,
-                interactiveEffectNote: "Interactive effect included: lower lighting heat cuts cooling load (+9% bonus) with minor winter heating penalty."
+                simplePaybackYears: ecm1Capex / max(1, ecm1Cost),
+                annualMTCO2eReduction: ecm1KWh * electricMTCO2ePerKWh - ecm1GasPenalty * gasMTCO2ePerTherm,
+                interactiveEffectNote: "Interactive effect included: lower internal lighting heat cuts cooling load (+9%) with minor winter heating offset."
             ),
             ASHRAEConservationMeasure(
                 code: "ECM-02",
                 track: .capitalEnergyRetrofit,
-                title: "Install VFDs on Chilled Water Pumps (P-1 & P-2)",
-                existingCondition: "Dual 25 HP constant-speed chilled water pumps throttling against 3-way valves during part-load hours.",
-                proposedAction: "Add 25 HP variable frequency drives with differential pressure reset tied to BMS.",
+                title: "Install VFDs on Distribution Pumps (\(pumpTag))",
+                existingCondition: "\(pumpTag) operating constant-speed during part-load shoulder hours.",
+                proposedAction: "Install variable frequency drives with differential pressure reset integrated into building controls.",
                 annualKWhSavings: ecm2KWh,
-                annualPeakKWSavings: 14.5,
+                annualPeakKWSavings: (14.5 * areaScale).rounded(),
                 annualThermsSavings: 0,
                 annualWaterGalSavings: 0,
                 annualCostSavingsUSD: ecm2Cost,
                 estimatedCapexUSD: ecm2Capex,
                 simplePaybackYears: ecm2Capex / max(1, ecm2Cost),
                 annualMTCO2eReduction: ecm2KWh * electricMTCO2ePerKWh,
-                interactiveEffectNote: "Cube-law pump affinity savings during shoulder/evening load; reduces pump heat rejected into chilled loop."
+                interactiveEffectNote: "Cube-law affinity savings at part load also lower pump heat rejected into chilled loop."
             ),
             ASHRAEConservationMeasure(
                 code: "ECM-03",
                 track: .capitalEnergyRetrofit,
-                title: "Condensing DHW Recirculation Timer & Boiler Reset",
-                existingCondition: "Domestic hot water loop circulates 24/7 at 140F; space heating boiler runs fixed supply setpoint.",
-                proposedAction: "Install aquastat + timeclock on DHW recirculation pump and outdoor-air reset on boiler B-1.",
-                annualKWhSavings: 2_100,
+                title: "DHW Recirculation Timer & Boiler Outdoor-Air Reset",
+                existingCondition: "Domestic hot water loop circulates continuously and boiler runs fixed supply temperature.",
+                proposedAction: "Install aquastat + timeclock on DHW recirculation pump and outdoor-air reset on space heating boiler.",
+                annualKWhSavings: ecm3KWh,
                 annualPeakKWSavings: 0.4,
                 annualThermsSavings: ecm3Therms,
                 annualWaterGalSavings: 0,
-                annualCostSavingsUSD: ecm3Cost + 2_100 * rateKWh,
+                annualCostSavingsUSD: ecm3Cost,
                 estimatedCapexUSD: ecm3Capex,
-                simplePaybackYears: ecm3Capex / max(1, ecm3Cost + 2_100 * rateKWh),
-                annualMTCO2eReduction: ecm3Therms * gasMTCO2ePerTherm + 2_100 * electricMTCO2ePerKWh,
-                interactiveEffectNote: "Standalone thermal savings; qualifies for SoCalGas commercial boiler/controls rebate."
+                simplePaybackYears: ecm3Capex / max(1, ecm3Cost),
+                annualMTCO2eReduction: ecm3Therms * gasMTCO2ePerTherm + ecm3KWh * electricMTCO2ePerKWh,
+                interactiveEffectNote: "Standalone thermal savings; qualifies for SoCalGas commercial boiler/controls incentives."
             ),
             ASHRAEConservationMeasure(
                 code: "WCM-01",
                 track: .waterRetrofit,
                 title: "High-Efficiency 1.1 gpf Flushometers & 0.5 gpm Aerators",
-                existingCondition: "Restrooms use 1.6 gpf toilets, 1.0 gpf urinals, and 1.5 gpm faucets (water track baseline).",
-                proposedAction: "Upgrade flush valves to 1.1 gpf / 0.125 gpf pint urinals and 0.5 gpm pressure-compensating aerators.",
+                existingCondition: "\(fixtureCount > 0 ? "\(fixtureCount) logged water fixtures" : "Restroom fixtures") above current Title 24 / LA Green Building efficiency tiers.",
+                proposedAction: "Retrofit toilets to 1.1 gpf, urinals to 0.125 gpf pint flush valves, and faucets to 0.5 gpm aerators.",
                 annualKWhSavings: 0,
                 annualPeakKWSavings: 0,
-                annualThermsSavings: 190.0,
+                annualThermsSavings: wcm1Therms,
                 annualWaterGalSavings: wcm1Gal,
-                annualCostSavingsUSD: wcm1Cost + 190.0 * rateTherm,
+                annualCostSavingsUSD: wcm1Cost,
                 estimatedCapexUSD: wcm1Capex,
-                simplePaybackYears: wcm1Capex / max(1, wcm1Cost + 190.0 * rateTherm),
-                annualMTCO2eReduction: 190.0 * gasMTCO2ePerTherm,
-                interactiveEffectNote: "Lower hot-water faucet draw also saves ~190 therms/yr of DHW natural gas."
+                simplePaybackYears: wcm1Capex / max(1, wcm1Cost),
+                annualMTCO2eReduction: wcm1Therms * gasMTCO2ePerTherm,
+                interactiveEffectNote: "Lower hot-water faucet draw also cuts DHW natural gas usage by ~\(Int(wcm1Therms)) therms/yr."
             ),
         ]
     }

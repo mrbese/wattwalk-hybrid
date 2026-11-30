@@ -303,6 +303,17 @@ function estimateSiteEUI(building: EBEWEBuilding): number {
   return Math.min(115, Math.max(24, raw));
 }
 
+function phaseIIDueDateLabel(normalizedBuildingID: string): string {
+  const digits = normalizedBuildingID.replace(/\D/g, '');
+  if (!digits) return 'Dec 1, 2026';
+  const last = Number(digits[digits.length - 1]);
+  if (last === 0 || last === 1) return 'Dec 1, 2026';
+  if (last === 2 || last === 3) return 'Dec 1, 2027';
+  if (last === 4 || last === 5) return 'Dec 1, 2028';
+  if (last === 6 || last === 7) return 'Dec 1, 2029';
+  return 'Dec 1, 2030';
+}
+
 function formatBriefLines(text: string): string[] {
   return text
     .split('\n')
@@ -1243,6 +1254,160 @@ export default function App() {
               </div>
             </div>
           )}
+
+          {/* 4B. Compact Phase II ASHRAE Level II & Hybrid Spatial Summary */}
+          {(() => {
+            const zones = activeBuilding.spatialZones ?? [];
+            const equipment = activeBuilding.equipmentInventory ?? [];
+            const waterFixtures = activeBuilding.waterFixtures ?? [];
+            const rcxFindings = activeBuilding.rcxFindings ?? [];
+            const measures = activeBuilding.ashraeMeasures ?? [];
+
+            const condSqFt = zones
+              .filter((z) =>
+                ['heated_and_cooled', 'heated_only', 'cooled_only'].includes(z.conditioning)
+              )
+              .reduce((s, z) => s + z.areaSqFt, 0);
+            const uncondSqFt = zones
+              .filter((z) => z.conditioning === 'unconditioned')
+              .reduce((s, z) => s + z.areaSqFt, 0);
+            const parkSqFt = zones
+              .filter((z) => z.conditioning === 'enclosed_parking')
+              .reduce((s, z) => s + z.areaSqFt, 0);
+            const totalZoneSqFt = Math.max(1, condSqFt + uncondSqFt + parkSqFt);
+            const espmZoneBase = Math.max(1, condSqFt + uncondSqFt);
+            const pctConditioned =
+              zones.length > 0
+                ? Math.round((condSqFt / espmZoneBase) * 100)
+                : activeBuilding.useDetails.percentCooled;
+
+            const totalSavings = measures.reduce((s, m) => s + m.annualCostSavingsUSD, 0);
+            const totalCapex = measures.reduce((s, m) => s + m.estimatedCapexUSD, 0);
+            const blendedPayback = totalSavings > 0 ? totalCapex / totalSavings : 0;
+            const totalGHG = measures.reduce((s, m) => s + m.annualMTCO2eReduction, 0);
+
+            return (
+              <div className="ww-card ww-fade-up rounded-3xl p-6">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <span
+                      className="font-mono text-[11px] font-semibold uppercase tracking-wider"
+                      style={{ color: 'var(--patina)' }}
+                    >
+                      PHASE II · ASHRAE STD 211 + GUIDELINE 0.2 A/RCX
+                    </span>
+                    <h3 className="font-serif-display mt-1 text-xl font-medium">
+                      Spatial Conditioning & ECM Schedule
+                    </h3>
+                  </div>
+                  <span
+                    className="shrink-0 whitespace-nowrap rounded-full px-3 py-1 font-mono text-[11px] font-semibold"
+                    style={{ backgroundColor: 'var(--brass-soft)', color: 'var(--brass)' }}
+                  >
+                    DUE {phaseIIDueDateLabel(activeBuilding.normalizedBuildingID).toUpperCase()}
+                  </span>
+                </div>
+
+                {/* Proportional Conditioned / Unconditioned / Parking Bar */}
+                {zones.length > 0 && (
+                  <div className="mt-4 space-y-2">
+                    <div className="flex h-3 w-full overflow-hidden rounded-full bg-black/15">
+                      {condSqFt > 0 && (
+                        <div
+                          style={{
+                            width: `${(condSqFt / totalZoneSqFt) * 100}%`,
+                            backgroundColor: 'var(--patina)',
+                          }}
+                          title={`Conditioned: ${condSqFt.toLocaleString()} ft2`}
+                        />
+                      )}
+                      {uncondSqFt > 0 && (
+                        <div
+                          style={{
+                            width: `${(uncondSqFt / totalZoneSqFt) * 100}%`,
+                            backgroundColor: 'var(--silver)',
+                          }}
+                          title={`Unconditioned: ${uncondSqFt.toLocaleString()} ft2`}
+                        />
+                      )}
+                      {parkSqFt > 0 && (
+                        <div
+                          style={{
+                            width: `${(parkSqFt / totalZoneSqFt) * 100}%`,
+                            backgroundColor: 'var(--brass)',
+                          }}
+                          title={`Enclosed Parking: ${parkSqFt.toLocaleString()} ft2`}
+                        />
+                      )}
+                    </div>
+                    <div
+                      className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]"
+                      style={{ color: 'var(--ink-2)' }}
+                    >
+                      <span>
+                        Conditioned {condSqFt.toLocaleString()} ft² ({pctConditioned}% of ESPM GFA)
+                      </span>
+                      <span>Uncond. {uncondSqFt.toLocaleString()} ft²</span>
+                      <span>Parking {parkSqFt.toLocaleString()} ft² (Carved Out)</span>
+                    </div>
+                  </div>
+                )}
+
+                <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                  <div className="ww-subpanel rounded-2xl p-3">
+                    <div className="font-mono text-[10px]" style={{ color: 'var(--ink-3)' }}>
+                      FIELD INVENTORY
+                    </div>
+                    <div className="mt-1 font-mono text-base font-semibold tabular-nums">
+                      {equipment.length} Equip · {waterFixtures.length} Water
+                    </div>
+                    <div className="font-mono text-[11px]" style={{ color: 'var(--brass)' }}>
+                      {rcxFindings.length} RCx Findings
+                    </div>
+                  </div>
+                  <div className="ww-subpanel rounded-2xl p-3">
+                    <div className="font-mono text-[10px]" style={{ color: 'var(--ink-3)' }}>
+                      ANNUAL SAVINGS
+                    </div>
+                    <div
+                      className="mt-1 font-mono text-base font-semibold tabular-nums"
+                      style={{ color: 'var(--patina)' }}
+                    >
+                      ${Math.round(totalSavings).toLocaleString()}/yr
+                    </div>
+                    <div className="font-mono text-[11px]" style={{ color: 'var(--ink-2)' }}>
+                      {measures.length} ASHRAE II Measures
+                    </div>
+                  </div>
+                  <div className="ww-subpanel rounded-2xl p-3">
+                    <div className="font-mono text-[10px]" style={{ color: 'var(--ink-3)' }}>
+                      BLENDED PAYBACK
+                    </div>
+                    <div
+                      className="mt-1 font-mono text-base font-semibold tabular-nums"
+                      style={{ color: 'var(--copper-ink)' }}
+                    >
+                      {blendedPayback > 0 ? `${blendedPayback.toFixed(1)} yrs` : 'Pending'}
+                    </div>
+                    <div className="font-mono text-[11px]" style={{ color: 'var(--ink-2)' }}>
+                      CapEx ${Math.round(totalCapex).toLocaleString()}
+                    </div>
+                  </div>
+                  <div className="ww-subpanel rounded-2xl p-3">
+                    <div className="font-mono text-[10px]" style={{ color: 'var(--ink-3)' }}>
+                      GHG REDUCTION
+                    </div>
+                    <div className="mt-1 font-mono text-base font-semibold tabular-nums">
+                      -{totalGHG.toFixed(1)} MTCO2e
+                    </div>
+                    <div className="font-mono text-[11px]" style={{ color: 'var(--ink-2)' }}>
+                      per year (LA EBEWE)
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
 
           {/* 5. Sovereign Hardware Privacy Audit Ledger (Achromatic Enclave, Zero Purple) */}
           <div

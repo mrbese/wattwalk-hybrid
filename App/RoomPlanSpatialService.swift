@@ -133,7 +133,7 @@ enum RoomPlanSpatialService {
     #endif
 }
 
-// MARK: - Live LiDAR RoomPlan Sheet (Physical LiDAR iPhones) with Graceful Fallback
+// MARK: - Live LiDAR RoomPlan Sheet (Physical LiDAR iPhones) with Explicit Finish & Save Controls
 
 struct LiDARRoomScanSheet: View {
     let defaultZoneName: String
@@ -141,6 +141,13 @@ struct LiDARRoomScanSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var zoneName: String = ""
     @State private var scanError: String?
+    @State private var stopRequested = false
+    @State private var isProcessingScan = false
+
+    private var resolvedZoneName: String {
+        let trimmed = zoneName.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? defaultZoneName : trimmed
+    }
 
     var body: some View {
         NavigationStack {
@@ -148,17 +155,81 @@ struct LiDARRoomScanSheet: View {
                 WWTheme.canvas.ignoresSafeArea()
                 #if canImport(RoomPlan) && !targetEnvironment(simulator)
                 if RoomCaptureSession.isSupported {
-                    RoomPlanRepresentableView(
-                        zoneName: zoneName.isEmpty ? defaultZoneName : zoneName,
-                        onComplete: { zone in
-                            onScanned(zone)
-                            dismiss()
-                        },
-                        onError: { err in
-                            scanError = err
+                    ZStack(alignment: .bottom) {
+                        RoomPlanRepresentableView(
+                            zoneName: resolvedZoneName,
+                            stopRequested: stopRequested,
+                            onComplete: { zone in
+                                isProcessingScan = false
+                                onScanned(zone)
+                                dismiss()
+                            },
+                            onError: { err in
+                                isProcessingScan = false
+                                stopRequested = false
+                                scanError = err
+                            }
+                        )
+                        .ignoresSafeArea(edges: .bottom)
+
+                        VStack(spacing: 10) {
+                            // Top floating zone label field + any scan error
+                            VStack(spacing: 8) {
+                                TextField("Zone name (e.g. Mechanical Room B1)", text: $zoneName)
+                                    .font(.system(size: 14, weight: .semibold))
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 10)
+                                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                    .autocorrectionDisabled(true)
+
+                                if let scanError {
+                                    Text(scanError)
+                                        .font(.system(size: 12, weight: .medium, design: .monospaced))
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 12)
+                                        .padding(.vertical, 8)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .background(WWTheme.crimson.opacity(0.92), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                }
+                            }
+                            .padding(.horizontal, 16)
+                            .padding(.top, 10)
+
+                            Spacer()
+
+                            // Bottom explicit Finish & Save Scan button so captureSession.stop() fires didPresent
+                            VStack(spacing: 8) {
+                                Text("Pan slowly within 4m of walls and windows, then tap Finish & Save Scan.")
+                                    .font(.system(size: 12, weight: .medium))
+                                    .foregroundStyle(.white)
+                                    .multilineTextAlignment(.center)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 6)
+                                    .background(Color.black.opacity(0.62), in: Capsule())
+
+                                Button {
+                                    WWHaptics.medium()
+                                    scanError = nil
+                                    isProcessingScan = true
+                                    stopRequested = true
+                                } label: {
+                                    HStack(spacing: 8) {
+                                        if isProcessingScan {
+                                            ProgressView().tint(.white)
+                                        } else {
+                                            Image(systemName: "checkmark.circle.fill")
+                                        }
+                                        Text(isProcessingScan ? "Processing LiDAR Polygon..." : "Finish & Save Scan")
+                                    }
+                                    .frame(maxWidth: .infinity)
+                                }
+                                .buttonStyle(WWActionButtonStyle(variant: .copper))
+                                .disabled(isProcessingScan)
+                            }
+                            .padding(.horizontal, 16)
+                            .padding(.bottom, 20)
                         }
-                    )
-                    .ignoresSafeArea(edges: .bottom)
+                    }
                 } else {
                     unsupportedFallback
                 }
@@ -170,7 +241,7 @@ struct LiDARRoomScanSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Close") { dismiss() }
+                    Button("Cancel") { dismiss() }
                 }
             }
             .onAppear {
@@ -187,11 +258,18 @@ struct LiDARRoomScanSheet: View {
             Text("LiDAR RoomPlan Scanner")
                 .font(.system(size: 20, weight: .bold))
                 .foregroundStyle(WWTheme.inkPrimary)
-            Text("On a LiDAR iPhone Pro, Apple RoomPlan measures room polygons (Shoelace sq ft) and per-wall Window-to-Wall Ratio offline. In Simulator, insert a calibrated sample zone scan to test Gemini 4 conditioning reconciliation.")
+            Text("On a LiDAR iPhone Pro, Apple RoomPlan measures room polygons (Shoelace sq ft) and per-wall Window-to-Wall Ratio offline. On non-LiDAR devices or Simulator, insert a calibrated sample zone scan to test Gemini 4 conditioning reconciliation.")
                 .font(.system(size: 13.5))
                 .multilineTextAlignment(.center)
                 .foregroundStyle(WWTheme.inkSecondary)
                 .padding(.horizontal, 24)
+
+            WWFieldContainer(label: "Zone Name") {
+                TextField("Floor 4 Representative Suite", text: $zoneName)
+                    .font(.system(size: 15, weight: .medium))
+                    .autocorrectionDisabled(true)
+            }
+            .padding(.horizontal, 24)
 
             if let scanError {
                 Text(scanError)
@@ -202,7 +280,7 @@ struct LiDARRoomScanSheet: View {
             Button {
                 onScanned(
                     SpatialZoneRecord(
-                        zoneName: zoneName.isEmpty ? "Floor 4 Representative Suite" : zoneName,
+                        zoneName: resolvedZoneName,
                         spaceUseLabel: "Conditioned Office Suite",
                         areaSqFt: 4_850,
                         conditioning: .heatedAndCooled,
@@ -226,7 +304,8 @@ struct LiDARRoomScanSheet: View {
 #if canImport(RoomPlan) && !targetEnvironment(simulator)
 @objc(WattwalkRoomPlanCoordinator)
 private final class WattwalkRoomPlanCoordinator: NSObject, RoomCaptureViewDelegate, RoomCaptureSessionDelegate, @unchecked Sendable {
-    let zoneName: String
+    var zoneName: String
+    var didTriggerStop = false
     let onComplete: (SpatialZoneRecord) -> Void
     let onError: (String) -> Void
 
@@ -266,6 +345,7 @@ private final class WattwalkRoomPlanCoordinator: NSObject, RoomCaptureViewDelega
 
 private struct RoomPlanRepresentableView: UIViewRepresentable {
     let zoneName: String
+    let stopRequested: Bool
     let onComplete: (SpatialZoneRecord) -> Void
     let onError: (String) -> Void
 
@@ -281,10 +361,19 @@ private struct RoomPlanRepresentableView: UIViewRepresentable {
         return view
     }
 
-    func updateUIView(_ uiView: RoomCaptureView, context: Context) {}
+    func updateUIView(_ uiView: RoomCaptureView, context: Context) {
+        context.coordinator.zoneName = zoneName
+        if stopRequested && !context.coordinator.didTriggerStop {
+            context.coordinator.didTriggerStop = true
+            uiView.captureSession.stop()
+        }
+    }
 
     static func dismantleUIView(_ uiView: RoomCaptureView, coordinator: WattwalkRoomPlanCoordinator) {
-        uiView.captureSession.stop()
+        if !coordinator.didTriggerStop {
+            coordinator.didTriggerStop = true
+            uiView.captureSession.stop()
+        }
     }
 }
 #endif

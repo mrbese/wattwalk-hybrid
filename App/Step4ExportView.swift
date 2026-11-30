@@ -44,9 +44,17 @@ struct Step4ExportView: View {
             "\(building.billEntries.count)",
             "\(building.privacyReceipts.count)",
             "\(building.equipmentInventory.count)",
+            "\(building.waterFixtures.count)",
             "\(building.spatialZones.count)",
             "\(building.rcxFindings.count)",
             "\(building.ashraeMeasures.count)",
+            "\(building.crossCheckAudit?.ranAt.timeIntervalSince1970 ?? 0)",
+            "\(building.useDetails.weeklyOperatingHours)",
+            "\(building.useDetails.commercialRefrigerationUnits)",
+            "\(building.useDetails.walkInCoolerCount)",
+            building.lpCertification.supervisingEngineerName,
+            building.lpCertification.licenseNumber,
+            "\(building.lpCertification.functionalPerformanceTestingDone)",
             "\(building.blockerCount)",
             "\(building.warningCount)",
             "\(gatesCompleted)",
@@ -428,13 +436,18 @@ struct Step4ExportView: View {
             }
             let snapshot = building
             let currentIssues = EBEWERulesEngine.validateBuilding(snapshot)
+            let cloudModel = RemoteConfigService.shared.cloudModelName
             let result: (URL?, URL?, Data?) = await Task.detached(priority: .utility) {
                 let csv = ESPMExporter.generatePropertySetupCSV(for: snapshot)
                 let csvURL = FileManager.default.temporaryDirectory
                     .appendingPathComponent("ESPM_Property_\(snapshot.normalizedBuildingID).csv")
                 try? csv.write(to: csvURL, atomically: true, encoding: .utf8)
 
-                let pdf = ESPMExporter.generateLADBSChecklistPDF(for: snapshot, issues: currentIssues)
+                let pdf = ESPMExporter.generateLADBSChecklistPDF(
+                    for: snapshot,
+                    issues: currentIssues,
+                    cloudModelName: cloudModel
+                )
                 let pdfURL = FileManager.default.temporaryDirectory
                     .appendingPathComponent("Wattwalk_Compliance_ASHRAE211_\(snapshot.normalizedBuildingID).pdf")
                 try? pdf.write(to: pdfURL, options: [.atomic])

@@ -39,7 +39,7 @@ final class VoiceDictationService {
             }
         }
         guard speechStatus == .authorized else {
-            errorMessage = "Speech permission denied. Use the scripted field dictation button or enable Speech in Settings."
+            errorMessage = "Speech permission denied. Use Sample Dictation or enable Speech Recognition in Settings."
             return
         }
 
@@ -50,7 +50,7 @@ final class VoiceDictationService {
         }
 
         guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "en-US")), recognizer.isAvailable else {
-            errorMessage = "On-device Speech recognizer unavailable on this device. Use Scripted Dictation to test."
+            errorMessage = "On-device Speech recognizer unavailable on this device. Use Sample Dictation to test."
             return
         }
 
@@ -59,6 +59,14 @@ final class VoiceDictationService {
             try session.setCategory(.record, mode: .measurement, options: .duckOthers)
             try session.setActive(true, options: .notifyOthersOnDeactivation)
 
+            let inputNode = audioEngine.inputNode
+            let format = inputNode.outputFormat(forBus: 0)
+            guard format.sampleRate > 0, format.channelCount > 0 else {
+                try? session.setActive(false, options: .notifyOthersOnDeactivation)
+                errorMessage = "No active microphone input format detected on this device. Use Sample Dictation to test."
+                return
+            }
+
             let request = SFSpeechAudioBufferRecognitionRequest()
             request.shouldReportPartialResults = true
             if recognizer.supportsOnDeviceRecognition {
@@ -66,8 +74,6 @@ final class VoiceDictationService {
             }
             recognitionRequest = request
 
-            let inputNode = audioEngine.inputNode
-            let format = inputNode.outputFormat(forBus: 0)
             inputNode.removeTap(onBus: 0)
             inputNode.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak request] buffer, _ in
                 request?.append(buffer)
@@ -111,18 +117,21 @@ final class VoiceDictationService {
         timerTask = nil
         if audioEngine.isRunning {
             audioEngine.stop()
-            audioEngine.inputNode.removeTap(onBus: 0)
         }
+        audioEngine.inputNode.removeTap(onBus: 0)
         recognitionRequest?.endAudio()
         recognitionRequest = nil
         recognitionTask?.cancel()
         recognitionTask = nil
-        isRecording = false
-        statusMessage = "Recording stopped at \(formattedWalkClock)."
+        if isRecording {
+            isRecording = false
+            statusMessage = "Recording stopped at \(formattedWalkClock)."
+        }
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
     /// Parses spoken field narration offline ($0, instant) into structured Equipment, Water Fixtures,
-    /// RCx observations, and a timeline VoiceWalkNote.
+    /// RCx observations, and a timeline VoiceWalkNote without fabricating model or serial numbers.
     static func parseDictationOffline(
         transcript: String,
         roomOrZone: String,
@@ -145,7 +154,8 @@ final class VoiceDictationService {
             upgradedFromLocal: false
         )
 
-        // Detect RTU / Chiller / Boiler / Pump / Lighting / DHW mentions
+        let detectedBrand = detectManufacturer(in: lower)
+
         if lower.contains("rtu") || lower.contains("rooftop") {
             let tons = firstNumber(near: "ton", in: lower) ?? 15
             equipment.append(
@@ -153,15 +163,15 @@ final class VoiceDictationService {
                     category: .rooftopUnit,
                     tagName: lower.contains("rtu-2") || lower.contains("rtu 2") ? "RTU-2" : "RTU-1",
                     roomOrZone: roomOrZone,
-                    manufacturer: lower.contains("carrier") ? "Carrier" : (lower.contains("trane") ? "Trane" : "Carrier"),
-                    modelNumber: "48TCED16A2A5",
-                    serialNumber: "3418G20941",
+                    manufacturer: detectedBrand ?? "Verify on nameplate",
+                    modelNumber: "Pending nameplate photo",
+                    serialNumber: "Pending nameplate photo",
                     capacityLabel: "\(Int(tons)) Tons Cooling",
                     fuelType: "Electric / Gas",
-                    voltagePhase: "460V 3-Phase",
+                    voltagePhase: lower.contains("460") ? "460V 3-Phase" : (lower.contains("208") ? "208/230V 3-Phase" : "Verify voltage"),
                     ratedKW: tons * 1.15,
                     quantity: 1,
-                    hasVFD: lower.contains("vfd"),
+                    hasVFD: lower.contains("vfd") && !lower.contains("no vfd"),
                     qualityFlag: lower.contains("glare") ? "Voltage plate glare detected" : nil,
                     qualitySuggestedValues: lower.contains("glare") ? ["460V 3-Phase", "208/230V 3-Phase"] : [],
                     walkTimestamp: walkTimestamp,
@@ -179,15 +189,15 @@ final class VoiceDictationService {
                     category: .chiller,
                     tagName: "CH-1",
                     roomOrZone: roomOrZone,
-                    manufacturer: "Trane",
-                    modelNumber: "CVHE-150",
-                    serialNumber: "L18B04192",
-                    capacityLabel: "\(Int(tons)) Tons Centrifugal",
+                    manufacturer: detectedBrand ?? "Verify on nameplate",
+                    modelNumber: "Pending nameplate photo",
+                    serialNumber: "Pending nameplate photo",
+                    capacityLabel: "\(Int(tons)) Tons Chiller",
                     fuelType: "Electric",
-                    voltagePhase: "480V 3-Phase",
+                    voltagePhase: lower.contains("480") ? "480V 3-Phase" : "Verify voltage",
                     ratedKW: tons * 0.68,
                     quantity: 1,
-                    hasVFD: lower.contains("vfd"),
+                    hasVFD: lower.contains("vfd") && !lower.contains("no vfd"),
                     walkTimestamp: walkTimestamp,
                     confirmed: true,
                     telemetry: telemetry
@@ -196,21 +206,46 @@ final class VoiceDictationService {
             tags.append("CHILLER")
         }
 
+        if lower.contains("boiler") {
+            let mbh = firstNumber(near: "mbh", in: lower) ?? 800
+            equipment.append(
+                EquipmentItem(
+                    category: .boiler,
+                    tagName: "B-1",
+                    roomOrZone: roomOrZone,
+                    manufacturer: detectedBrand ?? "Verify on nameplate",
+                    modelNumber: "Pending nameplate photo",
+                    serialNumber: "Pending nameplate photo",
+                    capacityLabel: "\(Int(mbh)) MBH Boiler",
+                    fuelType: "Natural Gas",
+                    voltagePhase: "120V/208V",
+                    ratedKW: 1.5,
+                    quantity: 1,
+                    hasVFD: false,
+                    walkTimestamp: walkTimestamp,
+                    confirmed: true,
+                    telemetry: telemetry
+                )
+            )
+            tags.append("BOILER")
+        }
+
         if lower.contains("pump") || lower.contains("motor") {
             let hp = firstNumber(near: "hp", in: lower) ?? 25
+            let qty = (lower.contains("two") || lower.contains("2 ") || lower.contains("dual")) ? 2 : 1
             equipment.append(
                 EquipmentItem(
                     category: .fanPumpMotor,
-                    tagName: "CHWP-1 / CHWP-2",
+                    tagName: qty > 1 ? "CHWP-1 / CHWP-2" : "P-1 Pump Motor",
                     roomOrZone: roomOrZone,
-                    manufacturer: "Bell & Gossett",
-                    modelNumber: "e-1510-25HP",
-                    serialNumber: "BG-90211",
-                    capacityLabel: "\(Int(hp)) HP (Constant Speed)",
+                    manufacturer: detectedBrand ?? "Verify on nameplate",
+                    modelNumber: "Pending nameplate photo",
+                    serialNumber: "Pending nameplate photo",
+                    capacityLabel: "\(qty)x \(Int(hp)) HP (\(lower.contains("no vfd") ? "Constant Speed" : (lower.contains("vfd") ? "VFD" : "Check VFD")))",
                     fuelType: "Electric",
                     voltagePhase: "460V 3-Phase",
                     ratedKW: hp * 0.746 / 0.91,
-                    quantity: lower.contains("two") || lower.contains("2 ") || lower.contains("dual") ? 2 : 1,
+                    quantity: qty,
                     hasVFD: lower.contains("vfd") && !lower.contains("no vfd"),
                     walkTimestamp: walkTimestamp,
                     confirmed: true,
@@ -222,18 +257,19 @@ final class VoiceDictationService {
 
         if lower.contains("troffer") || lower.contains("fluorescent") || lower.contains("led") || lower.contains("lighting") {
             let count = Int(firstNumber(near: "troffer", in: lower) ?? firstNumber(near: "fixture", in: lower) ?? 48)
+            let isLED = lower.contains("led")
             equipment.append(
                 EquipmentItem(
                     category: .lightingFixture,
-                    tagName: "2x4 Office Troffers",
+                    tagName: isLED ? "LED Panel Fixtures" : "2x4 Linear Troffers",
                     roomOrZone: roomOrZone,
-                    manufacturer: "Lithonia",
-                    modelNumber: "2GT8-332A",
+                    manufacturer: detectedBrand ?? "Field Survey",
+                    modelNumber: isLED ? "LED Panel (Dictated)" : "T8 Fluorescent (Dictated)",
                     serialNumber: "COUNTED-BY-VOICE",
-                    capacityLabel: "\(count)x 3-Lamp T8 (88W)",
+                    capacityLabel: "\(count)x \(isLED ? "32W LED" : "88W T8")",
                     fuelType: "Electric",
                     voltagePhase: "277V",
-                    ratedKW: 0.088,
+                    ratedKW: isLED ? 0.032 : 0.088,
                     quantity: count,
                     hasVFD: false,
                     walkTimestamp: walkTimestamp,
@@ -244,7 +280,6 @@ final class VoiceDictationService {
             tags.append("LIGHTING x\(count)")
         }
 
-        // Detect Water Fixtures (toilets, urinals, faucets)
         if lower.contains("toilet") {
             let qty = Int(firstNumber(before: "toilet", in: lower) ?? 6)
             let gpf = firstNumber(near: "gpf", in: lower) ?? 1.6
@@ -279,7 +314,6 @@ final class VoiceDictationService {
             tags.append("WATER: \(qty)x Urinals")
         }
 
-        // Detect ASHRAE Guideline 0.2 RCx observations
         if lower.contains("damper") || lower.contains("belt") || lower.contains("24/7") || lower.contains("override") || lower.contains("leak") || lower.contains("hand mode") {
             var rcxParts: [String] = []
             if lower.contains("damper") { rcxParts.append("Economizer damper stuck open") }
@@ -313,6 +347,27 @@ final class VoiceDictationService {
             linkedTags: tags
         )
         return (note, equipment, fixtures, rcx)
+    }
+
+    private static func detectManufacturer(in lower: String) -> String? {
+        let brands: [(String, String)] = [
+            ("trane", "Trane"),
+            ("carrier", "Carrier"),
+            ("york", "York"),
+            ("daikin", "Daikin"),
+            ("lennox", "Lennox"),
+            ("mcquay", "McQuay"),
+            ("bell & gossett", "Bell & Gossett"),
+            ("bell and gossett", "Bell & Gossett"),
+            ("grundfos", "Grundfos"),
+            ("lithonia", "Lithonia"),
+            ("lochinvar", "Lochinvar"),
+            ("a.o. smith", "A.O. Smith"),
+        ]
+        for (needle, display) in brands where lower.contains(needle) {
+            return display
+        }
+        return nil
     }
 
     private static func firstNumber(near keyword: String, in text: String) -> Double? {

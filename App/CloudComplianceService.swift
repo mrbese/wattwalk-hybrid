@@ -1,26 +1,145 @@
+import AVFoundation
+import CoreLocation
 import FirebaseAILogic
 import FirebaseAuth
 import FirebaseCore
 import FirebaseStorage
 import Foundation
 import OSLog
+import UIKit
 
-/// Cloud-only multimodal and server-template compliance services powered by gemini-4-neon.
+/// Cloud-only multimodal, tool-grounded, and server-template compliance services powered by
+/// Gemini 4 (`gemini-4-neon` with automatic fallback to `gemini-4-hydrogen`).
 /// Never receives unredacted tenant lease or CISR documents.
 @MainActor
 enum CloudComplianceService {
     private static let logger = Logger(subsystem: "co.wattwalk", category: "cloud-compliance")
     private static let inlineLimitBytes = 14 * 1024 * 1024
+    private static let fallbackCloudModelName = "gemini-4-hydrogen"
 
     private static var firebaseAI: FirebaseAI {
         FirebaseAI.firebaseAI(backend: .googleAI(), useLimitedUseAppCheckTokens: true)
+    }
+
+    private static var agentPlatformAI: FirebaseAI {
+        FirebaseAI.firebaseAI(backend: .agentPlatform(location: "global"), useLimitedUseAppCheckTokens: true)
     }
 
     private static var cloudModelName: String {
         RemoteConfigService.shared.cloudModelName
     }
 
-    // MARK: - 1. Walkthrough Video & Snapshot Cross-Check
+    // MARK: - Grounding & Verification Result Models
+
+    struct MapsPlaceCitation: Identifiable, Sendable {
+        let id = UUID()
+        let title: String
+        let url: URL?
+        let placeID: String?
+    }
+
+    struct MapsVerificationResult: Sendable {
+        let summary: String
+        let places: [MapsPlaceCitation]
+        let telemetry: InferenceTelemetry
+    }
+
+    struct WebSourceCitation: Identifiable, Sendable {
+        let id = UUID()
+        let title: String
+        let url: URL?
+        let domain: String?
+    }
+
+    struct EquipmentRebateLookupResult: Sendable {
+        let summary: String
+        let sources: [WebSourceCitation]
+        let telemetry: InferenceTelemetry
+    }
+
+    struct PythonMathVerificationResult: Sendable {
+        let summary: String
+        let pythonCode: String?
+        let pythonOutput: String?
+        let thoughtSummary: String?
+        let telemetry: InferenceTelemetry
+    }
+
+    // MARK: - Model Fallback & Full-HD Keyframe Helpers
+
+    private static func withModelFallback<T>(
+        _ operation: (String) async throws -> T
+    ) async throws -> (result: T, modelUsed: String) {
+        let primary = cloudModelName
+        let candidates = primary == fallbackCloudModelName
+            ? [primary]
+            : [primary, fallbackCloudModelName]
+
+        var lastError: Error = HybridAIError.invalidCloudResponse
+        for modelName in candidates {
+            do {
+                let result = try await operation(modelName)
+                return (result, modelName)
+            } catch {
+                lastError = error
+                logger.info("Gemini call failed on \(modelName, privacy: .public): \(error.localizedDescription, privacy: .public)")
+            }
+        }
+        throw lastError
+    }
+
+    private static func ensureSignedInUID() async -> String {
+        if let uid = Auth.auth().currentUser?.uid {
+            return uid
+        }
+        if let result = try? await Auth.auth().signInAnonymously() {
+            return result.user.uid
+        }
+        return "local"
+    }
+
+    /// Extracts crisp 1920x1080 JPEG keyframes evenly spaced across a walkthrough video so tiny
+    /// serial digits, CT multipliers, and equipment nameplates stay legible without lossy video shrinkage.
+    static func extractFullHDKeyframes(
+        from videoURL: URL,
+        maxFrames: Int = 5
+    ) async -> [(timestamp: String, jpeg: Data)] {
+        guard maxFrames > 0 else { return [] }
+        return await Task.detached(priority: .userInitiated) {
+            let asset = AVURLAsset(url: videoURL)
+            guard let duration = try? await asset.load(.duration),
+                  duration.isNumeric,
+                  duration.seconds > 0.2
+            else { return [] }
+
+            let generator = AVAssetImageGenerator(asset: asset)
+            generator.appliesPreferredTrackTransform = true
+            generator.maximumSize = CGSize(width: 1920, height: 1920)
+            generator.requestedTimeToleranceBefore = CMTime(seconds: 0.35, preferredTimescale: 600)
+            generator.requestedTimeToleranceAfter = CMTime(seconds: 0.35, preferredTimescale: 600)
+
+            let totalSeconds = duration.seconds
+            let count = min(maxFrames, max(1, Int(ceil(totalSeconds / 2.0))))
+            var frames: [(String, Data)] = []
+
+            for i in 0..<count {
+                let fraction = count == 1 ? 0.5 : (Double(i) + 0.5) / Double(count)
+                let sec = min(max(0.1, totalSeconds * fraction), max(0.1, totalSeconds - 0.1))
+                let cmTime = CMTime(seconds: sec, preferredTimescale: 600)
+                if let result = try? await generator.image(at: cmTime) {
+                    let uiImage = UIImage(cgImage: result.image)
+                    if let jpeg = uiImage.jpegData(compressionQuality: 0.85) {
+                        let mins = Int(sec) / 60
+                        let remSecs = Int(sec) % 60
+                        frames.append((String(format: "%d:%02d", mins, remSecs), jpeg))
+                    }
+                }
+            }
+            return frames
+        }.value
+    }
+
+    // MARK: - 1. Walkthrough Video & Snapshot Cross-Check (Zero-Shrinkage Full-Res + 1080p Keyframes)
 
     private struct CrossCheckPayload: Decodable {
         struct FindingItem: Decodable {
@@ -71,42 +190,112 @@ enum CloudComplianceService {
         let config = GenerationConfig(
             maxOutputTokens: nil,
             responseMIMEType: "application/json",
-            responseSchema: crossCheckSchema
-        )
-        let model = firebaseAI.generativeModel(
-            modelName: cloudModelName,
-            generationConfig: config,
-            systemInstruction: ModelContent(
-                role: "system",
-                parts: [TextPart(Prompts.walkthroughCrossCheckInstructions())]
-            )
+            responseSchema: crossCheckSchema,
+            thinkingConfig: ThinkingConfig(thinkingLevel: .medium)
         )
 
-        var parts: [any Part] = [TextPart(compactOnDeviceInventoryJSON(for: building))]
+        let baseJSONPart = TextPart(compactOnDeviceInventoryJSON(for: building))
+        let attachedJPEGs = Array(snapshotJPEGs.prefix(5))
+        let systemInstruction = ModelContent(
+            role: "system",
+            parts: [TextPart(Prompts.walkthroughCrossCheckInstructions())]
+        )
 
-        var videoIncluded = false
-        if let videoURL, let videoData = try? Data(contentsOf: videoURL) {
-            if videoData.count <= inlineLimitBytes {
-                parts.append(InlineDataPart(data: videoData, mimeType: "video/mp4"))
-                videoIncluded = true
-            } else {
-                let uid = Auth.auth().currentUser?.uid ?? "local"
+        var videoReviewed = false
+        var transportNote: String?
+        var responseText: String?
+        var modelUsed = cloudModelName
+
+        let fileSizeBytes: Int = {
+            guard let videoURL,
+                  let attrs = try? FileManager.default.attributesOfItem(atPath: videoURL.path),
+                  let size = attrs[.size] as? Int
+            else { return 0 }
+            return size
+        }()
+
+        if let videoURL, fileSizeBytes > inlineLimitBytes {
+            // Untouched full-resolution upload to Firebase Storage + Agent Platform FileDataPart (up to 2 GiB).
+            do {
+                let uid = await ensureSignedInUID()
                 let ref = Storage.storage().reference(withPath: "walkthroughs/\(uid)/\(UUID().uuidString).mp4")
                 let metadata = StorageMetadata()
                 metadata.contentType = "video/mp4"
                 _ = try await ref.putFileAsync(from: videoURL, metadata: metadata)
-                parts.append(FileDataPart(uri: "gs://\(ref.bucket)/\(ref.fullPath)", mimeType: "video/mp4"))
-                videoIncluded = true
+
+                var parts: [any Part] = [
+                    baseJSONPart,
+                    FileDataPart(uri: "gs://\(ref.bucket)/\(ref.fullPath)", mimeType: "video/mp4"),
+                ]
+                for jpeg in attachedJPEGs {
+                    parts.append(InlineDataPart(data: jpeg, mimeType: "image/jpeg"))
+                }
+
+                let (resp, used) = try await withModelFallback { candidate in
+                    let model = agentPlatformAI.generativeModel(
+                        modelName: candidate,
+                        generationConfig: config,
+                        systemInstruction: systemInstruction
+                    )
+                    return try await model.generateContent([ModelContent(role: "user", parts: parts)])
+                }
+                responseText = resp.text
+                modelUsed = used
+                videoReviewed = true
+                transportNote = "Full-res Storage upload (\(fileSizeBytes / (1024 * 1024)) MB) via Agent Platform"
+            } catch {
+                logger.info("Storage/AgentPlatform large-video path failed, using 20 sharp 1080p keyframes: \(error.localizedDescription, privacy: .public)")
+                let keyframes = await extractFullHDKeyframes(from: videoURL, maxFrames: 20)
+                var parts: [any Part] = [baseJSONPart]
+                for frame in keyframes {
+                    parts.append(TextPart("Walkthrough frame at \(frame.timestamp):"))
+                    parts.append(InlineDataPart(data: frame.jpeg, mimeType: "image/jpeg"))
+                }
+                for jpeg in attachedJPEGs {
+                    parts.append(InlineDataPart(data: jpeg, mimeType: "image/jpeg"))
+                }
+                let (resp, used) = try await withModelFallback { candidate in
+                    let model = firebaseAI.generativeModel(
+                        modelName: candidate,
+                        generationConfig: config,
+                        systemInstruction: systemInstruction
+                    )
+                    return try await model.generateContent([ModelContent(role: "user", parts: parts)])
+                }
+                responseText = resp.text
+                modelUsed = used
+                videoReviewed = !keyframes.isEmpty
+                transportNote = "Fallback: \(keyframes.count) sharp 1080p keyframes analyzed"
             }
+        } else {
+            var parts: [any Part] = [baseJSONPart]
+            if let videoURL, let videoData = try? Data(contentsOf: videoURL) {
+                parts.append(InlineDataPart(data: videoData, mimeType: "video/mp4"))
+                let sharpFrames = await extractFullHDKeyframes(from: videoURL, maxFrames: 5)
+                for frame in sharpFrames {
+                    parts.append(TextPart("High-resolution nameplate keyframe at \(frame.timestamp):"))
+                    parts.append(InlineDataPart(data: frame.jpeg, mimeType: "image/jpeg"))
+                }
+                videoReviewed = true
+                transportNote = "Full video + \(sharpFrames.count) sharp 1080p keyframes"
+            }
+            for jpeg in attachedJPEGs {
+                parts.append(InlineDataPart(data: jpeg, mimeType: "image/jpeg"))
+            }
+
+            let (resp, used) = try await withModelFallback { candidate in
+                let model = firebaseAI.generativeModel(
+                    modelName: candidate,
+                    generationConfig: config,
+                    systemInstruction: systemInstruction
+                )
+                return try await model.generateContent([ModelContent(role: "user", parts: parts)])
+            }
+            responseText = resp.text
+            modelUsed = used
         }
 
-        let attachedJPEGs = Array(snapshotJPEGs.prefix(5))
-        for jpeg in attachedJPEGs {
-            parts.append(InlineDataPart(data: jpeg, mimeType: "image/jpeg"))
-        }
-
-        let response = try await model.generateContent([ModelContent(role: "user", parts: parts)])
-        guard let text = response.text, let data = text.data(using: .utf8) else {
+        guard let text = responseText, let data = text.data(using: .utf8) else {
             throw HybridAIError.invalidCloudResponse
         }
 
@@ -128,17 +317,17 @@ enum CloudComplianceService {
             taskName: "Walkthrough Cross-Check",
             routingMode: .onlyInCloud,
             engine: .cloudGemini,
-            modelName: cloudModelName,
+            modelName: modelUsed,
             latencyMs: ms,
             costLabel: "~$0.01",
-            fallbackReason: nil,
+            fallbackReason: transportNote,
             upgradedFromLocal: false
         )
 
         return CrossCheckAudit(
             ranAt: Date(),
             snapshotsReviewedCount: attachedJPEGs.count,
-            videoReviewed: videoIncluded,
+            videoReviewed: videoReviewed,
             tenantDocsKeptOnDeviceCount: building.privacyReceipts.count,
             overallSummary: decoded.overallSummary,
             findings: findings,
@@ -204,31 +393,39 @@ enum CloudComplianceService {
         let config = GenerationConfig(
             maxOutputTokens: nil,
             responseMIMEType: "application/json",
-            responseSchema: billSchema
+            responseSchema: billSchema,
+            thinkingConfig: ThinkingConfig(thinkingLevel: .low)
         )
         let instructions = Prompts.utilityBillPDFExtractionInstructions(
             variant: RemoteConfigService.shared.pdfPromptVariant
         )
-        let model = firebaseAI.generativeModel(
-            modelName: cloudModelName,
-            generationConfig: config,
-            systemInstruction: ModelContent(role: "system", parts: [TextPart(instructions)])
-        )
+        let systemInstruction = ModelContent(role: "system", parts: [TextPart(instructions)])
+        let promptText = "Extract all Service Account meter billing rows from \(filename) matching the JSON schema."
 
         let pdfPart: any Part
+        let useAgentPlatform: Bool
         if pdfData.count <= inlineLimitBytes {
             pdfPart = InlineDataPart(data: pdfData, mimeType: "application/pdf")
+            useAgentPlatform = false
         } else {
-            let uid = Auth.auth().currentUser?.uid ?? "local"
+            let uid = await ensureSignedInUID()
             let ref = Storage.storage().reference(withPath: "bills/\(uid)/\(UUID().uuidString).pdf")
             let metadata = StorageMetadata()
             metadata.contentType = "application/pdf"
             _ = try await ref.putDataAsync(pdfData, metadata: metadata)
             pdfPart = FileDataPart(uri: "gs://\(ref.bucket)/\(ref.fullPath)", mimeType: "application/pdf")
+            useAgentPlatform = true
         }
 
-        let promptText = "Extract all Service Account meter billing rows from \(filename) matching the JSON schema."
-        let response = try await model.generateContent([ModelContent(role: "user", parts: [TextPart(promptText), pdfPart])])
+        let (response, modelUsed) = try await withModelFallback { candidate in
+            let ai = useAgentPlatform ? agentPlatformAI : firebaseAI
+            let model = ai.generativeModel(
+                modelName: candidate,
+                generationConfig: config,
+                systemInstruction: systemInstruction
+            )
+            return try await model.generateContent([ModelContent(role: "user", parts: [TextPart(promptText), pdfPart])])
+        }
         guard let text = response.text, let data = text.data(using: .utf8) else {
             throw HybridAIError.invalidCloudResponse
         }
@@ -246,13 +443,7 @@ enum CloudComplianceService {
                 provider = .ladwpElectric
             }
 
-            let normalizedUnit: String
-            switch row.unit {
-            case "HCF_ccf":
-                normalizedUnit = "HCF"
-            default:
-                normalizedUnit = row.unit
-            }
+            let normalizedUnit = row.unit == "HCF_ccf" ? "HCF" : row.unit
 
             return UtilityBillEntry(
                 serviceAccountNumber: row.serviceAccountNumber,
@@ -276,10 +467,10 @@ enum CloudComplianceService {
             taskName: "Multi-Page Bill PDF OCR",
             routingMode: .onlyInCloud,
             engine: .cloudGemini,
-            modelName: cloudModelName,
+            modelName: modelUsed,
             latencyMs: ms,
             costLabel: "~$0.01",
-            fallbackReason: nil,
+            fallbackReason: useAgentPlatform ? "Large PDF via Storage + Agent Platform" : nil,
             upgradedFromLocal: false
         )
 
@@ -330,16 +521,21 @@ enum CloudComplianceService {
             logger.info("Server template \(templateID, privacy: .public) unavailable, using in-repo fallback: \(String(describing: error), privacy: .public)")
         }
 
-        let model = firebaseAI.generativeModel(
-            modelName: cloudModelName,
-            generationConfig: nil,
-            systemInstruction: ModelContent(
-                role: "system",
-                parts: [TextPart(Prompts.dqcRemediationFallbackInstructions())]
-            )
-        )
         let prompt = "Reporting year: \(building.reportingYear)\n\n\(summaryJSON)"
-        let response = try await model.generateContent(prompt)
+        let (response, modelUsed) = try await withModelFallback { candidate in
+            let model = firebaseAI.generativeModel(
+                modelName: candidate,
+                generationConfig: GenerationConfig(
+                    maxOutputTokens: nil,
+                    thinkingConfig: ThinkingConfig(thinkingLevel: .medium)
+                ),
+                systemInstruction: ModelContent(
+                    role: "system",
+                    parts: [TextPart(Prompts.dqcRemediationFallbackInstructions())]
+                )
+            )
+            return try await model.generateContent(prompt)
+        }
         guard let text = response.text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else {
             throw HybridAIError.invalidCloudResponse
         }
@@ -354,7 +550,7 @@ enum CloudComplianceService {
                 taskName: "DQC Remediation Audit",
                 routingMode: .onlyInCloud,
                 engine: .cloudGemini,
-                modelName: cloudModelName,
+                modelName: modelUsed,
                 latencyMs: ms,
                 costLabel: "~$0.002",
                 fallbackReason: "server template not provisioned; used in-repo prompt",
@@ -363,73 +559,7 @@ enum CloudComplianceService {
         )
     }
 
-    // MARK: - Compact Non-PII Context Serializers
-
-    private static func compactOnDeviceInventoryJSON(for building: EBEWEBuilding) -> String {
-        let meters = building.meterScans.map { scan in
-            [
-                "provider": scan.provider.rawValue,
-                "serial": scan.meterSerialNumber,
-                "location": scan.locationNote,
-                "confidencePercent": scan.confidencePercent,
-                "status": scan.status.rawValue,
-            ] as [String: Any]
-        }
-        let payload: [String: Any] = [
-            "buildingName": building.buildingName,
-            "normalizedBuildingID": building.normalizedBuildingID,
-            "primaryType": building.primaryType.rawValue,
-            "cbcGrossSqFt": building.cbcGrossSqFt,
-            "espmGrossSqFt": building.espmGrossSqFt,
-            "onDeviceMeterScans": meters,
-            "onDeviceUseDetails": [
-                "weeklyOperatingHours": building.useDetails.weeklyOperatingHours,
-                "numberOfComputers": building.useDetails.numberOfComputers,
-                "workersOnMainShift": building.useDetails.workersOnMainShift,
-                "commercialRefrigerationUnits": building.useDetails.commercialRefrigerationUnits,
-                "walkInCoolerCount": building.useDetails.walkInCoolerCount,
-                "completelyEnclosedParkingSqFt": building.useDetails.completelyEnclosedParkingSqFt,
-                "vacantGrossSqFt": building.useDetails.vacantGrossSqFt,
-                "walkthroughNote": building.useDetails.walkthroughNote,
-            ],
-            "tenantDocsKeptStrictlyOnDevice": building.privacyReceipts.count,
-        ]
-        guard let data = try? JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted]),
-              let json = String(data: data, encoding: .utf8)
-        else { return "{}" }
-        return json
-    }
-
-    private static func compactDQCJSON(building: EBEWEBuilding, issues: [ValidationIssue]) -> String {
-        let activeBills = building.billEntries.filter { !$0.isExcludedSewerOrFire }
-        let payload: [String: Any] = [
-            "buildingName": building.buildingName,
-            "rawBuildingID": building.rawBuildingID,
-            "normalizedBuildingID": building.normalizedBuildingID,
-            "postalCode": building.postalCode,
-            "reportingYear": building.reportingYear,
-            "cbcGrossSqFt": building.cbcGrossSqFt,
-            "espmGrossSqFt": building.espmGrossSqFt,
-            "ladbsFeePaid": building.checklist.ladbsRegistrationFeePaid,
-            "activeBillRowsCount": activeBills.count,
-            "excludedSewerFireRowsCount": building.billEntries.filter(\.isExcludedSewerOrFire).count,
-            "meters": Array(Set(activeBills.map { "\($0.provider.rawValue):\($0.meterNumber)" })).sorted(),
-            "issues": issues.map {
-                [
-                    "ruleID": $0.ruleID,
-                    "severity": $0.severity.rawValue,
-                    "title": $0.title,
-                    "detail": $0.detail,
-                ]
-            },
-        ]
-        guard let data = try? JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted]),
-              let json = String(data: data, encoding: .utf8)
-        else { return "{}" }
-        return json
-    }
-
-    // MARK: - 4. Hybrid Spatial Conditioned Area Classification (gemini-4-neon + Metric Anchors)
+    // MARK: - 4. Hybrid Spatial Conditioned Area Classification (Gemini 4 + Metric Anchors)
 
     private struct SpatialClassificationPayload: Decodable {
         struct ZoneItem: Decodable {
@@ -476,24 +606,6 @@ enum CloudComplianceService {
             ]
         )
 
-        let model = firebaseAI.generativeModel(
-            modelName: cloudModelName,
-            generationConfig: GenerationConfig(
-                maxOutputTokens: nil,
-                responseMIMEType: "application/json",
-                responseSchema: schema
-            ),
-            systemInstruction: ModelContent(
-                role: "system",
-                parts: [TextPart("""
-                You are a commercial building energy engineer performing an LA EBEWE + ASHRAE Standard 211 spatial conditioning audit.
-                Preserve the metric-anchored zone square footages provided from Apple RoomPlan LiDAR and parcel/CBC records (do not invent arbitrary total sq ft).
-                Classify each zone's HVAC conditioning status (heated_and_cooled, heated_only, cooled_only, unconditioned, or enclosed_parking) using visual HVAC evidence from walkthrough media and equipment logs.
-                Carve out enclosed parking from ESPM Building GFA per EPA Portfolio Manager rules.
-                """)]
-            )
-        )
-
         let existingZones = building.spatialZones.map { z in
             [
                 "zoneName": z.zoneName,
@@ -514,14 +626,45 @@ enum CloudComplianceService {
         let ctxJSON = (try? JSONSerialization.data(withJSONObject: contextObj, options: [.prettyPrinted])).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
 
         var parts: [any Part] = [TextPart(ctxJSON)]
-        if let videoURL, let vData = try? Data(contentsOf: videoURL), vData.count <= inlineLimitBytes {
-            parts.append(InlineDataPart(data: vData, mimeType: "video/mp4"))
+        if let videoURL {
+            if let vData = try? Data(contentsOf: videoURL), vData.count <= inlineLimitBytes {
+                parts.append(InlineDataPart(data: vData, mimeType: "video/mp4"))
+            } else {
+                let frames = await extractFullHDKeyframes(from: videoURL, maxFrames: 8)
+                for frame in frames {
+                    parts.append(TextPart("Spatial zone frame at \(frame.timestamp):"))
+                    parts.append(InlineDataPart(data: frame.jpeg, mimeType: "image/jpeg"))
+                }
+            }
         }
-        for jpeg in snapshotJPEGs.prefix(3) {
+        for jpeg in snapshotJPEGs.prefix(4) {
             parts.append(InlineDataPart(data: jpeg, mimeType: "image/jpeg"))
         }
 
-        let response = try await model.generateContent([ModelContent(role: "user", parts: parts)])
+        let systemInstruction = ModelContent(
+            role: "system",
+            parts: [TextPart("""
+            You are a commercial building energy engineer performing an LA EBEWE + ASHRAE Standard 211 spatial conditioning audit.
+            Preserve the metric-anchored zone square footages provided from Apple RoomPlan LiDAR and parcel/CBC records (do not invent arbitrary total sq ft).
+            Classify each zone's HVAC conditioning status (heated_and_cooled, heated_only, cooled_only, unconditioned, or enclosed_parking) using visual HVAC evidence from walkthrough media and equipment logs.
+            Carve out enclosed parking from ESPM Building GFA per EPA Portfolio Manager rules.
+            """)]
+        )
+
+        let (response, modelUsed) = try await withModelFallback { candidate in
+            let model = firebaseAI.generativeModel(
+                modelName: candidate,
+                generationConfig: GenerationConfig(
+                    maxOutputTokens: nil,
+                    responseMIMEType: "application/json",
+                    responseSchema: schema,
+                    thinkingConfig: ThinkingConfig(thinkingLevel: .medium)
+                ),
+                systemInstruction: systemInstruction
+            )
+            return try await model.generateContent([ModelContent(role: "user", parts: parts)])
+        }
+
         guard let text = response.text, let data = text.data(using: .utf8) else {
             throw HybridAIError.invalidCloudResponse
         }
@@ -544,7 +687,7 @@ enum CloudComplianceService {
             taskName: "Spatial Conditioning Audit",
             routingMode: .onlyInCloud,
             engine: .cloudGemini,
-            modelName: cloudModelName,
+            modelName: modelUsed,
             latencyMs: elapsedMs(since: start, clock: clock),
             costLabel: "Cloud",
             fallbackReason: "Multimodal HVAC conditioning classification anchored on LiDAR/CBC area.",
@@ -553,7 +696,133 @@ enum CloudComplianceService {
         return (zones.isEmpty ? building.spatialZones : zones, decoded.summaryNote, telemetry)
     }
 
-    // MARK: - 5. ASHRAE Standard 211 ECM & Guideline 0.2 RCx Financial Synthesizer
+    // MARK: - 5. Site Verification via Grounding with Google Maps
+
+    static func verifySiteWithGoogleMaps(
+        building: EBEWEBuilding
+    ) async throws -> MapsVerificationResult {
+        guard FirebaseApp.app() != nil else { throw HybridAIError.firebaseNotConfigured }
+        let clock = ContinuousClock()
+        let start = clock.now
+
+        // Default to Wilshire Center / Los Angeles coordinates so Maps grounding is biased to LA.
+        let laCoord = CLLocationCoordinate2D(latitude: 34.0618, longitude: -118.3004)
+        let toolConfig = ToolConfig(
+            retrievalConfig: RetrievalConfig(location: laCoord, languageCode: "en_US")
+        )
+
+        let prompt = """
+        Verify the commercial property at \(building.address), Los Angeles, CA \(building.postalCode) (building name: \(building.buildingName), reported primary type: \(building.primaryType.displayName), CBC gross area: \(building.cbcGrossSqFt) sq ft).
+        In 3 concise bullet points:
+        1. Confirm the Google Maps place match, street address, and neighborhood in Los Angeles.
+        2. Note visible property type / commercial tenants or garage/parking structure context that affects LA EBEWE Phase I & II (ESPM parking carve-out and LADWP / SoCalGas service territory).
+        3. Flag any potential discrepancy against the reported primary use (\(building.primaryType.displayName)).
+        Do not use em dashes.
+        """
+
+        let (response, modelUsed) = try await withModelFallback { candidate in
+            let model = firebaseAI.generativeModel(
+                modelName: candidate,
+                generationConfig: GenerationConfig(
+                    maxOutputTokens: nil,
+                    thinkingConfig: ThinkingConfig(thinkingLevel: .low)
+                ),
+                tools: [.googleMaps()],
+                toolConfig: toolConfig
+            )
+            return try await model.generateContent(prompt)
+        }
+
+        let summary = response.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "Google Maps verification returned no summary."
+        let chunks = response.candidates.first?.groundingMetadata?.groundingChunks ?? []
+        let places: [MapsPlaceCitation] = chunks.compactMap { chunk in
+            guard let maps = chunk.maps else { return nil }
+            return MapsPlaceCitation(
+                title: maps.title ?? building.address,
+                url: maps.url,
+                placeID: maps.placeID
+            )
+        }
+
+        let telemetry = InferenceTelemetry(
+            taskName: "Google Maps Site Grounding",
+            routingMode: .onlyInCloud,
+            engine: .cloudGemini,
+            modelName: modelUsed,
+            latencyMs: elapsedMs(since: start, clock: clock),
+            costLabel: "Cloud",
+            fallbackReason: "Grounded via Google Maps (\(places.count) place citation\(places.count == 1 ? "" : "s")).",
+            upgradedFromLocal: false
+        )
+        return MapsVerificationResult(summary: summary, places: places, telemetry: telemetry)
+    }
+
+    // MARK: - 6. Live Equipment Spec & LADWP/SoCalGas Rebate Lookup (Grounding with Google Search)
+
+    static func lookupEquipmentSpecsAndRebates(
+        equipment: EquipmentItem,
+        building: EBEWEBuilding
+    ) async throws -> EquipmentRebateLookupResult {
+        guard FirebaseApp.app() != nil else { throw HybridAIError.firebaseNotConfigured }
+        let clock = ContinuousClock()
+        let start = clock.now
+
+        let prompt = """
+        You are an ASHRAE Level II commercial energy auditor working in Los Angeles (ZIP \(building.postalCode), LADWP electric & water territory, SoCalGas natural gas territory).
+        Look up this field-captured equipment item using live Google Search:
+        - Tag: \(equipment.tagName)
+        - Category: \(equipment.category.displayName)
+        - Manufacturer: \(equipment.manufacturer)
+        - Model: \(equipment.modelNumber)
+        - Capacity: \(equipment.capacityLabel)
+        - Voltage/Phase: \(equipment.voltagePhase)
+        - Fuel / Location: \(equipment.fuelType) in \(equipment.roomOrZone)
+        - VFD installed: \(equipment.hasVFD ? "Yes" : "No")
+        - Field flag: \(equipment.qualityFlag ?? "None")
+
+        Return 3 concise bullets (no em dashes):
+        1. Decoded nameplate specifications (nominal efficiency EER/IEER/AFUE, refrigerant type or motor class, and typical service life vs ASHRAE median).
+        2. Current LADWP Custom Performance Program / Commercial Direct Install or SoCalGas Business Energy Efficiency rebate eligibility and typical incentive range.
+        3. Recommended ASHRAE Level II ECM or Guideline 0.2 RCx action to verify on-site.
+        """
+
+        let (response, modelUsed) = try await withModelFallback { candidate in
+            let model = firebaseAI.generativeModel(
+                modelName: candidate,
+                generationConfig: GenerationConfig(
+                    maxOutputTokens: nil,
+                    thinkingConfig: ThinkingConfig(thinkingLevel: .medium)
+                ),
+                tools: [.googleSearch()]
+            )
+            return try await model.generateContent(prompt)
+        }
+
+        let summary = response.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "No grounded spec/rebate summary returned."
+        let chunks = response.candidates.first?.groundingMetadata?.groundingChunks ?? []
+        let sources: [WebSourceCitation] = chunks.compactMap { chunk in
+            guard let web = chunk.web else { return nil }
+            return WebSourceCitation(
+                title: web.title ?? web.domain ?? "Web Source",
+                url: web.uri.flatMap { URL(string: $0) },
+                domain: web.domain
+            )
+        }
+
+        let telemetry = InferenceTelemetry(
+            taskName: "Equipment Spec & Rebate Search",
+            routingMode: .onlyInCloud,
+            engine: .cloudGemini,
+            modelName: modelUsed,
+            latencyMs: elapsedMs(since: start, clock: clock),
+            costLabel: "Cloud",
+            fallbackReason: "Grounded via Google Search (\(sources.count) live citation\(sources.count == 1 ? "" : "s")).",
+            upgradedFromLocal: false
+        )
+        return EquipmentRebateLookupResult(summary: summary, sources: sources, telemetry: telemetry)
+    }
+
+    // MARK: - 7. ASHRAE Standard 211 ECM & Guideline 0.2 RCx Financial Synthesizer (High Thinking)
 
     private struct ECMSynthesisPayload: Decodable {
         struct MeasureItem: Decodable {
@@ -579,7 +848,7 @@ enum CloudComplianceService {
     static func synthesizeASHRAE211ECMsWithGemini(
         building: EBEWEBuilding,
         baseline: ASHRAE211BaselineReport
-    ) async throws -> (measures: [ASHRAEConservationMeasure], telemetry: InferenceTelemetry) {
+    ) async throws -> (measures: [ASHRAEConservationMeasure], thoughtSummary: String?, telemetry: InferenceTelemetry) {
         guard FirebaseApp.app() != nil else { throw HybridAIError.firebaseNotConfigured }
         let clock = ContinuousClock()
         let start = clock.now
@@ -610,23 +879,6 @@ enum CloudComplianceService {
             ]
         )
 
-        let model = firebaseAI.generativeModel(
-            modelName: cloudModelName,
-            generationConfig: GenerationConfig(
-                maxOutputTokens: nil,
-                responseMIMEType: "application/json",
-                responseSchema: schema
-            ),
-            systemInstruction: ModelContent(
-                role: "system",
-                parts: [TextPart("""
-                You are a California Mechanical PE preparing an ASHRAE Standard 211 Level II Energy & Water Audit and ASHRAE Guideline 0.2 Retro-Commissioning measure schedule for LA EBEWE Phase II.
-                Ground every measure in the building's real utility baseline, blended LADWP/SoCalGas tariffs, captured equipment inventory, water fixtures, and RCx observations.
-                Return realistic savings, capex, simple payback (capex / annualCostSavingsUSD), MTCO2e reductions, and interactive effects notes.
-                """)]
-            )
-        )
-
         let inputObj: [String: Any] = [
             "buildingName": building.buildingName,
             "espmGrossSqFt": building.espmGrossSqFt,
@@ -643,7 +895,29 @@ enum CloudComplianceService {
         ]
         let inputJSON = (try? JSONSerialization.data(withJSONObject: inputObj, options: [.prettyPrinted])).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
 
-        let response = try await model.generateContent([ModelContent(role: "user", parts: [TextPart(inputJSON)])])
+        let systemInstruction = ModelContent(
+            role: "system",
+            parts: [TextPart("""
+            You are a California Mechanical PE preparing an ASHRAE Standard 211 Level II Energy & Water Audit and ASHRAE Guideline 0.2 Retro-Commissioning measure schedule for LA EBEWE Phase II.
+            Ground every measure in the building's real utility baseline, blended LADWP/SoCalGas tariffs, captured equipment inventory, water fixtures, and RCx observations.
+            Return realistic savings, capex, simple payback (capex / annualCostSavingsUSD), MTCO2e reductions, and interactive effects notes. Do not use em dashes.
+            """)]
+        )
+
+        let (response, modelUsed) = try await withModelFallback { candidate in
+            let model = firebaseAI.generativeModel(
+                modelName: candidate,
+                generationConfig: GenerationConfig(
+                    maxOutputTokens: nil,
+                    responseMIMEType: "application/json",
+                    responseSchema: schema,
+                    thinkingConfig: ThinkingConfig(thinkingLevel: .high, includeThoughts: true)
+                ),
+                systemInstruction: systemInstruction
+            )
+            return try await model.generateContent([ModelContent(role: "user", parts: [TextPart(inputJSON)])])
+        }
+
         guard let text = response.text, let data = text.data(using: .utf8) else {
             throw HybridAIError.invalidCloudResponse
         }
@@ -667,17 +941,211 @@ enum CloudComplianceService {
             )
         }
 
+        let thoughtTokens = response.usageMetadata?.thoughtsTokenCount ?? 0
         let telemetry = InferenceTelemetry(
             taskName: "ASHRAE Level II ECM Synthesis",
             routingMode: .onlyInCloud,
             engine: .cloudGemini,
-            modelName: cloudModelName,
+            modelName: modelUsed,
             latencyMs: elapsedMs(since: start, clock: clock),
             costLabel: "Cloud",
-            fallbackReason: "Cross-system ECM & RCx financial engineering powered by gemini-4-neon.",
+            fallbackReason: thoughtTokens > 0
+                ? "ThinkingLevel.high (\(thoughtTokens) reasoning tokens) + PE interactive effects."
+                : "ThinkingLevel.high ASHRAE Level II ECM & RCx synthesis.",
             upgradedFromLocal: false
         )
-        return (measures.isEmpty ? ASHRAE211Engine.generateDeterministicMeasures(for: building, baseline: baseline) : measures, telemetry)
+        return (
+            measures.isEmpty ? ASHRAE211Engine.generateDeterministicMeasures(for: building, baseline: baseline) : measures,
+            response.thoughtSummary,
+            telemetry
+        )
+    }
+
+    // MARK: - 8. Python-Verified ASHRAE Math Audit (Gemini Code Execution + High Thinking)
+
+    static func verifyASHRAEMathWithPython(
+        building: EBEWEBuilding,
+        baseline: ASHRAE211BaselineReport,
+        measures: [ASHRAEConservationMeasure]
+    ) async throws -> PythonMathVerificationResult {
+        guard FirebaseApp.app() != nil else { throw HybridAIError.firebaseNotConfigured }
+        let clock = ContinuousClock()
+        let start = clock.now
+
+        let measureRows = measures.map { m in
+            [
+                "code": m.code,
+                "title": m.title,
+                "kwh_savings": Int(m.annualKWhSavings.rounded()),
+                "therms_savings": Int(m.annualThermsSavings.rounded()),
+                "water_gal_savings": Int(m.annualWaterGalSavings.rounded()),
+                "cost_savings_usd": Int(m.annualCostSavingsUSD.rounded()),
+                "capex_usd": Int(m.estimatedCapexUSD.rounded()),
+                "reported_payback_yr": round(m.simplePaybackYears * 10) / 10,
+            ] as [String: Any]
+        }
+        let payload: [String: Any] = [
+            "building": building.buildingName,
+            "espm_sqft": building.espmGrossSqFt,
+            "annual_kwh": Int(baseline.annualElectricKWh.rounded()),
+            "annual_therms": Int(baseline.annualGasTherms.rounded()),
+            "annual_water_gal": Int(baseline.annualWaterGallons.rounded()),
+            "blended_elec_usd_per_kwh": baseline.blendedElectricRatePerKWh,
+            "blended_gas_usd_per_therm": baseline.blendedGasRatePerTherm,
+            "reported_site_eui": baseline.siteEUI,
+            "reported_reconciliation_pct": baseline.reconciliationPercent,
+            "measures": measureRows,
+        ]
+        let jsonStr = (try? JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted])).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+
+        let prompt = """
+        Write and execute a short Python script using the code execution tool to independently verify this ASHRAE Standard 211 Level II audit package:
+        1. Recompute Site EUI = (annual_kwh * 3.412 + annual_therms * 100.0) / espm_sqft and compare to reported_site_eui.
+        2. Recompute total annual savings, total capex, blended simple payback (total_capex / total_savings), and 10-year NPV at a 6% discount rate.
+        3. Check whether combined electric kWh savings exceed 45% of baseline (flag over-counting / interactive effects if so) and verify LA EBEWE GHG reduction (0.000285 MTCO2e/kWh LADWP + 0.0053 MTCO2e/therm SoCalGas).
+        Print a clean verification table from Python, then give a concise 3-bullet PE sign-off summary. Do not use em dashes.
+
+        Audit Data JSON:
+        \(jsonStr)
+        """
+
+        let (response, modelUsed) = try await withModelFallback { candidate in
+            let model = firebaseAI.generativeModel(
+                modelName: candidate,
+                generationConfig: GenerationConfig(
+                    maxOutputTokens: nil,
+                    thinkingConfig: ThinkingConfig(thinkingLevel: .high, includeThoughts: true)
+                ),
+                tools: [.codeExecution()]
+            )
+            return try await model.generateContent(prompt)
+        }
+
+        let allParts = response.candidates.first?.content.parts ?? []
+        let executedCode = allParts
+            .compactMap { ($0 as? ExecutableCodePart)?.code }
+            .joined(separator: "\n\n")
+        let executedOutput = allParts
+            .compactMap { ($0 as? CodeExecutionResultPart)?.output }
+            .joined(separator: "\n")
+
+        let summary = response.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "Python math verification completed."
+        let telemetry = InferenceTelemetry(
+            taskName: "Python ASHRAE Math Audit",
+            routingMode: .onlyInCloud,
+            engine: .cloudGemini,
+            modelName: modelUsed,
+            latencyMs: elapsedMs(since: start, clock: clock),
+            costLabel: "Cloud",
+            fallbackReason: executedCode.isEmpty
+                ? "ThinkingLevel.high PE math verification."
+                : "Verified via live Gemini Python sandbox (codeExecution).",
+            upgradedFromLocal: false
+        )
+
+        return PythonMathVerificationResult(
+            summary: summary,
+            pythonCode: executedCode.isEmpty ? nil : executedCode,
+            pythonOutput: executedOutput.isEmpty ? nil : executedOutput,
+            thoughtSummary: response.thoughtSummary,
+            telemetry: telemetry
+        )
+    }
+
+    // MARK: - Compact Non-PII Context Serializers
+
+    private static func compactOnDeviceInventoryJSON(for building: EBEWEBuilding) -> String {
+        let meters = building.meterScans.map { scan in
+            [
+                "provider": scan.provider.rawValue,
+                "serial": scan.meterSerialNumber,
+                "location": scan.locationNote,
+                "confidencePercent": scan.confidencePercent,
+                "status": scan.status.rawValue,
+            ] as [String: Any]
+        }
+        let equipment = building.equipmentInventory.map { eq in
+            [
+                "tag": eq.tagName,
+                "category": eq.category.displayName,
+                "manufacturer": eq.manufacturer,
+                "model": eq.modelNumber,
+                "capacity": eq.capacityLabel,
+                "room": eq.roomOrZone,
+                "vfd": eq.hasVFD,
+                "qualityFlag": eq.qualityFlag ?? "",
+            ] as [String: Any]
+        }
+        let water = building.waterFixtures.map { wf in
+            [
+                "kind": wf.kind.displayName,
+                "qty": wf.quantity,
+                "flow": "\(wf.flowRateValue) \(wf.flowRateUnit)",
+                "room": wf.roomOrZone,
+            ] as [String: Any]
+        }
+        let rcx = building.rcxFindings.map { r in
+            [
+                "title": r.title,
+                "room": r.roomOrZone,
+                "observation": r.observation,
+            ] as [String: Any]
+        }
+        let payload: [String: Any] = [
+            "buildingName": building.buildingName,
+            "normalizedBuildingID": building.normalizedBuildingID,
+            "primaryType": building.primaryType.rawValue,
+            "cbcGrossSqFt": building.cbcGrossSqFt,
+            "espmGrossSqFt": building.espmGrossSqFt,
+            "onDeviceMeterScans": meters,
+            "onDeviceEquipmentInventory": equipment,
+            "onDeviceWaterFixtures": water,
+            "onDeviceRCxFindings": rcx,
+            "onDeviceUseDetails": [
+                "weeklyOperatingHours": building.useDetails.weeklyOperatingHours,
+                "numberOfComputers": building.useDetails.numberOfComputers,
+                "workersOnMainShift": building.useDetails.workersOnMainShift,
+                "commercialRefrigerationUnits": building.useDetails.commercialRefrigerationUnits,
+                "walkInCoolerCount": building.useDetails.walkInCoolerCount,
+                "completelyEnclosedParkingSqFt": building.useDetails.completelyEnclosedParkingSqFt,
+                "vacantGrossSqFt": building.useDetails.vacantGrossSqFt,
+                "walkthroughNote": building.useDetails.walkthroughNote,
+            ],
+            "tenantDocsKeptStrictlyOnDevice": building.privacyReceipts.count,
+        ]
+        guard let data = try? JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted]),
+              let json = String(data: data, encoding: .utf8)
+        else { return "{}" }
+        return json
+    }
+
+    private static func compactDQCJSON(building: EBEWEBuilding, issues: [ValidationIssue]) -> String {
+        let activeBills = building.billEntries.filter { !$0.isExcludedSewerOrFire }
+        let payload: [String: Any] = [
+            "buildingName": building.buildingName,
+            "rawBuildingID": building.rawBuildingID,
+            "normalizedBuildingID": building.normalizedBuildingID,
+            "postalCode": building.postalCode,
+            "reportingYear": building.reportingYear,
+            "cbcGrossSqFt": building.cbcGrossSqFt,
+            "espmGrossSqFt": building.espmGrossSqFt,
+            "ladbsFeePaid": building.checklist.ladbsRegistrationFeePaid,
+            "activeBillRowsCount": activeBills.count,
+            "excludedSewerFireRowsCount": building.billEntries.filter(\.isExcludedSewerOrFire).count,
+            "meters": Array(Set(activeBills.map { "\($0.provider.rawValue):\($0.meterNumber)" })).sorted(),
+            "issues": issues.map {
+                [
+                    "ruleID": $0.ruleID,
+                    "severity": $0.severity.rawValue,
+                    "title": $0.title,
+                    "detail": $0.detail,
+                ]
+            },
+        ]
+        guard let data = try? JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted]),
+              let json = String(data: data, encoding: .utf8)
+        else { return "{}" }
+        return json
     }
 
     private static func elapsedMs(

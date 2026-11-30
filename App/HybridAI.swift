@@ -11,6 +11,8 @@ enum HybridAI {
         RemoteConfigService.shared.cloudModelName
     }
 
+    static let fallbackCloudModelName = "gemini-4-hydrogen"
+
     static var firebaseAI: FirebaseAI {
         FirebaseAI.firebaseAI(backend: .googleAI(), useLimitedUseAppCheckTokens: true)
     }
@@ -229,6 +231,14 @@ enum HybridAI {
         )
     }
 
+    private struct CloudMeterVisionPayload: Decodable {
+        let providerCode: String
+        let meterSerialNumber: String
+        let confidencePercent: Int
+        let needsCloudVerification: Bool?
+        let auditNote: String?
+    }
+
     @available(iOS 27.0, *)
     private static func cloudScanMeterPlate(
         imageData: Data,
@@ -243,32 +253,88 @@ enum HybridAI {
         let instructions = Prompts.meterExtractionInstructions(
             variant: RemoteConfigService.shared.photoPromptVariant
         )
-        let model = firebaseAI.geminiLanguageModel(name: cloudModelName)
-        let session = LanguageModelSession(model: model, instructions: instructions)
-        let prompt = buildMeterPrompt(ocr: ocr, locationNote: locationNote)
-        let response = try await session.respond(to: prompt, generating: GeneratedMeterScan.self)
-        let gen = response.content
-        let provider = parseProvider(gen.providerCode, ocr: ocr)
-        let serial = cleanSerial(gen.meterSerialNumber, fallbackOCR: ocr, provider: provider)
-        let ms = elapsedMs(since: start, clock: clock)
-
-        return MeterScanOutput(
-            provider: provider,
-            meterSerialNumber: serial,
-            ocrText: ocr,
-            confidencePercent: min(100, max(0, gen.confidencePercent)),
-            status: .done,
-            telemetry: InferenceTelemetry(
-                taskName: "Meter Plate Scan",
-                routingMode: .preferOnDevice,
-                engine: .cloudGemini,
-                modelName: cloudModelName,
-                latencyMs: ms,
-                costLabel: "~$0.001",
-                fallbackReason: fallbackReason,
-                upgradedFromLocal: upgradedFromLocal
-            )
+        let meterSchema = Schema.object(
+            properties: [
+                "providerCode": .enumeration(
+                    values: ["LADWP_ELECTRIC", "LADWP_WATER", "SOCALGAS", "SOLAR_PV"],
+                    description: "Utility provider read visually from the nameplate."
+                ),
+                "meterSerialNumber": .string(description: "Exact meter serial number visible on the plate, or Unknown."),
+                "confidencePercent": .integer(description: "Visual reading confidence from 0 to 100."),
+                "needsCloudVerification": .boolean(description: "True only if plate remains illegible.", nullable: true),
+                "auditNote": .string(description: "Short note citing CT multiplier, compound dial, or vault markings.", nullable: true),
+            ],
+            optionalProperties: ["needsCloudVerification", "auditNote"]
         )
+
+        let roiCropJPEG = await LocalOCR.croppedTextRegionJPEG(from: imageData)
+        let prompt = """
+        Inspect the attached meter nameplate image (and zoomed text-region crop when present) directly with vision.
+        Correct any OCR misreads on scratched, glared, or angled digits and capture CT multipliers or compound water dials.
+        \(buildMeterPrompt(ocr: ocr, locationNote: locationNote))
+        """
+
+        var parts: [any Part] = [
+            InlineDataPart(data: imageData, mimeType: "image/jpeg"),
+        ]
+        if let roiCropJPEG {
+            parts.append(InlineDataPart(data: roiCropJPEG, mimeType: "image/jpeg"))
+        }
+        parts.append(TextPart(prompt))
+
+        let candidates = cloudModelName == fallbackCloudModelName
+            ? [cloudModelName]
+            : [cloudModelName, fallbackCloudModelName]
+
+        var lastError: Error = HybridAIError.invalidCloudResponse
+        for candidateModel in candidates {
+            do {
+                let model = firebaseAI.generativeModel(
+                    modelName: candidateModel,
+                    generationConfig: GenerationConfig(
+                        maxOutputTokens: nil,
+                        responseMIMEType: "application/json",
+                        responseSchema: meterSchema,
+                        thinkingConfig: ThinkingConfig(thinkingLevel: .medium)
+                    ),
+                    systemInstruction: ModelContent(role: "system", parts: [TextPart(instructions)])
+                )
+                let response = try await model.generateContent([ModelContent(role: "user", parts: parts)])
+                guard let text = response.text, let data = text.data(using: .utf8) else {
+                    throw HybridAIError.invalidCloudResponse
+                }
+                let decoded = try JSONDecoder().decode(CloudMeterVisionPayload.self, from: data)
+                let provider = parseProvider(decoded.providerCode, ocr: ocr)
+                let serial = cleanSerial(decoded.meterSerialNumber, fallbackOCR: ocr, provider: provider)
+                let ms = elapsedMs(since: start, clock: clock)
+                let cropTag = roiCropJPEG != nil ? "full plate + ROI crop" : "full plate"
+                let combinedReason = [fallbackReason, "multimodal vision (\(cropTag))"]
+                    .compactMap { $0 }
+                    .joined(separator: " | ")
+
+                return MeterScanOutput(
+                    provider: provider,
+                    meterSerialNumber: serial,
+                    ocrText: ocr,
+                    confidencePercent: min(100, max(0, decoded.confidencePercent)),
+                    status: .done,
+                    telemetry: InferenceTelemetry(
+                        taskName: "Meter Plate Vision Scan",
+                        routingMode: .preferOnDevice,
+                        engine: .cloudGemini,
+                        modelName: candidateModel,
+                        latencyMs: ms,
+                        costLabel: "~$0.002",
+                        fallbackReason: combinedReason,
+                        upgradedFromLocal: upgradedFromLocal
+                    )
+                )
+            } catch {
+                lastError = error
+                logger.info("Cloud meter vision failed on \(candidateModel, privacy: .public): \(error.localizedDescription, privacy: .public)")
+            }
+        }
+        throw lastError
     }
 
     // MARK: - LA EBEWE Policy: Lobby Hours & Property Use Details (PREFER_ON_DEVICE)
@@ -331,28 +397,33 @@ enum HybridAI {
 
         if #available(iOS 27.0, *), isOnline, FirebaseApp.app() != nil {
             let reason = onDeviceUnavailableReason ?? "on-device model failed"
-            do {
-                let model = firebaseAI.geminiLanguageModel(name: cloudModelName)
-                let session = LanguageModelSession(model: model, instructions: instructions)
-                let response = try await session.respond(to: prompt, generating: GeneratedUseDetails.self)
-                let details = mapGeneratedUseDetails(response.content, note: note)
-                let ms = elapsedMs(since: start, clock: clock)
-                return UseDetailsOutput(
-                    details: details,
-                    ocrText: ocrText,
-                    telemetry: InferenceTelemetry(
-                        taskName: "Lobby & Use Details",
-                        routingMode: .preferOnDevice,
-                        engine: .cloudGemini,
-                        modelName: cloudModelName,
-                        latencyMs: ms,
-                        costLabel: "~$0.001",
-                        fallbackReason: reason,
-                        upgradedFromLocal: false
+            let candidates = cloudModelName == fallbackCloudModelName
+                ? [cloudModelName]
+                : [cloudModelName, fallbackCloudModelName]
+            for candidateModel in candidates {
+                do {
+                    let model = firebaseAI.geminiLanguageModel(name: candidateModel)
+                    let session = LanguageModelSession(model: model, instructions: instructions)
+                    let response = try await session.respond(to: prompt, generating: GeneratedUseDetails.self)
+                    let details = mapGeneratedUseDetails(response.content, note: note)
+                    let ms = elapsedMs(since: start, clock: clock)
+                    return UseDetailsOutput(
+                        details: details,
+                        ocrText: ocrText,
+                        telemetry: InferenceTelemetry(
+                            taskName: "Lobby & Use Details",
+                            routingMode: .preferOnDevice,
+                            engine: .cloudGemini,
+                            modelName: candidateModel,
+                            latencyMs: ms,
+                            costLabel: "~$0.001",
+                            fallbackReason: reason,
+                            upgradedFromLocal: false
+                        )
                     )
-                )
-            } catch {
-                logger.info("Cloud use details extraction failed: \(String(describing: error), privacy: .public)")
+                } catch {
+                    logger.info("Cloud use details extraction failed on \(candidateModel, privacy: .public): \(String(describing: error), privacy: .public)")
+                }
             }
         }
 

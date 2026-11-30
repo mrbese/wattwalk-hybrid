@@ -2,7 +2,8 @@ import Foundation
 import UIKit
 
 /// Generates EPA ESPM Property CSV, Single-Meter Copy-Paste TSV grids, complete ESPM v27.0 XML,
-/// DOE BuildingSync v2.x XML, and a structured 3-Page LA EBEWE Phase I + ASHRAE Level II Compliance Dossier PDF.
+/// DOE BuildingSync v2.5 XML, and a structured 3-Page LA EBEWE Phase I + ASHRAE Level II Compliance Dossier PDF
+/// with true fixed-column layout and footer overflow guards.
 enum ESPMExporter {
     static func generatePropertySetupCSV(for building: EBEWEBuilding) -> String {
         let spatial = RoomPlanSpatialService.summarize(building: building)
@@ -145,7 +146,7 @@ enum ESPMExporter {
         """
     }
 
-    /// Exports DOE BuildingSync v2.x XML aligned with ASHRAE Standard 211 (FloorAreas, Sections, Equipment, Measures).
+    /// Exports DOE BuildingSync v2.5 XML aligned with ASHRAE Standard 211 (FloorAreas, Sections, Measures, Report).
     static func generateBuildingSyncXML(for building: EBEWEBuilding) -> String {
         let spatial = RoomPlanSpatialService.summarize(building: building)
         let baseline = ASHRAE211Engine.computeBaseline(for: building)
@@ -154,12 +155,18 @@ enum ESPMExporter {
             : building.ashraeMeasures
 
         let sectionBlocks = building.spatialZones.enumerated().map { idx, z in
-            """
+            let floorAreaType: String
+            if z.conditioning.isParkingCarveOut || z.conditioning == .unconditioned {
+                floorAreaType = "Unconditioned"
+            } else {
+                floorAreaType = "Conditioned"
+            }
+            return """
                 <auc:Section ID="Section-\(idx + 1)">
                   <auc:SectionType>\(xmlEscape(z.spaceUseLabel))</auc:SectionType>
                   <auc:FloorAreas>
                     <auc:FloorArea>
-                      <auc:FloorAreaType>\(z.conditioning.isParkingCarveOut ? "Unconditioned" : (z.conditioning.isCooled ? "Conditioned" : "Unconditioned"))</auc:FloorAreaType>
+                      <auc:FloorAreaType>\(floorAreaType)</auc:FloorAreaType>
                       <auc:FloorAreaValue>\(z.areaSqFt)</auc:FloorAreaValue>
                     </auc:FloorArea>
                   </auc:FloorAreas>
@@ -219,7 +226,7 @@ enum ESPMExporter {
                         </auc:FloorArea>
                         <auc:FloorArea>
                           <auc:FloorAreaType>Conditioned</auc:FloorAreaType>
-                          <auc:FloorAreaValue>\(spatial.heatedAndCooledSqFt)</auc:FloorAreaValue>
+                          <auc:FloorAreaValue>\(spatial.heatedAndCooledSqFt + spatial.heatedOnlySqFt + spatial.cooledOnlySqFt)</auc:FloorAreaValue>
                         </auc:FloorArea>
                         <auc:FloorArea>
                           <auc:FloorAreaType>Unconditioned</auc:FloorAreaType>
@@ -250,10 +257,18 @@ enum ESPMExporter {
         """
     }
 
+    private struct PDFColumn {
+        let text: String
+        let x: CGFloat
+        let width: CGFloat
+        let alignment: NSTextAlignment
+    }
+
     /// Generates an Auditor-Grade 3-Page LA EBEWE Phase I + ASHRAE Standard 211 Level II Compliance Dossier PDF.
     static func generateLADBSChecklistPDF(
         for building: EBEWEBuilding,
-        issues: [ValidationIssue]
+        issues: [ValidationIssue],
+        cloudModelName: String = "gemini-4-neon"
     ) -> Data {
         let pageBounds = CGRect(x: 0, y: 0, width: 612, height: 792)
         let renderer = UIGraphicsPDFRenderer(bounds: pageBounds)
@@ -268,34 +283,86 @@ enum ESPMExporter {
         let copper = UIColor(red: 0.64, green: 0.36, blue: 0.14, alpha: 1)
         let patina = UIColor(red: 0.14, green: 0.45, blue: 0.34, alpha: 1)
         let subtleBg = UIColor(red: 0.96, green: 0.95, blue: 0.93, alpha: 1)
-        let inkMuted = UIColor(red: 0.35, green: 0.34, blue: 0.32, alpha: 1)
+        let rowStripe = UIColor(red: 0.975, green: 0.97, blue: 0.955, alpha: 1)
+        let headerBar = UIColor(red: 0.91, green: 0.89, blue: 0.86, alpha: 1)
+        let inkMuted = UIColor(red: 0.36, green: 0.35, blue: 0.33, alpha: 1)
+        let maxContentY: CGFloat = 744
 
-        let h1Attrs: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 16, weight: .bold), .foregroundColor: UIColor.white]
-        let h1SubAttrs: [NSAttributedString.Key: Any] = [.font: UIFont.monospacedSystemFont(ofSize: 9.5, weight: .medium), .foregroundColor: UIColor(white: 0.84, alpha: 1)]
-        let secAttrs: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 11.5, weight: .bold), .foregroundColor: copper]
-        let bodyAttrs: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 9.8, weight: .regular), .foregroundColor: basalt]
-        let boldAttrs: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 9.8, weight: .bold), .foregroundColor: basalt]
-        let monoAttrs: [NSAttributedString.Key: Any] = [.font: UIFont.monospacedSystemFont(ofSize: 8.8, weight: .regular), .foregroundColor: basalt]
-        let mutedAttrs: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 8.5, weight: .regular), .foregroundColor: inkMuted]
+        let h1Attrs: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 15.5, weight: .bold), .foregroundColor: UIColor.white]
+        let secAttrs: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 10.8, weight: .bold), .foregroundColor: copper]
+        let bodyAttrs: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 9.2, weight: .regular), .foregroundColor: basalt]
+        let boldAttrs: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 9.2, weight: .bold), .foregroundColor: basalt]
+        let mutedAttrs: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 8.2, weight: .regular), .foregroundColor: inkMuted]
+
+        func cellAttrs(font: UIFont, color: UIColor, align: NSTextAlignment) -> [NSAttributedString.Key: Any] {
+            let p = NSMutableParagraphStyle()
+            p.alignment = align
+            p.lineBreakMode = .byTruncatingTail
+            return [.font: font, .foregroundColor: color, .paragraphStyle: p]
+        }
+
+        let tableHeaderFont = UIFont.monospacedSystemFont(ofSize: 7.8, weight: .bold)
+        let tableCellFont = UIFont.monospacedSystemFont(ofSize: 8.2, weight: .regular)
+
+        func drawTableHeader(ctx: UIGraphicsPDFRendererContext, cols: [PDFColumn], y: CGFloat) -> CGFloat {
+            headerBar.setFill()
+            ctx.fill(CGRect(x: 36, y: y, width: 540, height: 16))
+            for c in cols {
+                c.text.draw(
+                    in: CGRect(x: c.x, y: y + 3, width: c.width, height: 12),
+                    withAttributes: cellAttrs(font: tableHeaderFont, color: basalt, align: c.alignment)
+                )
+            }
+            return y + 17
+        }
+
+        func drawTableRow(ctx: UIGraphicsPDFRendererContext, cols: [PDFColumn], y: CGFloat, striped: Bool) -> CGFloat {
+            if striped {
+                rowStripe.setFill()
+                ctx.fill(CGRect(x: 36, y: y, width: 540, height: 15))
+            }
+            for c in cols {
+                c.text.draw(
+                    in: CGRect(x: c.x, y: y + 2, width: c.width, height: 12),
+                    withAttributes: cellAttrs(font: tableCellFont, color: basalt, align: c.alignment)
+                )
+            }
+            return y + 16
+        }
 
         func drawHeader(ctx: UIGraphicsPDFRendererContext, pageNum: Int, subtitle: String) {
             basalt.setFill()
-            ctx.fill(CGRect(x: 0, y: 0, width: 612, height: 74))
+            ctx.fill(CGRect(x: 0, y: 0, width: 612, height: 70))
             copper.setFill()
-            ctx.fill(CGRect(x: 0, y: 74, width: 612, height: 3))
+            ctx.fill(CGRect(x: 0, y: 70, width: 612, height: 3))
             "WATTWALK  |  LA EBEWE & ASHRAE LEVEL II COMPLIANCE DOSSIER".draw(
-                in: CGRect(x: 36, y: 18, width: 540, height: 22),
+                in: CGRect(x: 36, y: 16, width: 540, height: 22),
                 withAttributes: h1Attrs
             )
-            "\(building.buildingName.uppercased())  ·  LADBS ID \(building.normalizedBuildingID)  ·  \(subtitle)  ·  PAGE \(pageNum) OF 3".draw(
-                in: CGRect(x: 36, y: 44, width: 540, height: 18),
-                withAttributes: h1SubAttrs
+            let leftSubFont = UIFont.monospacedSystemFont(ofSize: 8.0, weight: .medium)
+            let subColor = UIColor(white: 0.86, alpha: 1)
+            "\(building.buildingName.uppercased()) · ID \(building.normalizedBuildingID) · \(subtitle)".draw(
+                in: CGRect(x: 36, y: 43, width: 454, height: 15),
+                withAttributes: cellAttrs(font: leftSubFont, color: subColor, align: .left)
+            )
+            "PAGE \(pageNum) OF 3".draw(
+                in: CGRect(x: 496, y: 43, width: 80, height: 15),
+                withAttributes: cellAttrs(font: leftSubFont, color: UIColor.white, align: .right)
             )
         }
 
-        func drawFooter(pageNum: Int) {
-            let text = "Generated by Wattwalk Hybrid AI (Apple Foundation Models on-device + Firebase AI Logic gemini-4-neon)  ·  0B Raw Tenant PII Sent to Cloud  ·  Page \(pageNum)/3"
-            text.draw(in: CGRect(x: 36, y: 760, width: 540, height: 16), withAttributes: mutedAttrs)
+        func drawFooter(ctx: UIGraphicsPDFRendererContext, pageNum: Int) {
+            headerBar.setFill()
+            ctx.fill(CGRect(x: 36, y: 754, width: 540, height: 0.75))
+            let leftText = "Wattwalk Hybrid AI (Apple FM + Firebase AI Logic \(cloudModelName))  ·  0B Raw Tenant PII to Cloud"
+            leftText.draw(
+                in: CGRect(x: 36, y: 760, width: 460, height: 14),
+                withAttributes: cellAttrs(font: UIFont.systemFont(ofSize: 8.0, weight: .regular), color: inkMuted, align: .left)
+            )
+            "Page \(pageNum) of 3".draw(
+                in: CGRect(x: 500, y: 760, width: 76, height: 14),
+                withAttributes: cellAttrs(font: UIFont.systemFont(ofSize: 8.0, weight: .semibold), color: inkMuted, align: .right)
+            )
         }
 
         return renderer.pdfData { ctx in
@@ -303,10 +370,9 @@ enum ESPMExporter {
             ctx.beginPage()
             drawHeader(ctx: ctx, pageNum: 1, subtitle: "EXECUTIVE SUMMARY & SPATIAL AUDIT")
 
-            // Property Identity & Compliance Cycle Card
             subtleBg.setFill()
-            ctx.fill(CGRect(x: 36, y: 92, width: 540, height: 96))
-            "1. PROPERTY PROFILE & LA EBEWE DEADLINES".draw(in: CGRect(x: 48, y: 100, width: 516, height: 16), withAttributes: secAttrs)
+            ctx.fill(CGRect(x: 36, y: 86, width: 540, height: 88))
+            "1. PROPERTY PROFILE & LA EBEWE DEADLINES".draw(in: CGRect(x: 46, y: 94, width: 520, height: 15), withAttributes: secAttrs)
             let phase2Line = dueInfo.map { "Phase II A/RCx (5-Yr Cycle): Due \($0.dueDateLabel) ($193.98 LADBS Fee, LAMC Table 91.9708.2)" } ?? "Phase II A/RCx: Check Building ID"
             let profile = """
             Property: \(building.buildingName)   |   Primary Use: \(building.primaryType.displayName)   |   Year Built: \(building.yearBuilt)   |   Occupancy: \(building.occupancyPercent)%
@@ -314,84 +380,93 @@ enum ESPMExporter {
             Phase I Benchmarking (Annual): Reporting Year \(building.reportingYear), Due June 1 ($64.66 LADBS Fee)
             \(phase2Line)
             """
-            profile.draw(in: CGRect(x: 48, y: 118, width: 516, height: 64), withAttributes: bodyAttrs)
+            profile.draw(in: CGRect(x: 46, y: 112, width: 520, height: 58), withAttributes: bodyAttrs)
 
-            // KPI Scorecard Row
-            "2. ASHRAE STANDARD 211 ENERGY, WATER & CARBON SCORECARD".draw(in: CGRect(x: 36, y: 204, width: 540, height: 16), withAttributes: secAttrs)
+            "2. ASHRAE STANDARD 211 ENERGY, WATER & CARBON SCORECARD".draw(in: CGRect(x: 36, y: 186, width: 540, height: 15), withAttributes: secAttrs)
             let kpis: [(String, String)] = [
                 ("SITE EUI", String(format: "%.1f kBtu/ft²", baseline.siteEUI)),
                 ("SOURCE EUI", String(format: "%.1f kBtu/ft²", baseline.sourceEUI)),
-                ("ENERGY COST (ECI)", String(format: "$%.2f /ft²", baseline.energyCostIndexUSDPerSqFt)),
-                ("WATER (WUI)", String(format: "%.1f gal/ft²", baseline.waterUseIntensityGalPerSqFt)),
-                ("CARBON (GHGI)", String(format: "%.0f MTCO2e", baseline.annualMTCO2e)),
+                ("ENERGY COST (ECI)", baseline.hasBilledData ? String(format: "$%.2f /ft²", baseline.energyCostIndexUSDPerSqFt) : "Import bills"),
+                ("WATER (WUI)", baseline.hasBilledData ? String(format: "%.1f gal/ft²", baseline.waterUseIntensityGalPerSqFt) : "Import bills"),
+                ("CARBON (GHGI)", baseline.hasBilledData ? String(format: "%.0f MTCO2e", baseline.annualMTCO2e) : "Import bills"),
                 ("LIGHTING (LPD)", String(format: "%.2f W/ft²", baseline.lightingPowerDensityWPerSqFt)),
             ]
             for (idx, kpi) in kpis.enumerated() {
                 let col = idx % 3
                 let row = idx / 3
-                let rect = CGRect(x: 36 + CGFloat(col) * 184, y: 226 + CGFloat(row) * 48, width: 172, height: 40)
+                let rect = CGRect(x: 36 + CGFloat(col) * 184, y: 206 + CGFloat(row) * 44, width: 172, height: 38)
                 subtleBg.setFill()
                 ctx.fill(rect)
-                kpi.0.draw(in: CGRect(x: rect.minX + 10, y: rect.minY + 6, width: 152, height: 12), withAttributes: mutedAttrs)
-                kpi.1.draw(in: CGRect(x: rect.minX + 10, y: rect.minY + 20, width: 152, height: 16), withAttributes: boldAttrs)
+                kpi.0.draw(in: CGRect(x: rect.minX + 10, y: rect.minY + 5, width: 152, height: 12), withAttributes: mutedAttrs)
+                kpi.1.draw(in: CGRect(x: rect.minX + 10, y: rect.minY + 19, width: 152, height: 15), withAttributes: boldAttrs)
             }
 
-            // Spatial & Conditioned Area Table
-            "3. CONDITIONED AREA, PARKING CARVE-OUT & WALKTHROUGH PROPERTY USE COUNTS".draw(in: CGRect(x: 36, y: 334, width: 540, height: 16), withAttributes: secAttrs)
+            "3. CONDITIONED AREA, PARKING CARVE-OUT & WALKTHROUGH PROPERTY USE COUNTS".draw(in: CGRect(x: 36, y: 306, width: 540, height: 15), withAttributes: secAttrs)
             let areaSummary = """
-            CBC Gross Floor Area (Incl. Parking): \(building.cbcGrossSqFt.formatted()) ft²   |   ESPM Building GFA (Excl. Parking): \(building.espmGrossSqFt.formatted()) ft²
-            Conditioned: \(spatial.heatedAndCooledSqFt.formatted()) ft² (\(spatial.percentHeated)% Heated / \(spatial.percentCooled)% Cooled)   |   Unconditioned: \(spatial.unconditionedSqFt.formatted()) ft²   |   Parking Carved Out: \(spatial.enclosedParkingSqFt.formatted()) ft²   |   WWR: \(spatial.weightedWWRPercent)%
-            Walkthrough Use Counts: \(Int(building.useDetails.weeklyOperatingHours)) hrs/wk  ·  \(building.useDetails.workersOnMainShift) main-shift workers  ·  \(building.useDetails.numberOfComputers) computers  ·  \(building.useDetails.commercialRefrigerationUnits) comm. fridges  ·  \(building.useDetails.walkInCoolerCount) walk-in coolers  ·  \(building.useDetails.vacantGrossSqFt.formatted()) ft² vacant
+            CBC GFA (Incl. Parking): \(building.cbcGrossSqFt.formatted()) ft²   |   ESPM GFA (Excl. Parking): \(building.espmGrossSqFt.formatted()) ft²   |   Parking Carved Out: \(spatial.enclosedParkingSqFt.formatted()) ft²
+            Conditioned: \(spatial.heatedAndCooledSqFt.formatted()) ft² (\(spatial.percentHeated)% Heated / \(spatial.percentCooled)% Cooled)   |   Unconditioned: \(spatial.unconditionedSqFt.formatted()) ft²   |   WWR: \(spatial.weightedWWRPercent)%
+            Use Counts: \(Int(building.useDetails.weeklyOperatingHours)) hrs/wk  ·  \(building.useDetails.workersOnMainShift) workers  ·  \(building.useDetails.numberOfComputers) PCs  ·  \(building.useDetails.commercialRefrigerationUnits) comm. fridges  ·  \(building.useDetails.walkInCoolerCount) walk-in coolers  ·  \(building.useDetails.vacantGrossSqFt.formatted()) ft² vacant
             """
-            areaSummary.draw(in: CGRect(x: 36, y: 356, width: 540, height: 54), withAttributes: bodyAttrs)
+            areaSummary.draw(in: CGRect(x: 36, y: 325, width: 540, height: 48), withAttributes: bodyAttrs)
 
-            var y: CGFloat = 416
-            "ZONE NAME                         CONDITIONING                 AREA (FT²)   WWR    SOURCE".draw(in: CGRect(x: 36, y: y, width: 540, height: 14), withAttributes: monoAttrs)
-            y += 15
-            for z in building.spatialZones.prefix(6) {
-                let line = String(format: "%-33@ %-28@ %9@  %3d%%   %@",
-                                  String(z.zoneName.prefix(32)),
-                                  String(z.conditioning.displayName.prefix(27)),
-                                  z.areaSqFt.formatted(),
-                                  z.windowToWallRatioPercent,
-                                  z.measurementSource.badgeLabel)
-                line.draw(in: CGRect(x: 36, y: y, width: 540, height: 14), withAttributes: monoAttrs)
-                y += 15
+            var y: CGFloat = 378
+            y = drawTableHeader(ctx: ctx, cols: [
+                PDFColumn(text: "ZONE NAME", x: 40, width: 196, alignment: .left),
+                PDFColumn(text: "CONDITIONING", x: 240, width: 130, alignment: .left),
+                PDFColumn(text: "AREA (FT²)", x: 374, width: 64, alignment: .right),
+                PDFColumn(text: "WWR", x: 442, width: 34, alignment: .right),
+                PDFColumn(text: "SOURCE", x: 482, width: 90, alignment: .left),
+            ], y: y)
+            for (idx, z) in building.spatialZones.prefix(5).enumerated() {
+                if y + 16 > 480 { break }
+                y = drawTableRow(ctx: ctx, cols: [
+                    PDFColumn(text: z.zoneName, x: 40, width: 196, alignment: .left),
+                    PDFColumn(text: z.conditioning.displayName, x: 240, width: 130, alignment: .left),
+                    PDFColumn(text: z.areaSqFt.formatted(), x: 374, width: 64, alignment: .right),
+                    PDFColumn(text: "\(z.windowToWallRatioPercent)%", x: 442, width: 34, alignment: .right),
+                    PDFColumn(text: z.measurementSource.badgeLabel, x: 482, width: 90, alignment: .left),
+                ], y: y, striped: idx % 2 == 1)
             }
 
-            // Walkthrough Video Cross-Check Findings
-            y = max(y + 16, 520)
-            "4. MULTIMODAL WALKTHROUGH CROSS-CHECK (GEMINI-4-NEON)".draw(in: CGRect(x: 36, y: y, width: 540, height: 16), withAttributes: secAttrs)
-            y += 20
+            y = max(y + 14, 492)
+            "4. MULTIMODAL WALKTHROUGH CROSS-CHECK (\(cloudModelName.uppercased()))".draw(in: CGRect(x: 36, y: y, width: 540, height: 15), withAttributes: secAttrs)
+            y += 18
             if let audit = building.crossCheckAudit {
-                audit.overallSummary.draw(in: CGRect(x: 36, y: y, width: 540, height: 42), withAttributes: bodyAttrs)
-                y += 46
-                for f in audit.findings.prefix(6) {
+                audit.overallSummary.draw(in: CGRect(x: 36, y: y, width: 540, height: 36), withAttributes: bodyAttrs)
+                y += 40
+                for f in audit.findings {
+                    if y + 24 > maxContentY { break }
                     let ts = f.videoTimestamp.map { "[\($0)] " } ?? ""
                     let line = "- \(ts)[\(f.category.rawValue.uppercased())] \(f.title): \(f.detail)"
-                    line.draw(in: CGRect(x: 36, y: y, width: 540, height: 26), withAttributes: mutedAttrs)
-                    y += 26
+                    line.draw(in: CGRect(x: 36, y: y, width: 540, height: 22), withAttributes: mutedAttrs)
+                    y += 24
                 }
             } else {
                 "Walkthrough video cross-check pending online cloud pass.".draw(in: CGRect(x: 36, y: y, width: 540, height: 16), withAttributes: mutedAttrs)
             }
-            drawFooter(pageNum: 1)
+            drawFooter(ctx: ctx, pageNum: 1)
 
             // ===================== PAGE 2: METER LEDGER, ASHRAE 211 END-USE & EQUIPMENT INVENTORY =====================
             ctx.beginPage()
             drawHeader(ctx: ctx, pageNum: 2, subtitle: "UTILITY LEDGER, END-USE BALANCE & EQUIPMENT")
 
-            "5. WHOLE-BUILDING METER & ANNUAL CONSUMPTION LEDGER".draw(in: CGRect(x: 36, y: 92, width: 540, height: 16), withAttributes: secAttrs)
+            "5. WHOLE-BUILDING METER & ANNUAL CONSUMPTION LEDGER".draw(in: CGRect(x: 36, y: 86, width: 540, height: 15), withAttributes: secAttrs)
             let activeBills = building.billEntries.filter { !$0.isExcludedSewerOrFire }
             let grouped = Dictionary(grouping: activeBills, by: { "\($0.provider.displayName)|\($0.meterNumber)|\($0.unit)" })
-            var y2: CGFloat = 114
-            "PROVIDER           METER NUMBER          CT    PERIODS    ANNUAL USAGE          ANNUAL COST".draw(in: CGRect(x: 36, y: y2, width: 540, height: 14), withAttributes: monoAttrs)
-            y2 += 16
+            var y2: CGFloat = 106
+            y2 = drawTableHeader(ctx: ctx, cols: [
+                PDFColumn(text: "PROVIDER", x: 40, width: 112, alignment: .left),
+                PDFColumn(text: "METER NUMBER", x: 156, width: 132, alignment: .left),
+                PDFColumn(text: "CT", x: 292, width: 32, alignment: .right),
+                PDFColumn(text: "ROWS", x: 328, width: 36, alignment: .right),
+                PDFColumn(text: "ANNUAL USAGE", x: 368, width: 116, alignment: .right),
+                PDFColumn(text: "ANNUAL COST", x: 488, width: 84, alignment: .right),
+            ], y: y2)
             if grouped.isEmpty {
-                "No parsed utility bill periods attached yet. Import LADWP/SoCalGas PDFs in Step 3.".draw(in: CGRect(x: 36, y: y2, width: 540, height: 16), withAttributes: mutedAttrs)
+                "No parsed utility bill periods attached yet. Import LADWP/SoCalGas PDFs in Step 3.".draw(in: CGRect(x: 40, y: y2 + 3, width: 532, height: 15), withAttributes: mutedAttrs)
                 y2 += 20
             } else {
-                for key in grouped.keys.sorted() {
+                for (idx, key) in grouped.keys.sorted().prefix(6).enumerated() {
                     let rows = grouped[key] ?? []
                     let parts = key.split(separator: "|")
                     let prov = parts.count > 0 ? String(parts[0]) : ""
@@ -400,95 +475,115 @@ enum ESPMExporter {
                     let totalUsage = rows.reduce(0.0) { $0 + $1.usage }
                     let totalCost = rows.reduce(0.0) { $0 + $1.costUSD }
                     let mult = rows.map(\.multiplier).max() ?? 1
-                    let line = String(format: "%-18@ %-21@ %3.0fx  %4d rows  %12@ %-7@  $%@",
-                                      String(prov.prefix(17)),
-                                      String(mtr.prefix(20)),
-                                      mult,
-                                      rows.count,
-                                      Int(totalUsage.rounded()).formatted(),
-                                      unit,
-                                      Int(totalCost.rounded()).formatted())
-                    line.draw(in: CGRect(x: 36, y: y2, width: 540, height: 15), withAttributes: monoAttrs)
-                    y2 += 16
+                    y2 = drawTableRow(ctx: ctx, cols: [
+                        PDFColumn(text: prov, x: 40, width: 112, alignment: .left),
+                        PDFColumn(text: mtr, x: 156, width: 132, alignment: .left),
+                        PDFColumn(text: String(format: "%.0fx", mult), x: 292, width: 32, alignment: .right),
+                        PDFColumn(text: "\(rows.count)", x: 328, width: 36, alignment: .right),
+                        PDFColumn(text: "\(Int(totalUsage.rounded()).formatted()) \(unit)", x: 368, width: 116, alignment: .right),
+                        PDFColumn(text: "$\(Int(totalCost.rounded()).formatted())", x: 488, width: 84, alignment: .right),
+                    ], y: y2, striped: idx % 2 == 1)
                 }
             }
-            let excludedNote = String(format: "Excluded Non-Benchmark Municipal Charges (LASAN Sewer & Standby Fire): $%@ (Excluded per EPA/LADBS rules)", Int(baseline.excludedSewerFireCostUSD.rounded()).formatted())
+            let excludedNote = "Excluded Non-Benchmark Municipal Charges (LASAN Sewer & Standby Fire): $\(Int(baseline.excludedSewerFireCostUSD.rounded()).formatted()) (Excluded per EPA/LADBS rules)"
             excludedNote.draw(in: CGRect(x: 36, y: y2 + 4, width: 540, height: 14), withAttributes: mutedAttrs)
-            y2 += 28
+            y2 += 26
 
-            // ASHRAE Std 211 End-Use Disaggregation & 90-100% Reconciliation
             let reconBadge = baseline.siteKBtuTotal > 0
                 ? String(format: "%.1f%% RECONCILED (TARGET 90-100%%)", baseline.reconciliationPercent)
                 : "MODEL ESTIMATE (IMPORT BILLS TO RECONCILE)"
-            "6. ASHRAE STANDARD 211 END-USE DISAGGREGATION  ·  \(reconBadge)".draw(in: CGRect(x: 36, y: y2, width: 540, height: 16), withAttributes: secAttrs)
-            y2 += 20
-            for slice in baseline.endUseSlices {
-                let rowText = String(format: "%-40@ %-13@ %5.1f%%  (%@ kBtu/yr)",
-                                     String(slice.label.prefix(39)),
-                                     slice.fuelLabel,
-                                     slice.sharePercent,
-                                     Int(slice.estimatedKBtu.rounded()).formatted())
-                rowText.draw(in: CGRect(x: 36, y: y2, width: 540, height: 14), withAttributes: monoAttrs)
-                y2 += 15
+            "6. ASHRAE STANDARD 211 END-USE DISAGGREGATION  ·  \(reconBadge)".draw(in: CGRect(x: 36, y: y2, width: 540, height: 15), withAttributes: secAttrs)
+            y2 += 18
+            y2 = drawTableHeader(ctx: ctx, cols: [
+                PDFColumn(text: "END-USE CATEGORY", x: 40, width: 256, alignment: .left),
+                PDFColumn(text: "FUEL", x: 300, width: 88, alignment: .left),
+                PDFColumn(text: "SHARE", x: 392, width: 56, alignment: .right),
+                PDFColumn(text: "EST. ANNUAL kBtu", x: 452, width: 120, alignment: .right),
+            ], y: y2)
+            for (idx, slice) in baseline.endUseSlices.enumerated() {
+                y2 = drawTableRow(ctx: ctx, cols: [
+                    PDFColumn(text: slice.label, x: 40, width: 256, alignment: .left),
+                    PDFColumn(text: slice.fuelLabel, x: 300, width: 88, alignment: .left),
+                    PDFColumn(text: String(format: "%.1f%%", slice.sharePercent), x: 392, width: 56, alignment: .right),
+                    PDFColumn(text: "\(Int(slice.estimatedKBtu.rounded()).formatted()) kBtu", x: 452, width: 120, alignment: .right),
+                ], y: y2, striped: idx % 2 == 1)
             }
-            y2 += 14
+            y2 += 12
 
-            // Equipment Inventory + Water Fixtures + RCx Observations
-            "7. BASE BUILDING EQUIPMENT INVENTORY, WATER FIXTURES & RCx OBSERVATIONS".draw(in: CGRect(x: 36, y: y2, width: 540, height: 16), withAttributes: secAttrs)
-            y2 += 20
-            "TAG / EQUIPMENT              ZONE                  MAKE / MODEL            CAPACITY / SPEC            TIME".draw(in: CGRect(x: 36, y: y2, width: 540, height: 14), withAttributes: monoAttrs)
-            y2 += 15
-            for eq in building.equipmentInventory.prefix(10) {
-                let line = String(format: "%-28@ %-21@ %-23@ %-26@ %@",
-                                  String(eq.tagName.prefix(27)),
-                                  String(eq.roomOrZone.prefix(20)),
-                                  String("\(eq.manufacturer) \(eq.modelNumber)".prefix(22)),
-                                  String(eq.capacityLabel.prefix(25)),
-                                  eq.walkTimestamp)
-                line.draw(in: CGRect(x: 36, y: y2, width: 540, height: 14), withAttributes: monoAttrs)
-                y2 += 15
+            "7. BASE BUILDING EQUIPMENT INVENTORY, WATER FIXTURES & RCx OBSERVATIONS".draw(in: CGRect(x: 36, y: y2, width: 540, height: 15), withAttributes: secAttrs)
+            y2 += 18
+            y2 = drawTableHeader(ctx: ctx, cols: [
+                PDFColumn(text: "TAG / EQUIPMENT", x: 40, width: 140, alignment: .left),
+                PDFColumn(text: "ZONE", x: 184, width: 106, alignment: .left),
+                PDFColumn(text: "MAKE / MODEL", x: 294, width: 112, alignment: .left),
+                PDFColumn(text: "CAPACITY / SPEC", x: 410, width: 120, alignment: .left),
+                PDFColumn(text: "TIME", x: 534, width: 38, alignment: .right),
+            ], y: y2)
+            for (idx, eq) in building.equipmentInventory.enumerated() {
+                if y2 + 16 > 645 { break }
+                y2 = drawTableRow(ctx: ctx, cols: [
+                    PDFColumn(text: eq.tagName, x: 40, width: 140, alignment: .left),
+                    PDFColumn(text: eq.roomOrZone, x: 184, width: 106, alignment: .left),
+                    PDFColumn(text: "\(eq.manufacturer) \(eq.modelNumber)", x: 294, width: 112, alignment: .left),
+                    PDFColumn(text: eq.capacityLabel, x: 410, width: 120, alignment: .left),
+                    PDFColumn(text: eq.walkTimestamp, x: 534, width: 38, alignment: .right),
+                ], y: y2, striped: idx % 2 == 1)
             }
-            y2 += 10
-            if !building.waterFixtures.isEmpty {
-                let wfLine = "Water Fixtures Logged: " + building.waterFixtures.map { "\($0.quantity)x \($0.kind.displayName) (\($0.flowRateValue) \($0.flowRateUnit), \($0.roomOrZone))" }.joined(separator: "  |  ")
-                wfLine.draw(in: CGRect(x: 36, y: y2, width: 540, height: 28), withAttributes: bodyAttrs)
-                y2 += 32
+            y2 += 8
+            if !building.waterFixtures.isEmpty && y2 + 24 <= maxContentY {
+                let wfLine = "Water Fixtures: " + building.waterFixtures.map { "\($0.quantity)x \($0.kind.displayName) (\($0.flowRateValue) \($0.flowRateUnit), \($0.roomOrZone))" }.joined(separator: "  |  ")
+                wfLine.draw(in: CGRect(x: 36, y: y2, width: 540, height: 22), withAttributes: bodyAttrs)
+                y2 += 24
             }
-            if !building.rcxFindings.isEmpty {
+            if !building.rcxFindings.isEmpty && y2 + 34 <= maxContentY {
                 "ASHRAE Guideline 0.2 RCx Findings:".draw(in: CGRect(x: 36, y: y2, width: 540, height: 14), withAttributes: boldAttrs)
                 y2 += 15
-                for r in building.rcxFindings.prefix(4) {
+                for r in building.rcxFindings {
+                    if y2 + 26 > maxContentY { break }
                     "- [\(r.walkTimestamp) · \(r.roomOrZone)] \(r.title): \(r.observation)".draw(in: CGRect(x: 36, y: y2, width: 540, height: 24), withAttributes: mutedAttrs)
-                    y2 += 24
+                    y2 += 26
                 }
             }
-            drawFooter(pageNum: 2)
+            drawFooter(ctx: ctx, pageNum: 2)
 
             // ===================== PAGE 3: ECM FINANCIAL SCHEDULE, 3-GATE FILING & PRIVACY LEDGER =====================
             ctx.beginPage()
             drawHeader(ctx: ctx, pageNum: 3, subtitle: "ECM FINANCIALS, LADBS GATES & PRIVACY LEDGER")
 
-            "8. ASHRAE LEVEL II ECM & GUIDELINE 0.2 RCx FINANCIAL SCHEDULE".draw(in: CGRect(x: 36, y: 92, width: 540, height: 16), withAttributes: secAttrs)
-            var y3: CGFloat = 114
-            "CODE    MEASURE TITLE                                 SAVINGS/YR     EST. CAPEX    PAYBACK   MTCO2e".draw(in: CGRect(x: 36, y: y3, width: 540, height: 14), withAttributes: monoAttrs)
-            y3 += 16
-            for m in measures.prefix(6) {
-                let line = String(format: "%-7@ %-45@ $%9@    $%9@   %5.1f yr  %5.1f",
-                                  m.code,
-                                  String(m.title.prefix(44)),
-                                  Int(m.annualCostSavingsUSD.rounded()).formatted(),
-                                  Int(m.estimatedCapexUSD.rounded()).formatted(),
-                                  m.simplePaybackYears,
-                                  m.annualMTCO2eReduction)
-                line.draw(in: CGRect(x: 36, y: y3, width: 540, height: 14), withAttributes: monoAttrs)
-                y3 += 15
-                "        Interactive effect: \(m.interactiveEffectNote)".draw(in: CGRect(x: 36, y: y3, width: 540, height: 13), withAttributes: mutedAttrs)
-                y3 += 15
+            "8. ASHRAE LEVEL II ECM & GUIDELINE 0.2 RCx FINANCIAL SCHEDULE".draw(in: CGRect(x: 36, y: 86, width: 540, height: 15), withAttributes: secAttrs)
+            var y3: CGFloat = 106
+            y3 = drawTableHeader(ctx: ctx, cols: [
+                PDFColumn(text: "CODE", x: 40, width: 46, alignment: .left),
+                PDFColumn(text: "MEASURE TITLE", x: 90, width: 236, alignment: .left),
+                PDFColumn(text: "SAVINGS/YR", x: 330, width: 72, alignment: .right),
+                PDFColumn(text: "EST. CAPEX", x: 406, width: 70, alignment: .right),
+                PDFColumn(text: "PAYBACK", x: 480, width: 48, alignment: .right),
+                PDFColumn(text: "MTCO2e", x: 532, width: 40, alignment: .right),
+            ], y: y3)
+            for (idx, m) in measures.prefix(6).enumerated() {
+                if y3 + 29 > 365 { break }
+                y3 = drawTableRow(ctx: ctx, cols: [
+                    PDFColumn(text: m.code, x: 40, width: 46, alignment: .left),
+                    PDFColumn(text: m.title, x: 90, width: 236, alignment: .left),
+                    PDFColumn(text: "$\(Int(m.annualCostSavingsUSD.rounded()).formatted())", x: 330, width: 72, alignment: .right),
+                    PDFColumn(text: "$\(Int(m.estimatedCapexUSD.rounded()).formatted())", x: 406, width: 70, alignment: .right),
+                    PDFColumn(text: String(format: "%.1f yr", m.simplePaybackYears), x: 480, width: 48, alignment: .right),
+                    PDFColumn(text: String(format: "%.1f", m.annualMTCO2eReduction), x: 532, width: 40, alignment: .right),
+                ], y: y3, striped: idx % 2 == 1)
+                let notePrefix = m.interactiveEffectNote.lowercased().hasPrefix("interactive effect")
+                    ? m.interactiveEffectNote
+                    : "Interactive effect: \(m.interactiveEffectNote)"
+                notePrefix.draw(
+                    in: CGRect(x: 90, y: y3 - 1, width: 482, height: 12),
+                    withAttributes: cellAttrs(font: UIFont.systemFont(ofSize: 8.0, weight: .regular), color: inkMuted, align: .left)
+                )
+                y3 += 13
             }
+
             let totalSav = measures.reduce(0.0) { $0 + $1.annualCostSavingsUSD }
             let totalCap = measures.reduce(0.0) { $0 + $1.estimatedCapexUSD }
             let totalGHG = measures.reduce(0.0) { $0 + $1.annualMTCO2eReduction }
-            let totalLine = String(format: "TOTAL PORTFOLIO:  $%@/yr savings   |   $%@ est. capex   |   %.1f yr blended payback   |   -%.1f MTCO2e/yr",
+            let totalLine = String(format: "TOTAL PORTFOLIO: $%@/yr savings | $%@ est. capex | %.1f yr payback | -%.1f MTCO2e/yr",
                                    Int(totalSav.rounded()).formatted(),
                                    Int(totalCap.rounded()).formatted(),
                                    totalCap / max(1, totalSav),
@@ -496,30 +591,29 @@ enum ESPMExporter {
             patina.setFill()
             ctx.fill(CGRect(x: 36, y: y3 + 4, width: 540, height: 22))
             totalLine.draw(
-                in: CGRect(x: 44, y: y3 + 8, width: 524, height: 15),
-                withAttributes: [.font: UIFont.monospacedSystemFont(ofSize: 8.6, weight: .bold), .foregroundColor: UIColor.white]
+                in: CGRect(x: 44, y: y3 + 8, width: 524, height: 14),
+                withAttributes: [.font: UIFont.monospacedSystemFont(ofSize: 7.9, weight: .bold), .foregroundColor: UIColor.white]
             )
             y3 += 38
 
-            // 17-Rule DQC & LADBS 3-Gate Filing Status
-            "9. 17-RULE DQC SUMMARY (\(issues.count) OPEN) & LADBS 3-GATE CHECKLIST".draw(in: CGRect(x: 36, y: y3, width: 540, height: 16), withAttributes: secAttrs)
+            "9. 17-RULE DQC SUMMARY (\(issues.count) OPEN) & LADBS 3-GATE CHECKLIST".draw(in: CGRect(x: 36, y: y3, width: 540, height: 15), withAttributes: secAttrs)
             y3 += 18
             let gates = """
             [\(building.checklist.ladbsRegistrationFeePaid ? "X" : " ")] GATE 1 (Phase I): Pay $64.66 on ladbsservices2.lacity.org/EBEWE by June 1 (Receipt: \(building.checklist.ladbsRegistrationReceiptNumber.isEmpty ? "Pending" : building.checklist.ladbsRegistrationReceiptNumber))
             [\(building.checklist.espmDataQualityCheckerPassed ? "X" : " ")] GATE 2 (ESPM): Associate Whole Property meters & pass 12/31/\(building.reportingYear) Data Quality Checker (Admin ID: \(building.checklist.ladbsPropertyAdminID.isEmpty ? "Pending" : building.checklist.ladbsPropertyAdminID))
             [\(building.checklist.ladbsDataRequestTransmitted ? "X" : " ")] GATE 3 (LADBS): Transmit dbs.lacity.gov/benchmarking\(building.reportingYear) Data Request & verify Complied status
             """
-            gates.draw(in: CGRect(x: 36, y: y3, width: 540, height: 50), withAttributes: bodyAttrs)
-            y3 += 54
+            gates.draw(in: CGRect(x: 36, y: y3, width: 540, height: 48), withAttributes: bodyAttrs)
+            y3 += 52
             for issue in issues.prefix(5) {
-                "- [\(issue.ruleID) | \(issue.severity.rawValue.uppercased())] \(issue.title)".draw(in: CGRect(x: 36, y: y3, width: 540, height: 14), withAttributes: mutedAttrs)
+                if y3 + 14 > 580 { break }
+                "- [\(issue.ruleID) | \(issue.severity.rawValue.uppercased())] \(issue.title)".draw(in: CGRect(x: 36, y: y3, width: 540, height: 13), withAttributes: mutedAttrs)
                 y3 += 14
             }
 
-            // Phase II LP Supervision Declaration Pre-Fill + Privacy Ledger + LAMC 91.9707 Retention
-            y3 = max(y3 + 12, 556)
-            "10. LA EBEWE PHASE II LP DECLARATION PRE-FILL & 0B PII PRIVACY RECEIPTS".draw(in: CGRect(x: 36, y: y3, width: 540, height: 16), withAttributes: secAttrs)
-            y3 += 20
+            y3 = max(y3 + 12, 588)
+            "10. LA EBEWE PHASE II LP DECLARATION PRE-FILL & 0B PII PRIVACY RECEIPTS".draw(in: CGRect(x: 36, y: y3, width: 540, height: 15), withAttributes: secAttrs)
+            y3 += 18
             let lp = building.lpCertification
             let lpBlock = """
             Supervising CA Licensed Professional (A/C/E/M/S): \(lp.supervisingEngineerName.isEmpty ? "____________________________" : lp.supervisingEngineerName)   |   Type: \(lp.licenseType.displayName)   |   License #: \(lp.licenseNumber.isEmpty ? "____________" : lp.licenseNumber)
@@ -528,8 +622,8 @@ enum ESPMExporter {
             Privacy Boundary Verification: \(building.privacyReceipts.count) tenant lease/CISR documents redacted strictly ON-DEVICE (0 Bytes raw PII sent to cloud).
             LAMC 91.9707 5-Year Record Retention: Retain all LADWP/SoCalGas bills, CISR consents, audit report, and LADBS receipts for 5 years.
             """
-            lpBlock.draw(in: CGRect(x: 36, y: y3, width: 540, height: 120), withAttributes: bodyAttrs)
-            drawFooter(pageNum: 3)
+            lpBlock.draw(in: CGRect(x: 36, y: y3, width: 540, height: min(124, maxContentY - y3)), withAttributes: bodyAttrs)
+            drawFooter(ctx: ctx, pageNum: 3)
         }
     }
 

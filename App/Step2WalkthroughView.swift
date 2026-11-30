@@ -662,20 +662,45 @@ struct Step2WalkthroughView: View {
                             .tint(.white)
                             .scaleEffect(0.85)
                     } else {
-                        Image(systemName: "cloud.fill")
+                        Image(systemName: store.isOnline ? "cloud.fill" : "clock.arrow.circlepath")
                     }
-                    Text(isRunningCrossCheck ? "Cross-Checking Video & Snapshots..." : "Run \(RemoteConfigService.shared.cloudModelName) Cross-Check")
+                    Text(
+                        isRunningCrossCheck
+                            ? "Cross-Checking Video & Snapshots..."
+                            : (store.isOnline
+                                ? "Run \(RemoteConfigService.shared.cloudModelName) Cross-Check"
+                                : (building.pendingVideoCrossCheck
+                                    ? "Queued for Wi-Fi Cross-Check"
+                                    : "Queue Cross-Check for Wi-Fi"))
+                    )
                 }
             }
-            .buttonStyle(WWActionButtonStyle(variant: .primary(WWTheme.cobaltSolid)))
-            .disabled(!store.isOnline || isRunningCrossCheck)
-            .opacity(!store.isOnline ? 0.55 : 1.0)
+            .buttonStyle(WWActionButtonStyle(variant: store.isOnline ? .primary(WWTheme.cobaltSolid) : .outline))
+            .disabled(isRunningCrossCheck)
+
+            if building.pendingVideoCrossCheck {
+                HStack(spacing: 8) {
+                    Image(systemName: "clock.badge.checkmark")
+                        .foregroundStyle(WWTheme.copperInk)
+                    Text("Full-resolution walkthrough is queued locally and will run automatically on \(RemoteConfigService.shared.cloudModelName) once Wi-Fi reconnects.")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(WWTheme.inkPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 4)
+                }
+                .padding(10)
+                .background(WWTheme.copperInk.opacity(0.10), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+            }
 
             if !store.isOnline {
                 HStack(spacing: 8) {
-                    Image(systemName: "wifi.slash")
+                    Image(systemName: store.isBlockedByWiFiOnly ? "antenna.radiowaves.left.and.right" : "wifi.slash")
                         .foregroundStyle(WWTheme.amber)
-                    Text("Offline: reconnect Wi-Fi or turn off Basement Mode to run multimodal cloud Cross-Check.")
+                    Text(
+                        store.isBlockedByWiFiOnly
+                            ? "On cellular with Wi-Fi-Only enabled: tap above to queue full-res video for Wi-Fi."
+                            : "Offline: tap above to queue full-res video, or exit Basement Mode to run now."
+                    )
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(WWTheme.inkPrimary)
                         .fixedSize(horizontal: false, vertical: true)

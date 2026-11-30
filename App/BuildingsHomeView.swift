@@ -57,7 +57,7 @@ struct BuildingsHomeView: View {
                                         .font(.system(size: 32, weight: .regular, design: .serif))
                                         .tracking(-0.5)
                                         .foregroundStyle(WWTheme.inkPrimary)
-                                    Text("LADBS EBEWE · Phase I Field Ledger")
+                                    Text("LADBS EBEWE · Phase I & II Field Ledger")
                                         .font(.system(size: 13.5, weight: .regular, design: .serif))
                                         .italic()
                                         .foregroundStyle(WWTheme.inkSecondary)
@@ -275,28 +275,7 @@ struct BuildingsHomeView: View {
         }()
         let heroEUI: Double = {
             guard let b = featuredBuilding, !b.billEntries.isEmpty else { return 46.5 }
-            // Group by meterNumber so multi-meter buildings and multi-year histories annualize accurately
-            var perMeter: [String: (kbtu: Double, days: Double)] = [:]
-            for entry in b.billEntries where !entry.isExcludedSewerOrFire {
-                let factor: Double
-                switch entry.provider {
-                case .ladwpElectric: factor = 3.412
-                case .socalGas: factor = 100.0
-                default: continue
-                }
-                let key = "\(entry.provider.rawValue)|\(entry.meterNumber)"
-                let prev = perMeter[key] ?? (0.0, 0.0)
-                perMeter[key] = (
-                    prev.kbtu + entry.usage * factor,
-                    prev.days + Double(max(1, entry.daysInPeriod))
-                )
-            }
-            var annualKBtu = 0.0
-            for stats in perMeter.values where stats.days > 0 {
-                annualKBtu += stats.kbtu * (365.0 / stats.days)
-            }
-            let area = max(1.0, Double(b.espmGrossSqFt > 0 ? b.espmGrossSqFt : b.cbcGrossSqFt))
-            let computed = annualKBtu / area
+            let computed = ASHRAE211Engine.annualizedSiteEUI(for: b)
             return computed > 5.0 ? min(115.0, max(24.0, computed)) : 46.5
         }()
 
@@ -672,6 +651,26 @@ private struct AboutView: View {
                             systemImage: "arrow.triangle.2.circlepath.icloud.fill",
                             policyColor: WWTheme.silver
                         )
+
+                        Toggle("Wi-Fi Only for Cloud AI & Video", isOn: Binding(
+                            get: { store.wifiOnlyCloudMode },
+                            set: { newValue in
+                                WWHaptics.selection()
+                                Task { await store.setWiFiOnlyCloudMode(newValue) }
+                            }
+                        ))
+                        .font(.system(size: 13.5, weight: .medium))
+                        .tint(WWTheme.patina)
+
+                        Text(
+                            store.wifiOnlyCloudMode
+                                ? (store.isOnWiFi
+                                    ? "Connected to Wi-Fi: cloud Gemini 4 and full-res Storage uploads are active."
+                                    : "On cellular: all captures stay on-device ($0) and auto-upgrade when Wi-Fi connects.")
+                                : "Cloud Gemini 4 and Storage uploads allowed on both Wi-Fi and cellular."
+                        )
+                        .font(.system(size: 12))
+                        .foregroundStyle(WWTheme.inkSecondary)
 
                         WWFieldContainer(label: "Workspace Code", hint: "Matches /judge filter") {
                             TextField("Workspace Code", text: Binding(

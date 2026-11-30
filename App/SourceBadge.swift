@@ -10,6 +10,9 @@ struct InferenceTelemetryBar: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var syncStatus: (label: String, icon: String, tint: Color, pulsing: Bool) {
+        if store.isBlockedByWiFiOnly {
+            return ("WI-FI ONLY", "wifi.exclamationmark", WWTheme.amber, false)
+        }
         if !store.isOnline {
             return ("LOCAL CACHE", "internaldrive.fill", WWTheme.amber, false)
         }
@@ -20,6 +23,19 @@ struct InferenceTelemetryBar: View {
             return ("SYNCING", "arrow.triangle.2.circlepath", WWTheme.copperInk, true)
         }
         return ("SYNCED", "checkmark.icloud.fill", WWTheme.silver, false)
+    }
+
+    private var onlinePillLabel: String {
+        if store.isOnline {
+            return store.wifiOnlyCloudMode ? "WI-FI" : "ONLINE"
+        }
+        if store.simulateBasementOffline {
+            return "VAULT OFFLINE"
+        }
+        if store.isBlockedByWiFiOnly {
+            return "CELLULAR HOLD"
+        }
+        return "OFFLINE"
     }
 
     var body: some View {
@@ -38,10 +54,10 @@ struct InferenceTelemetryBar: View {
                                     size: 6,
                                     active: store.isOnline
                                 )
-                                Text(store.isOnline ? "ONLINE" : (store.simulateBasementOffline ? "VAULT OFFLINE" : "OFFLINE"))
+                                Text(onlinePillLabel)
                                     .font(.system(size: 11, weight: .semibold, design: .monospaced))
                                     .tracking(0.4)
-                                Image(systemName: store.isOnline ? "wifi" : "wifi.slash")
+                                Image(systemName: store.isOnline ? "wifi" : (store.isBlockedByWiFiOnly ? "antenna.radiowaves.left.and.right" : "wifi.slash"))
                                     .font(.system(size: 11, weight: .semibold))
                                     .contentTransition(.symbolEffect(.replace))
                             }
@@ -65,7 +81,7 @@ struct InferenceTelemetryBar: View {
                     } else {
                         HStack(spacing: 6) {
                             WWPulseDot(color: store.isOnline ? WWTheme.patina : WWTheme.brassInk, size: 6, active: store.isOnline)
-                            Text(store.isOnline ? "ONLINE" : "OFFLINE")
+                            Text(onlinePillLabel)
                                 .font(.system(size: 11, weight: .semibold, design: .monospaced))
                         }
                         .padding(.horizontal, 10)

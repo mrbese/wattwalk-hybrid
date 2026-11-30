@@ -1,7 +1,7 @@
 import PDFKit
 import SwiftUI
 
-// MARK: - 1. Step 1 Card: LAMC Phase II Due Date + Proportional Conditioned Area & LiDAR/Gemini Spatial Bar
+// MARK: - 1. Step 1 Card: LAMC Phase II Due Date + Proportional Conditioned Area & LiDAR/Gemini Spatial Bar + Maps Grounding
 
 struct PhaseIIDueDateAndSpatialBarCard: View {
     @Binding var building: EBEWEBuilding
@@ -11,6 +11,10 @@ struct PhaseIIDueDateAndSpatialBarCard: View {
     @State private var isClassifyingCloud = false
     @State private var spatialStatusNote: String?
     @State private var spatialTelemetry: InferenceTelemetry?
+
+    @State private var isVerifyingMaps = false
+    @State private var mapsResult: CloudComplianceService.MapsVerificationResult?
+    @State private var mapsError: String?
 
     private var dueInfo: PhaseIIDueDateInfo? {
         PhaseIIDueDateLookup.lookup(normalizedBuildingID: building.normalizedBuildingID)
@@ -25,7 +29,7 @@ struct PhaseIIDueDateAndSpatialBarCard: View {
             if let due = dueInfo {
                 WWCard {
                     WWSectionHeader(
-                        eyebrow: "LAMC TABLE 91.9708.2",
+                        eyebrow: "04 · LAMC TABLE 91.9708.2",
                         title: "Phase II A/RCx 5-Year Cycle",
                         systemImage: "calendar.badge.clock",
                         policyTag: due.isUrgentCycle ? "DUE \(due.dueDateLabel.uppercased())" : due.dueDateLabel.uppercased(),
@@ -36,12 +40,72 @@ struct PhaseIIDueDateAndSpatialBarCard: View {
                         .font(.system(size: 13))
                         .foregroundStyle(WWTheme.inkSecondary)
                         .fixedSize(horizontal: false, vertical: true)
+
+                    Button {
+                        Task { await runGoogleMapsVerification() }
+                    } label: {
+                        HStack(spacing: 6) {
+                            if isVerifyingMaps {
+                                ProgressView().tint(WWTheme.copperInk).scaleEffect(0.85)
+                            } else {
+                                Image(systemName: "map.fill")
+                            }
+                            Text(isVerifyingMaps ? "Verifying via Google Maps..." : "Verify Site via Google Maps")
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.85)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .frame(minHeight: 42)
+                    }
+                    .buttonStyle(WWActionButtonStyle(variant: .outline))
+                    .disabled(isVerifyingMaps || !store.isOnline)
+
+                    if let mapsResult {
+                        VStack(alignment: .leading, spacing: 8) {
+                            TelemetryBadge(telemetry: mapsResult.telemetry)
+                            Text(mapsResult.summary)
+                                .font(.system(size: 12.5))
+                                .foregroundStyle(WWTheme.inkPrimary)
+                                .fixedSize(horizontal: false, vertical: true)
+                            if !mapsResult.places.isEmpty {
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    HStack(spacing: 6) {
+                                        ForEach(mapsResult.places) { place in
+                                            if let url = place.url {
+                                                Link(destination: url) {
+                                                    HStack(spacing: 4) {
+                                                        Image(systemName: "mappin.and.ellipse")
+                                                            .font(.system(size: 10.5))
+                                                        Text(place.title)
+                                                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                                            .lineLimit(1)
+                                                        Image(systemName: "arrow.up.right")
+                                                            .font(.system(size: 9.5))
+                                                    }
+                                                    .padding(.horizontal, 10)
+                                                    .padding(.vertical, 6)
+                                                    .background(WWTheme.patina.opacity(0.12), in: Capsule())
+                                                    .foregroundStyle(WWTheme.patina)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        .padding(10)
+                        .background(WWTheme.surfaceSubtle, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                    } else if let mapsError {
+                        Text(mapsError)
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(WWTheme.amber)
+                    }
                 }
             }
 
             WWCard {
                 WWSectionHeader(
-                    eyebrow: "HYBRID SPATIAL · LIDAR + GEMINI 4",
+                    eyebrow: "05 · HYBRID SPATIAL · LIDAR + GEMINI 4",
                     title: "Conditioned Area & Parking Split",
                     systemImage: "square.grid.3x1.below.line.grid.1x2.fill",
                     policyTag: "\(summary.percentCooled)% COOLED",
@@ -88,7 +152,23 @@ struct PhaseIIDueDateAndSpatialBarCard: View {
                     )
                 }
 
-                // Zone provenance list
+                if summary.reconciliationDeltaVsCBC != 0 {
+                    let delta = summary.reconciliationDeltaVsCBC
+                    let sign = delta > 0 ? "+" : ""
+                    HStack(spacing: 8) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.system(size: 12))
+                            .foregroundStyle(WWTheme.amber)
+                        Text("Zone sum (\(summary.totalZoneSqFt.formatted()) ft²) differs from CBC Gross (\(building.cbcGrossSqFt.formatted()) ft²) by \(sign)\(delta.formatted()) ft². Remove duplicate scans or reconcile with Gemini 4.")
+                            .font(.system(size: 11.5, weight: .medium))
+                            .foregroundStyle(WWTheme.inkPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(10)
+                    .background(WWTheme.amber.opacity(0.11), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                }
+
+                // Zone provenance list with per-row delete
                 VStack(spacing: 8) {
                     ForEach(building.spatialZones) { zone in
                         HStack(alignment: .top, spacing: 10) {
@@ -110,9 +190,22 @@ struct PhaseIIDueDateAndSpatialBarCard: View {
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                             Spacer(minLength: 6)
-                            Text("\(zone.areaSqFt.formatted()) ft²")
-                                .font(.system(size: 12.5, weight: .bold, design: .monospaced))
-                                .foregroundStyle(WWTheme.inkPrimary)
+                            VStack(alignment: .trailing, spacing: 4) {
+                                Text("\(zone.areaSqFt.formatted()) ft²")
+                                    .font(.system(size: 12.5, weight: .bold, design: .monospaced))
+                                    .foregroundStyle(WWTheme.inkPrimary)
+                                Button {
+                                    WWHaptics.light()
+                                    deleteSpatialZone(zone.id)
+                                } label: {
+                                    Image(systemName: "trash")
+                                        .font(.system(size: 11, weight: .semibold))
+                                        .foregroundStyle(WWTheme.inkTertiary)
+                                        .frame(width: 28, height: 24)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("Delete \(zone.zoneName)")
+                            }
                         }
                         .padding(10)
                         .background(WWTheme.surfaceSubtle, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
@@ -176,6 +269,14 @@ struct PhaseIIDueDateAndSpatialBarCard: View {
         }
     }
 
+    private func deleteSpatialZone(_ id: UUID) {
+        building.spatialZones.removeAll { $0.id == id }
+        let updated = RoomPlanSpatialService.summarize(building: building)
+        building.useDetails.percentHeated = updated.percentHeated
+        building.useDetails.percentCooled = updated.percentCooled
+        store.updateBuilding(building)
+    }
+
     private func legendDot(color: Color, text: String) -> some View {
         HStack(spacing: 4) {
             Circle().fill(color).frame(width: 7, height: 7)
@@ -204,15 +305,34 @@ struct PhaseIIDueDateAndSpatialBarCard: View {
         .background(WWTheme.surfaceSubtle, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
+    private func runGoogleMapsVerification() async {
+        isVerifyingMaps = true
+        mapsError = nil
+        defer { isVerifyingMaps = false }
+        do {
+            let result = try await CloudComplianceService.verifySiteWithGoogleMaps(building: building)
+            mapsResult = result
+            store.lastTelemetry = result.telemetry
+            WWHaptics.success()
+        } catch {
+            mapsError = "Google Maps grounding unavailable: \(error.localizedDescription)"
+        }
+    }
+
     private func runGeminiSpatialClassification() async {
         isClassifyingCloud = true
         defer { isClassifyingCloud = false }
         do {
             let videoURL = building.recordedVideoFilename.map { store.mediaURL(filename: $0) }
+            let capturedJPEGs = building.meterScans.compactMap { scan -> Data? in
+                guard let name = scan.photoFilename else { return nil }
+                return store.loadMediaData(filename: name)
+            }
+            let snapshots = capturedJPEGs.isEmpty ? [DemoFixtures.makeLobbyHoursSignJPEG()] : capturedJPEGs
             let result = try await CloudComplianceService.classifySpatialZonesWithGemini(
                 building: building,
                 videoURL: videoURL,
-                snapshotJPEGs: [DemoFixtures.makeLobbyHoursSignJPEG()]
+                snapshotJPEGs: snapshots
             )
             building.spatialZones = result.zones
             let updated = RoomPlanSpatialService.summarize(building: building)
@@ -220,6 +340,7 @@ struct PhaseIIDueDateAndSpatialBarCard: View {
             building.useDetails.percentCooled = updated.percentCooled
             spatialStatusNote = result.summaryNote
             spatialTelemetry = result.telemetry
+            store.lastTelemetry = result.telemetry
             store.updateBuilding(building)
             WWHaptics.success()
         } catch {
@@ -228,7 +349,7 @@ struct PhaseIIDueDateAndSpatialBarCard: View {
     }
 }
 
-// MARK: - 2. Step 2 Card: Continuous Voice Dictation, Glare Fix Banner, Live Inventory & Before-You-Leave Gate
+// MARK: - 2. Step 2 Card: Continuous Voice Dictation, Glare Fix Banner, Live Inventory + Search Rebates & Before-You-Leave Gate
 
 struct FieldWalkVoiceAndBeforeYouLeaveSection: View {
     @Binding var building: EBEWEBuilding
@@ -240,6 +361,11 @@ struct FieldWalkVoiceAndBeforeYouLeaveSection: View {
     @State private var showBeforeYouLeave = false
     @State private var fixingEquipment: EquipmentItem?
     @State private var customFixValue: String = ""
+
+    @State private var lookingUpEquipmentID: UUID?
+    @State private var rebateLookupTag: String?
+    @State private var rebateResult: CloudComplianceService.EquipmentRebateLookupResult?
+    @State private var rebateError: String?
 
     private let rooms = ["Mechanical Room B1", "Roof Zone A", "Floors 1-4 Office", "Restroom 2B", "Garage Vault B2"]
     private let filters = ["All", "HVAC", "Lighting", "Water", "RCx", "Needs Fix"]
@@ -258,7 +384,7 @@ struct FieldWalkVoiceAndBeforeYouLeaveSection: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            // Non-blocking Nameplate Glare / Quality Banner (from Wattwalk Capture UX)
+            // Non-blocking Nameplate Glare / Quality Banner
             if let flagged = openFlaggedItems.first {
                 HStack(spacing: 10) {
                     Image(systemName: "exclamationmark.triangle.fill")
@@ -393,6 +519,34 @@ struct FieldWalkVoiceAndBeforeYouLeaveSection: View {
                     .buttonStyle(WWActionButtonStyle(variant: .outline))
                 }
 
+                // Recent Voice Timeline Log
+                if !building.voiceTimelineNotes.isEmpty {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("LOGGED VOICE TIMELINE (\(building.voiceTimelineNotes.count))")
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .foregroundStyle(WWTheme.inkTertiary)
+                        ForEach(building.voiceTimelineNotes.prefix(3)) { note in
+                            HStack(alignment: .top, spacing: 8) {
+                                Text(note.walkTimestamp)
+                                    .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                                    .foregroundStyle(WWTheme.copperInk)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(note.roomOrZone)
+                                        .font(.system(size: 11, weight: .semibold))
+                                        .foregroundStyle(WWTheme.inkPrimary)
+                                    Text(note.transcript)
+                                        .font(.system(size: 11.5))
+                                        .foregroundStyle(WWTheme.inkSecondary)
+                                        .lineLimit(2)
+                                }
+                                Spacer(minLength: 0)
+                            }
+                            .padding(8)
+                            .background(WWTheme.surfaceSubtle, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                        }
+                    }
+                }
+
                 // Filterable Live Equipment, Water & RCx Inventory
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
@@ -430,20 +584,40 @@ struct FieldWalkVoiceAndBeforeYouLeaveSection: View {
                                         .foregroundStyle(WWTheme.inkSecondary)
                                 }
                                 Spacer()
-                                if eq.qualityFlag != nil && !eq.confirmed {
-                                    Button("Fix") {
-                                        customFixValue = eq.qualitySuggestedValues.first ?? "460V 3-Phase"
-                                        fixingEquipment = eq
+                                HStack(spacing: 6) {
+                                    if store.isOnline {
+                                        Button {
+                                            Task { await runSpecAndRebateLookup(for: eq) }
+                                        } label: {
+                                            if lookingUpEquipmentID == eq.id {
+                                                ProgressView().scaleEffect(0.7)
+                                                    .frame(width: 28, height: 28)
+                                            } else {
+                                                Image(systemName: "magnifyingglass.circle.fill")
+                                                    .font(.system(size: 18))
+                                                    .foregroundStyle(WWTheme.copperInk)
+                                            }
+                                        }
+                                        .buttonStyle(.plain)
+                                        .disabled(lookingUpEquipmentID != nil)
+                                        .accessibilityLabel("Look up specs and LADWP rebates for \(eq.tagName)")
                                     }
-                                    .font(.system(size: 11, weight: .bold, design: .monospaced))
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 5)
-                                    .background(WWTheme.amber, in: Capsule())
-                                    .foregroundStyle(.white)
-                                } else {
-                                    Text(eq.walkTimestamp)
-                                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                                        .foregroundStyle(WWTheme.inkTertiary)
+
+                                    if eq.qualityFlag != nil && !eq.confirmed {
+                                        Button("Fix") {
+                                            customFixValue = eq.qualitySuggestedValues.first ?? "460V 3-Phase"
+                                            fixingEquipment = eq
+                                        }
+                                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 5)
+                                        .background(WWTheme.amber, in: Capsule())
+                                        .foregroundStyle(.white)
+                                    } else {
+                                        Text(eq.walkTimestamp)
+                                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                            .foregroundStyle(WWTheme.inkTertiary)
+                                    }
                                 }
                             }
                             .padding(9)
@@ -504,6 +678,64 @@ struct FieldWalkVoiceAndBeforeYouLeaveSection: View {
                         }
                     }
                 }
+
+                // Live Google Search Grounded Spec & LADWP/SoCalGas Rebate Drawer
+                if let rebateResult, let tag = rebateLookupTag {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text("LIVE SPEC & REBATE SEARCH · \(tag.uppercased())")
+                                .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                                .foregroundStyle(WWTheme.copperInk)
+                            Spacer()
+                            Button("Dismiss") {
+                                self.rebateResult = nil
+                                self.rebateLookupTag = nil
+                            }
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(WWTheme.inkTertiary)
+                        }
+                        TelemetryBadge(telemetry: rebateResult.telemetry)
+                        Text(rebateResult.summary)
+                            .font(.system(size: 12.5))
+                            .foregroundStyle(WWTheme.inkPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if !rebateResult.sources.isEmpty {
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 6) {
+                                    ForEach(rebateResult.sources.prefix(5)) { source in
+                                        if let url = source.url {
+                                            Link(destination: url) {
+                                                HStack(spacing: 4) {
+                                                    Image(systemName: "safari")
+                                                        .font(.system(size: 10))
+                                                    Text(source.title)
+                                                        .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                                                        .lineLimit(1)
+                                                    Image(systemName: "arrow.up.right")
+                                                        .font(.system(size: 9))
+                                                }
+                                                .padding(.horizontal, 9)
+                                                .padding(.vertical, 5)
+                                                .background(WWTheme.copperInk.opacity(0.12), in: Capsule())
+                                                .foregroundStyle(WWTheme.copperInk)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    .padding(10)
+                    .background(WWTheme.surfaceSubtle, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 11, style: .continuous)
+                            .strokeBorder(WWTheme.copperInk.opacity(0.32), lineWidth: 0.9)
+                    )
+                } else if let rebateError {
+                    Text(rebateError)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(WWTheme.amber)
+                }
             }
 
             // Before-You-Leave 12-Point LA EBEWE A/RCx Completeness Gate
@@ -515,7 +747,7 @@ struct FieldWalkVoiceAndBeforeYouLeaveSection: View {
                 } label: {
                     HStack {
                         WWSectionHeader(
-                            eyebrow: "BEFORE YOU LEAVE · A/RCx GATE",
+                            eyebrow: "2E · BEFORE YOU LEAVE · A/RCx GATE",
                             title: "Site Completeness (\(coveredCount)/\(checklistItems.count))",
                             systemImage: "checklist.checked",
                             policyTag: coveredCount == checklistItems.count ? "READY" : "\(checklistItems.count - coveredCount) NEEDED",
@@ -555,6 +787,9 @@ struct FieldWalkVoiceAndBeforeYouLeaveSection: View {
                     }
                 }
             }
+        }
+        .onDisappear {
+            voiceService.stopRecording()
         }
         .sheet(item: $fixingEquipment) { item in
             NavigationStack {
@@ -637,6 +872,24 @@ struct FieldWalkVoiceAndBeforeYouLeaveSection: View {
         }
     }
 
+    private func runSpecAndRebateLookup(for equipment: EquipmentItem) async {
+        lookingUpEquipmentID = equipment.id
+        rebateError = nil
+        defer { lookingUpEquipmentID = nil }
+        do {
+            let result = try await CloudComplianceService.lookupEquipmentSpecsAndRebates(
+                equipment: equipment,
+                building: building
+            )
+            rebateLookupTag = equipment.tagName
+            rebateResult = result
+            store.lastTelemetry = result.telemetry
+            WWHaptics.success()
+        } catch {
+            rebateError = "Spec & rebate search failed: \(error.localizedDescription)"
+        }
+    }
+
     private func commitDictation(_ text: String) {
         let parsed = VoiceDictationService.parseDictationOffline(
             transcript: text,
@@ -658,7 +911,7 @@ struct FieldWalkVoiceAndBeforeYouLeaveSection: View {
     }
 }
 
-// MARK: - 3. Step 3 Card: ASHRAE Std 211 End-Use Reconciliation (90-100%) + ECM & RCx Financial Synthesizer
+// MARK: - 3. Step 3 Card: ASHRAE Std 211 End-Use Reconciliation (90-100%) + ECM & Python Math Verification
 
 struct ASHRAE211ReconciliationAndECMCard: View {
     @Binding var building: EBEWEBuilding
@@ -667,6 +920,11 @@ struct ASHRAE211ReconciliationAndECMCard: View {
     @State private var isSynthesizingECMs = false
     @State private var ecmTelemetry: InferenceTelemetry?
     @State private var ecmNote: String?
+    @State private var ecmThoughtSummary: String?
+
+    @State private var isVerifyingPython = false
+    @State private var pythonVerification: CloudComplianceService.PythonMathVerificationResult?
+    @State private var showReasoningDrawer = false
 
     private var baseline: ASHRAE211BaselineReport {
         ASHRAE211Engine.computeBaseline(for: building)
@@ -682,10 +940,10 @@ struct ASHRAE211ReconciliationAndECMCard: View {
         VStack(spacing: 14) {
             WWCard {
                 WWSectionHeader(
-                    eyebrow: "ASHRAE STD 211 · ON-DEVICE MATH",
+                    eyebrow: "04 · ASHRAE STD 211 · ON-DEVICE MATH",
                     title: "End-Use Balance & EUI Metrics",
                     systemImage: "chart.bar.doc.horizontal.fill",
-                    policyTag: baseline.siteKBtuTotal > 0
+                    policyTag: baseline.hasBilledData
                         ? String(format: "%.1f%% BALANCED", baseline.reconciliationPercent)
                         : "AWAITING BILLS",
                     policyColor: baseline.passesASHRAE211Balance ? WWTheme.patina : WWTheme.amber
@@ -729,7 +987,7 @@ struct ASHRAE211ReconciliationAndECMCard: View {
 
             WWCard {
                 WWSectionHeader(
-                    eyebrow: "ASHRAE LEVEL II + GUIDELINE 0.2",
+                    eyebrow: "05 · ASHRAE LEVEL II + GUIDELINE 0.2",
                     title: "ECM & RCx Financial Schedule",
                     systemImage: "dollarsign.arrow.circlepath",
                     policyTag: "\(measures.count) MEASURES",
@@ -785,24 +1043,133 @@ struct ASHRAE211ReconciliationAndECMCard: View {
                         .foregroundStyle(WWTheme.inkSecondary)
                 }
 
-                Button {
-                    Task { await synthesizeCloudECMs() }
-                } label: {
-                    HStack(spacing: 8) {
-                        if isSynthesizingECMs {
-                            ProgressView().tint(.white)
-                        } else {
-                            Image(systemName: "sparkles")
+                // Collapsible Python-Verified Math & PE Reasoning Drawer
+                if pythonVerification != nil || ecmThoughtSummary != nil {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Button {
+                            withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
+                                showReasoningDrawer.toggle()
+                            }
+                        } label: {
+                            HStack {
+                                Image(systemName: "terminal.fill")
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(WWTheme.patina)
+                                Text("Python-Verified Math & PE Reasoning")
+                                    .font(.system(size: 12.5, weight: .bold, design: .monospaced))
+                                    .foregroundStyle(WWTheme.inkPrimary)
+                                Spacer()
+                                Image(systemName: showReasoningDrawer ? "chevron.up" : "chevron.down")
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(WWTheme.inkTertiary)
+                            }
                         }
-                        Text(isSynthesizingECMs ? "Synthesizing ASHRAE Level II ECMs..." : "Synthesize ECMs with gemini-4-neon")
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.85)
+                        .buttonStyle(.plain)
+
+                        if let pv = pythonVerification {
+                            TelemetryBadge(telemetry: pv.telemetry)
+                            Text(pv.summary)
+                                .font(.system(size: 12.5))
+                                .foregroundStyle(WWTheme.inkPrimary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+
+                        if showReasoningDrawer {
+                            if let output = pythonVerification?.pythonOutput, !output.isEmpty {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text("PYTHON SANDBOX OUTPUT")
+                                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                        .foregroundStyle(WWTheme.patina)
+                                    ScrollView(.horizontal, showsIndicators: true) {
+                                        Text(output)
+                                            .font(.system(size: 11, design: .monospaced))
+                                            .foregroundStyle(WWTheme.inkPrimary)
+                                            .textSelection(.enabled)
+                                    }
+                                }
+                                .padding(8)
+                                .background(WWTheme.canvas, in: RoundedRectangle(cornerRadius: 8))
+                            }
+
+                            if let code = pythonVerification?.pythonCode, !code.isEmpty {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text("EXECUTED PYTHON SCRIPT")
+                                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                        .foregroundStyle(WWTheme.inkTertiary)
+                                    ScrollView(.horizontal, showsIndicators: true) {
+                                        Text(code)
+                                            .font(.system(size: 10.5, design: .monospaced))
+                                            .foregroundStyle(WWTheme.inkSecondary)
+                                            .textSelection(.enabled)
+                                    }
+                                }
+                                .padding(8)
+                                .background(WWTheme.canvas, in: RoundedRectangle(cornerRadius: 8))
+                            }
+
+                            let thoughts = pythonVerification?.thoughtSummary ?? ecmThoughtSummary
+                            if let thoughts, !thoughts.isEmpty {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text("GEMINI 4 PE THOUGHT SUMMARY (THINKING HIGH)")
+                                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                        .foregroundStyle(WWTheme.copperInk)
+                                    Text(thoughts)
+                                        .font(.system(size: 11.5))
+                                        .foregroundStyle(WWTheme.inkSecondary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                                .padding(8)
+                                .background(WWTheme.canvas, in: RoundedRectangle(cornerRadius: 8))
+                            }
+                        }
                     }
-                    .frame(maxWidth: .infinity)
-                    .frame(minHeight: 44)
+                    .padding(10)
+                    .background(WWTheme.surfaceSubtle, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 11, style: .continuous)
+                            .strokeBorder(WWTheme.patina.opacity(0.32), lineWidth: 0.9)
+                    )
                 }
-                .buttonStyle(WWActionButtonStyle(variant: .copper))
-                .disabled(isSynthesizingECMs || !store.isOnline)
+
+                VStack(spacing: 8) {
+                    Button {
+                        Task { await synthesizeCloudECMs() }
+                    } label: {
+                        HStack(spacing: 8) {
+                            if isSynthesizingECMs {
+                                ProgressView().tint(.white)
+                            } else {
+                                Image(systemName: "sparkles")
+                            }
+                            Text(isSynthesizingECMs ? "Synthesizing ASHRAE Level II ECMs..." : "Synthesize ECMs (\(RemoteConfigService.shared.cloudModelName))")
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.85)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .frame(minHeight: 44)
+                    }
+                    .buttonStyle(WWActionButtonStyle(variant: .copper))
+                    .disabled(isSynthesizingECMs || !store.isOnline)
+
+                    Button {
+                        Task { await runPythonMathVerification() }
+                    } label: {
+                        HStack(spacing: 8) {
+                            if isVerifyingPython {
+                                ProgressView().tint(WWTheme.copperInk).scaleEffect(0.85)
+                            } else {
+                                Image(systemName: "terminal")
+                            }
+                            Text(isVerifyingPython ? "Running Python Sandbox Audit..." : "Verify Math with Python Sandbox")
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.85)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .frame(minHeight: 42)
+                    }
+                    .buttonStyle(WWActionButtonStyle(variant: .outline))
+                    .disabled(isVerifyingPython || !store.isOnline)
+                }
             }
         }
     }
@@ -839,11 +1206,31 @@ struct ASHRAE211ReconciliationAndECMCard: View {
             )
             building.ashraeMeasures = result.measures
             ecmTelemetry = result.telemetry
+            ecmThoughtSummary = result.thoughtSummary
             ecmNote = "Generated \(result.measures.count) ASHRAE Level II measures grounded in real utility tariffs and field captures."
+            store.lastTelemetry = result.telemetry
             store.updateBuilding(building)
             WWHaptics.success()
         } catch {
             ecmNote = "Cloud synthesis skipped (using deterministic ASHRAE 211 engine): \(error.localizedDescription)"
+        }
+    }
+
+    private func runPythonMathVerification() async {
+        isVerifyingPython = true
+        defer { isVerifyingPython = false }
+        do {
+            let result = try await CloudComplianceService.verifyASHRAEMathWithPython(
+                building: building,
+                baseline: baseline,
+                measures: measures
+            )
+            pythonVerification = result
+            showReasoningDrawer = true
+            store.lastTelemetry = result.telemetry
+            WWHaptics.success()
+        } catch {
+            ecmNote = "Python sandbox audit unavailable: \(error.localizedDescription)"
         }
     }
 }

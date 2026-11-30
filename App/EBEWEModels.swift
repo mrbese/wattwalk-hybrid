@@ -397,6 +397,7 @@ struct EBEWEBuilding: Identifiable, Codable, Equatable, Sendable {
     var meterScans: [PhysicalMeterScan] = []
     var useDetails: PropertyUseDetails = PropertyUseDetails()
     var recordedVideoFilename: String?
+    var pendingVideoCrossCheck: Bool = false
     var crossCheckAudit: CrossCheckAudit?
     var privacyReceipts: [PrivacyReceipt] = []
     var billEntries: [UtilityBillEntry] = []
@@ -421,7 +422,7 @@ struct EBEWEBuilding: Identifiable, Codable, Equatable, Sendable {
         case address, postalCode, ownership, primaryType, cbcGrossSqFt, espmGrossSqFt
         case yearBuilt, occupancyPercent, hasPhysicalGasMeter, residentialAccountCount
         case enrolledLADWPWholeBuildingWaterSync, solarMode, mistakenlyLoggedGrossSolarWithNetGrid
-        case exemption, meterScans, useDetails, recordedVideoFilename, crossCheckAudit
+        case exemption, meterScans, useDetails, recordedVideoFilename, pendingVideoCrossCheck, crossCheckAudit
         case privacyReceipts, billEntries, queuedPDFs, dqcAIRemediation, checklist
         case blockerCount, warningCount
         case equipmentInventory, waterFixtures, rcxFindings, spatialZones
@@ -457,6 +458,7 @@ struct EBEWEBuilding: Identifiable, Codable, Equatable, Sendable {
         meterScans: [PhysicalMeterScan] = [],
         useDetails: PropertyUseDetails = PropertyUseDetails(),
         recordedVideoFilename: String? = nil,
+        pendingVideoCrossCheck: Bool = false,
         crossCheckAudit: CrossCheckAudit? = nil,
         privacyReceipts: [PrivacyReceipt] = [],
         billEntries: [UtilityBillEntry] = [],
@@ -501,6 +503,7 @@ struct EBEWEBuilding: Identifiable, Codable, Equatable, Sendable {
         self.meterScans = meterScans
         self.useDetails = useDetails
         self.recordedVideoFilename = recordedVideoFilename
+        self.pendingVideoCrossCheck = pendingVideoCrossCheck
         self.crossCheckAudit = crossCheckAudit
         self.privacyReceipts = privacyReceipts
         self.billEntries = billEntries
@@ -548,6 +551,7 @@ struct EBEWEBuilding: Identifiable, Codable, Equatable, Sendable {
         meterScans = try c.decodeIfPresent([PhysicalMeterScan].self, forKey: .meterScans) ?? []
         useDetails = try c.decodeIfPresent(PropertyUseDetails.self, forKey: .useDetails) ?? PropertyUseDetails()
         recordedVideoFilename = try c.decodeIfPresent(String.self, forKey: .recordedVideoFilename)
+        pendingVideoCrossCheck = try c.decodeIfPresent(Bool.self, forKey: .pendingVideoCrossCheck) ?? false
         crossCheckAudit = try c.decodeIfPresent(CrossCheckAudit.self, forKey: .crossCheckAudit)
         privacyReceipts = try c.decodeIfPresent([PrivacyReceipt].self, forKey: .privacyReceipts) ?? []
         billEntries = try c.decodeIfPresent([UtilityBillEntry].self, forKey: .billEntries) ?? []

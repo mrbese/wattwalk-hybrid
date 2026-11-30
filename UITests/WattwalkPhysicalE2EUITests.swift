@@ -65,7 +65,7 @@ final class WattwalkPhysicalE2EUITests: XCTestCase {
 
         // 3. Step 2 Walkthrough HUD -> Tap 0:19 HVAC Cue
         step2Dock.tap()
-        let hvacChip = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'HVAC'")).firstMatch
+        let hvacChip = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] '0:19'")).firstMatch
         XCTAssertTrue(hvacChip.waitForExistence(timeout: 8), "Walkthrough HUD cue chips should appear")
         hvacChip.tap()
         sleep(1)

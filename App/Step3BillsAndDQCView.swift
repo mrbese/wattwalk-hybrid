@@ -479,7 +479,7 @@ struct Step3BillsAndDQCView: View {
             } label: {
                 HStack {
                     WWSectionHeader(
-                        eyebrow: "04 · Utility Rules",
+                        eyebrow: "06 · Utility Rules",
                         title: "Multi-Tenant Aggregation & Solar PV",
                         systemImage: "sun.max.trianglebadge.exclamationmark.fill",
                         policyColor: WWTheme.amber

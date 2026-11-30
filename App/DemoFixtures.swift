@@ -217,8 +217,6 @@ enum DemoFixtures {
             spatialZones: starterZones
         )
 
-        let baseline = ASHRAE211Engine.computeBaseline(for: building)
-        building.ashraeMeasures = ASHRAE211Engine.generateDeterministicMeasures(for: building, baseline: baseline)
         let spatial = RoomPlanSpatialService.summarize(building: building)
         building.useDetails.percentHeated = spatial.percentHeated
         building.useDetails.percentCooled = spatial.percentCooled

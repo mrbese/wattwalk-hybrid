@@ -138,6 +138,57 @@ export interface LADBSChecklistState {
   ladbsComplianceVerifiedPostIngestion: boolean;
 }
 
+export interface SpatialZoneRecord {
+  id: string;
+  zoneName: string;
+  spaceUseLabel: string;
+  areaSqFt: number;
+  conditioning: 'heated_and_cooled' | 'heated_only' | 'cooled_only' | 'unconditioned' | 'enclosed_parking';
+  windowToWallRatioPercent: number;
+  measurementSource: 'lidar_roomplan' | 'gemini_classified' | 'parcel_cbc';
+  hvacVisualEvidence: string;
+}
+
+export interface EquipmentItem {
+  id: string;
+  tagName: string;
+  category: string;
+  manufacturer: string;
+  modelNumber: string;
+  capacityLabel: string;
+  roomOrZone: string;
+  hasVFD: boolean;
+  confirmed: boolean;
+}
+
+export interface WaterFixtureGroup {
+  id: string;
+  kind: string;
+  quantity: number;
+  flowRateValue: number;
+  flowRateUnit: string;
+  roomOrZone: string;
+}
+
+export interface RCxFinding {
+  id: string;
+  title: string;
+  roomOrZone: string;
+  observation: string;
+  walkTimestamp: string;
+}
+
+export interface ASHRAEConservationMeasure {
+  id: string;
+  code: string;
+  track: 'rcx_no_low_cost' | 'capital_energy_retrofit' | 'water_retrofit';
+  title: string;
+  annualCostSavingsUSD: number;
+  estimatedCapexUSD: number;
+  simplePaybackYears: number;
+  annualMTCO2eReduction: number;
+}
+
 export interface EBEWEBuilding {
   id: string;
   ownerUid: string;
@@ -178,4 +229,10 @@ export interface EBEWEBuilding {
   checklist: LADBSChecklistState;
   blockerCount: number;
   warningCount: number;
+  pendingVideoCrossCheck?: boolean;
+  spatialZones?: SpatialZoneRecord[];
+  equipmentInventory?: EquipmentItem[];
+  waterFixtures?: WaterFixtureGroup[];
+  rcxFindings?: RCxFinding[];
+  ashraeMeasures?: ASHRAEConservationMeasure[];
 }

@@ -55,6 +55,70 @@ final class ASHRAEAndSpatialTests: XCTestCase {
         XCTAssertEqual(parsed.fixtures.count, 2)
         XCTAssertEqual(parsed.rcx.count, 1)
         XCTAssertTrue(parsed.rcx[0].title.contains("Economizer damper"))
+
+        // Verify voice parser never fabricates nameplate model/serial numbers that were not spoken
+        for item in parsed.equipment {
+            XCTAssertFalse(item.modelNumber.contains("CVHE-150"), "Must not fabricate model CVHE-150")
+            XCTAssertFalse(item.modelNumber.contains("50XC-A15"), "Must not fabricate model 50XC-A15")
+            XCTAssertFalse(item.serialNumber.hasPrefix("TRN-"), "Must not fabricate Trane serial")
+            XCTAssertFalse(item.serialNumber.hasPrefix("BG-"), "Must not fabricate pump serial")
+        }
+    }
+
+    func testUnifiedAnnualizedSiteEUIAcrossPartialAndFullYearBills() {
+        var building = DemoFixtures.makeJudgeDemoBuilding()
+        // 36-day electric bill + 31-day gas bill (same partial-year pattern as 6-page sample PDF)
+        building.billEntries = [
+            UtilityBillEntry(
+                serviceAccountNumber: "5736850334",
+                meterNumber: "PM00209-00042119",
+                provider: .ladwpElectric,
+                startDate: "2025-01-01",
+                endDate: "2025-02-06",
+                daysInPeriod: 36,
+                usage: 48_400,
+                unit: "kWh",
+                multiplier: 40,
+                costUSD: 9_680,
+                isEstimated: false,
+                isExcludedSewerOrFire: false,
+                sourcePDFName: "partial.pdf"
+            ),
+            UtilityBillEntry(
+                serviceAccountNumber: "9001122334",
+                meterNumber: "48291037",
+                provider: .socalGas,
+                startDate: "2025-01-01",
+                endDate: "2025-02-01",
+                daysInPeriod: 31,
+                usage: 1_420,
+                unit: "therms",
+                multiplier: 1,
+                costUSD: 2_130,
+                isEstimated: false,
+                isExcludedSewerOrFire: false,
+                sourcePDFName: "partial.pdf"
+            ),
+        ]
+
+        let singleTruthEUI = ASHRAE211Engine.annualizedSiteEUI(for: building)
+        let baseline = ASHRAE211Engine.computeBaseline(for: building)
+        XCTAssertTrue(baseline.hasBilledData)
+        XCTAssertEqual(singleTruthEUI, baseline.siteEUI, accuracy: 0.01, "Home card and ASHRAE baseline must share identical annualized Site EUI")
+        XCTAssertGreaterThan(baseline.siteEUI, 40.0)
+    }
+
+    @MainActor
+    func testPendingVideoCrossCheckQueuedCountAndPersistenceRoundTrip() throws {
+        var building = DemoFixtures.makeJudgeDemoBuilding()
+        building.pendingVideoCrossCheck = true
+        let encoded = try JSONEncoder().encode(building)
+        let decoded = try JSONDecoder().decode(EBEWEBuilding.self, from: encoded)
+        XCTAssertTrue(decoded.pendingVideoCrossCheck)
+
+        let store = BenchmarkStore(startMonitors: false)
+        store.buildings = [decoded]
+        XCTAssertEqual(store.totalQueuedItemsCount, 1)
     }
 
     func testASHRAE211ReconciliationAnd3PagePDFAndBuildingSyncXML() {
@@ -120,6 +184,10 @@ final class ASHRAEAndSpatialTests: XCTestCase {
         let pdfData = ESPMExporter.generateLADBSChecklistPDF(for: building, issues: EBEWERulesEngine.validateBuilding(building))
         let pdfDoc = PDFDocument(data: pdfData)
         XCTAssertEqual(pdfDoc?.pageCount, 3, "Auditor Compliance Dossier PDF must contain 3 structured pages")
+        let pdfAttachment = XCTAttachment(data: pdfData, uniformTypeIdentifier: "com.adobe.pdf")
+        pdfAttachment.name = "Wattwalk_Compliance_ASHRAE211.pdf"
+        pdfAttachment.lifetime = .keepAlways
+        add(pdfAttachment)
 
         let bsXML = ESPMExporter.generateBuildingSyncXML(for: building)
         XCTAssertTrue(bsXML.contains("<auc:BuildingSync"))

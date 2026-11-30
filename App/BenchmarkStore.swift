@@ -14,21 +14,28 @@ final class BenchmarkStore {
     var buildings: [EBEWEBuilding] = []
     var lastTelemetry: InferenceTelemetry?
     var systemOnline: Bool = true
+    var isOnWiFi: Bool = true
+    var wifiOnlyCloudMode: Bool = UserDefaults.standard.bool(forKey: "wattwalk.wifiOnlyCloudMode")
     var simulateBasementOffline: Bool = false
     var hasPendingFirestoreWrites: Bool = false
     var activeWorkspaceCode: String = "la-ebewe-demo"
     var isProcessingQueue: Bool = false
     var statusMessage: String?
 
+    var isBlockedByWiFiOnly: Bool {
+        systemOnline && !simulateBasementOffline && wifiOnlyCloudMode && !isOnWiFi
+    }
+
     var isOnline: Bool {
-        systemOnline && !simulateBasementOffline
+        systemOnline && !simulateBasementOffline && (!wifiOnlyCloudMode || isOnWiFi)
     }
 
     var totalQueuedItemsCount: Int {
         buildings.reduce(0) { sum, building in
             let queuedScans = building.meterScans.filter { $0.status != .done }.count
             let queuedPDFs = building.queuedPDFs.filter { $0.status != .done }.count
-            return sum + queuedScans + queuedPDFs
+            let queuedVideo = building.pendingVideoCrossCheck ? 1 : 0
+            return sum + queuedScans + queuedPDFs + queuedVideo
         }
     }
 
@@ -81,6 +88,19 @@ final class BenchmarkStore {
     }
 
     // MARK: - Connectivity & Basement Offline Simulation
+
+    func setWiFiOnlyCloudMode(_ enabled: Bool) async {
+        wifiOnlyCloudMode = enabled
+        UserDefaults.standard.set(enabled, forKey: "wattwalk.wifiOnlyCloudMode")
+        if enabled && !isOnWiFi {
+            statusMessage = "Wi-Fi Only enabled on cellular: captures stay on-device ($0) and auto-upgrade when Wi-Fi connects."
+        } else if isOnline {
+            statusMessage = enabled
+                ? "Wi-Fi Only active on Wi-Fi: processing queued cloud captures."
+                : "Wi-Fi Only disabled: processing queued cloud captures."
+            await processWiFiQueue()
+        }
+    }
 
     func setSimulateBasementOffline(_ offline: Bool) async {
         simulateBasementOffline = offline
@@ -300,7 +320,22 @@ final class BenchmarkStore {
     func runWalkthroughCrossCheck(buildingID: UUID) async {
         guard let idx = buildings.firstIndex(where: { $0.id == buildingID }) else { return }
         guard isOnline else {
-            statusMessage = "Offline: reconnect to Wi-Fi or turn off Simulated Basement Offline to run gemini-4-neon Cross-Check."
+            buildings[idx].pendingVideoCrossCheck = true
+            let reason = isBlockedByWiFiOnly
+                ? "On cellular with Wi-Fi-Only enabled; full-res walkthrough queued for Wi-Fi."
+                : "Offline in basement; full-res walkthrough queued for Wi-Fi cloud verification."
+            lastTelemetry = InferenceTelemetry(
+                taskName: "Walkthrough Cross-Check",
+                routingMode: .onlyInCloud,
+                engine: .queuedOffline,
+                modelName: RemoteConfigService.shared.cloudModelName,
+                latencyMs: 1,
+                costLabel: "$0",
+                fallbackReason: reason,
+                upgradedFromLocal: false
+            )
+            updateBuilding(buildings[idx])
+            statusMessage = reason
             return
         }
 
@@ -318,10 +353,13 @@ final class BenchmarkStore {
                 snapshotJPEGs: jpegs
             )
             buildings[idx].crossCheckAudit = audit
+            buildings[idx].pendingVideoCrossCheck = false
             lastTelemetry = audit.telemetry
             updateBuilding(buildings[idx])
         } catch {
-            statusMessage = "Cross-Check failed: \(error.localizedDescription)"
+            buildings[idx].pendingVideoCrossCheck = true
+            updateBuilding(buildings[idx])
+            statusMessage = "Cross-Check queued after error: \(error.localizedDescription)"
         }
     }
 
@@ -478,15 +516,22 @@ final class BenchmarkStore {
                     isOnline: true
                 )
 
-                var upgradedTelemetry = output.telemetry
-                upgradedTelemetry.upgradedFromLocal = true
-                buildings[bIdx].meterScans[sIdx].provider = output.provider
-                buildings[bIdx].meterScans[sIdx].meterSerialNumber = output.meterSerialNumber
-                buildings[bIdx].meterScans[sIdx].confidencePercent = output.confidencePercent
-                buildings[bIdx].meterScans[sIdx].status = .done
-                buildings[bIdx].meterScans[sIdx].telemetry = upgradedTelemetry
-                lastTelemetry = upgradedTelemetry
-                modified = true
+                if output.telemetry.engine == .cloudGemini {
+                    var upgradedTelemetry = output.telemetry
+                    upgradedTelemetry.upgradedFromLocal = true
+                    buildings[bIdx].meterScans[sIdx].provider = output.provider
+                    buildings[bIdx].meterScans[sIdx].meterSerialNumber = output.meterSerialNumber
+                    buildings[bIdx].meterScans[sIdx].confidencePercent = output.confidencePercent
+                    buildings[bIdx].meterScans[sIdx].status = .done
+                    buildings[bIdx].meterScans[sIdx].telemetry = upgradedTelemetry
+                    lastTelemetry = upgradedTelemetry
+                    modified = true
+                } else {
+                    // Cloud upgrade did not succeed (e.g. App Check/network hiccup); keep queued for retry.
+                    buildings[bIdx].meterScans[sIdx].status = .queuedForCloud
+                    buildings[bIdx].meterScans[sIdx].telemetry = output.telemetry
+                    lastTelemetry = output.telemetry
+                }
             }
 
             // 2. Process queued multi-page PDF bills
@@ -510,6 +555,30 @@ final class BenchmarkStore {
                 } catch {
                     buildings[bIdx].queuedPDFs[pIdx].status = .queuedForCloud
                     buildings[bIdx].queuedPDFs[pIdx].lastError = error.localizedDescription
+                }
+            }
+
+            // 3. Process queued full-resolution walkthrough cross-check
+            if buildings[bIdx].pendingVideoCrossCheck {
+                let snapshotBuilding = buildings[bIdx]
+                let videoURL = snapshotBuilding.recordedVideoFilename.map { mediaURL(filename: $0) }
+                let jpegs = snapshotBuilding.meterScans.compactMap { scan -> Data? in
+                    guard let name = scan.photoFilename else { return nil }
+                    return loadMediaData(filename: name)
+                }
+                do {
+                    var audit = try await CloudComplianceService.runWalkthroughCrossCheck(
+                        building: snapshotBuilding,
+                        videoURL: videoURL,
+                        snapshotJPEGs: jpegs
+                    )
+                    audit.telemetry.upgradedFromLocal = true
+                    buildings[bIdx].crossCheckAudit = audit
+                    buildings[bIdx].pendingVideoCrossCheck = false
+                    lastTelemetry = audit.telemetry
+                    modified = true
+                } catch {
+                    statusMessage = "Queued Cross-Check retry deferred: \(error.localizedDescription)"
                 }
             }
 
@@ -644,11 +713,18 @@ final class BenchmarkStore {
     private func startNetworkMonitor() {
         pathMonitor.pathUpdateHandler = { [weak self] path in
             let online = (path.status == .satisfied)
+            // Treat Wi-Fi, Ethernet, and Simulator's non-cellular .other interface as Wi-Fi-eligible.
+            let wifiEligible = online && (
+                path.usesInterfaceType(.wifi)
+                    || path.usesInterfaceType(.wiredEthernet)
+                    || (!path.usesInterfaceType(.cellular) && path.usesInterfaceType(.other))
+            )
             Task { @MainActor [weak self] in
                 guard let self else { return }
-                let wasOffline = !self.systemOnline
+                let wasEffectivelyOnline = self.isOnline
                 self.systemOnline = online
-                if wasOffline && online && !self.simulateBasementOffline {
+                self.isOnWiFi = wifiEligible
+                if !wasEffectivelyOnline && self.isOnline {
                     await self.processWiFiQueue()
                 }
             }
