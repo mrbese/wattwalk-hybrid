@@ -4,7 +4,7 @@
 | --- | --- |
 | **YouTube Demo Video (<= 3 min)** | `https://youtu.be/NKTUgWSfHSM` (`2:46` physical iPhone + Chrome `/judge` recording) |
 | **Live Chrome `/judge` Companion** | `https://judge.wattwalk.co` (Firebase Hosting mirror: `https://wattwalk-judge.web.app`) |
-| **TestFlight Public Link (iOS 27)** | `https://testflight.apple.com/join/gKQfgFSs` (Build `1.0.0 (3)`, `Hackathon Judges` group) |
+| **TestFlight Public Link (iOS 27)** | `https://testflight.apple.com/join/gKQfgFSs` (Build `1.0.0 (4)`, `Hackathon Judges` group) |
 | **Open-Source License** | GNU AGPL-3.0 ([`LICENSE`](LICENSE), Copyright 2026 Omer Bese) |
 | **Verified Test Suite** | `35/35 XCTest` across 7 suites (`WattwalkTests`) + `web` TypeScript build (`tsc -b && vite build`) |
 | **Firebase AI Logic Evidence** | Full capability catalog in [`docs/FIREBASE_AI_LOGIC_USAGE.md`](docs/FIREBASE_AI_LOGIC_USAGE.md) |
