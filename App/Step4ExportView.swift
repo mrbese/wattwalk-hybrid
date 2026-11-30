@@ -416,9 +416,12 @@ struct Step4ExportView: View {
                         .buttonStyle(WWActionButtonStyle(variant: .outline))
                     }
                 }
+
+                Color.clear
+                    .frame(height: 44)
+                    .accessibilityHidden(true)
             }
             .padding(16)
-            .padding(.bottom, 16)
         }
         .scrollDismissesKeyboard(.interactively)
         .scrollContentBackground(.hidden)

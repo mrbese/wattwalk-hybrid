@@ -202,15 +202,15 @@ export function renderSyntheticChillerPlateBase64(): string {
 
   ctx.fillStyle = '#FFFFFF';
   ctx.font = 'bold 24px ui-monospace, SFMono-Regular, monospace';
-  ctx.fillText('TRANE CENTRAVAC  NAMEPLATE', 48, 67);
+  ctx.fillText('COMMERCIAL CENTRIFUGAL CHILLER', 48, 67);
 
   ctx.fillStyle = '#181715';
   ctx.font = '600 22px ui-monospace, SFMono-Regular, monospace';
   const lines = [
-    'TAG: CH-2  |  CENTRIFUGAL CHILLER',
-    'MODEL: CVHE-150  |  SERIAL: L24K08912',
-    'CAPACITY: 150 TONS  |  460V 3-PHASE',
-    'RATED INPUT: 98.5 KW  |  VFD EQUIPPED',
+    'TAG: CH-1  |  PACIFIC AIR CONTROLS',
+    'MODEL: PAC-CH180-A04  |  SERIAL: 24LA088412',
+    'CAPACITY: 180 TONS  |  460V 3-PHASE',
+    'RATED INPUT: 108.5 KW  |  VFD EQUIPPED',
   ];
   lines.forEach((line, idx) => {
     ctx.fillText(line, 48, 145 + idx * 54);
@@ -230,10 +230,10 @@ export async function inspectSampleNameplateHybrid(
 
   if (!app || !imageBase64) {
     return {
-      tagName: 'CH-2',
-      manufacturer: 'Trane',
-      modelNumber: 'CVHE-150',
-      capacityLabel: '150 Tons Centrifugal',
+      tagName: 'CH-1',
+      manufacturer: 'Pacific Air Controls',
+      modelNumber: 'PAC-CH180-A04',
+      capacityLabel: '180 Tons Centrifugal',
       hasVFD: true,
       inferenceSource: 'LOCAL_FALLBACK',
       modelLabel: 'Local Preview Fallback',
@@ -313,10 +313,10 @@ export async function inspectSampleNameplateHybrid(
       const isOnDevice = res.response.inferenceSource === InferenceSource.ON_DEVICE;
       const usedModelFallback = !isOnDevice && candidateModel !== cloudModelName;
       return {
-        tagName: parsed.tagName || 'CH-2',
-        manufacturer: parsed.manufacturer || 'Trane',
-        modelNumber: parsed.modelNumber || 'CVHE-150',
-        capacityLabel: parsed.capacityLabel || '150 Tons',
+        tagName: parsed.tagName || 'CH-1',
+        manufacturer: parsed.manufacturer || 'Pacific Air Controls',
+        modelNumber: parsed.modelNumber || 'PAC-CH180-A04',
+        capacityLabel: parsed.capacityLabel || '180 Tons',
         hasVFD: Boolean(parsed.hasVFD),
         inferenceSource: isOnDevice ? 'ON_DEVICE' : 'IN_CLOUD',
         modelLabel: isOnDevice
@@ -336,10 +336,10 @@ export async function inspectSampleNameplateHybrid(
 
   const message = lastError instanceof Error ? lastError.message : 'Multimodal check failed';
   return {
-    tagName: 'CH-2',
-    manufacturer: 'Trane',
-    modelNumber: 'CVHE-150',
-    capacityLabel: '150 Tons',
+    tagName: 'CH-1',
+    manufacturer: 'Pacific Air Controls',
+    modelNumber: 'PAC-CH180-A04',
+    capacityLabel: '180 Tons',
     hasVFD: true,
     inferenceSource: 'LOCAL_FALLBACK',
     modelLabel: `${cloudModelName} (Unavailable)`,

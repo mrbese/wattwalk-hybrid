@@ -39,7 +39,9 @@ struct InferenceTelemetry: Codable, Equatable, Sendable {
             return "On-Device · Vision + Rules · $0 · \(latencyMs)ms"
         case .cloudGemini:
             let prefix = upgradedFromLocal ? "Cloud Upgraded" : "Cloud"
-            return "\(prefix) · \(modelName) · \(latencyMs)ms"
+            return latencyMs > 0
+                ? "\(prefix) · \(modelName) · \(latencyMs)ms"
+                : "\(prefix) · \(modelName) · Active"
         case .serverPromptTemplate:
             return "Cloud Template · \(modelName) · \(latencyMs)ms"
         case .queuedOffline:

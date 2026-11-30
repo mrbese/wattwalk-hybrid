@@ -64,6 +64,9 @@ final class BenchmarkStore {
 
     init(startMonitors: Bool = true) {
         loadLocalBuildings()
+        if ProcessInfo.processInfo.arguments.contains("-WATTWALK_RESET_DEMO") {
+            resetDemoState(syncToCloud: false)
+        }
         if startMonitors {
             startNetworkMonitor()
             ensureFirebaseListenersAttached()
@@ -144,6 +147,10 @@ final class BenchmarkStore {
         recomputeCounts(for: &demo)
 
         if let idx = buildings.firstIndex(where: { $0.normalizedBuildingID == demo.normalizedBuildingID && $0.buildingName == demo.buildingName }) {
+            let existing = buildings[idx]
+            if existing.ownerUid == "local" || existing.ownerUid == uid {
+                demo.id = existing.id
+            }
             buildings[idx] = demo
         } else {
             buildings.insert(demo, at: 0)
@@ -270,7 +277,7 @@ final class BenchmarkStore {
         )
 
         guard let currentIdx = buildings.firstIndex(where: { $0.id == buildingID }) else { return }
-        buildings[currentIdx].meterScans.append(scan)
+        Self.upsertMeterScan(scan, into: &buildings[currentIdx].meterScans)
         lastTelemetry = output.telemetry
         updateBuilding(buildings[currentIdx])
     }
@@ -360,7 +367,7 @@ final class BenchmarkStore {
         )
 
         guard let currentIdx = buildings.firstIndex(where: { $0.id == buildingID }) else { return }
-        buildings[currentIdx].privacyReceipts.insert(receipt, at: 0)
+        Self.upsertPrivacyReceipt(receipt, into: &buildings[currentIdx].privacyReceipts)
         lastTelemetry = receipt.telemetry
         updateBuilding(buildings[currentIdx])
         syncPrivacyReceiptToFirestore(receipt)
@@ -411,6 +418,18 @@ final class BenchmarkStore {
         let building = buildings[idx]
         let videoURL = building.recordedVideoFilename.map { mediaURL(filename: $0) }
         let jpegs = snapshotJPEGsForCrossCheck(building: building)
+        let activeCloudModel = RemoteConfigService.shared.cloudModelName
+
+        lastTelemetry = InferenceTelemetry(
+            taskName: "Walkthrough Cross-Check",
+            routingMode: .onlyInCloud,
+            engine: .cloudGemini,
+            modelName: activeCloudModel,
+            latencyMs: 0,
+            costLabel: "Cloud",
+            fallbackReason: "Analyzing walkthrough video & snapshots via Firebase AI Logic...",
+            upgradedFromLocal: false
+        )
 
         do {
             let audit = try await CloudComplianceService.runWalkthroughCrossCheck(
@@ -426,6 +445,16 @@ final class BenchmarkStore {
         } catch {
             guard let currentIdx = buildings.firstIndex(where: { $0.id == buildingID }) else { return }
             buildings[currentIdx].pendingVideoCrossCheck = true
+            lastTelemetry = InferenceTelemetry(
+                taskName: "Walkthrough Cross-Check",
+                routingMode: .onlyInCloud,
+                engine: .queuedOffline,
+                modelName: activeCloudModel,
+                latencyMs: 1,
+                costLabel: "$0",
+                fallbackReason: "Cross-Check queued after error: \(error.localizedDescription)",
+                upgradedFromLocal: false
+            )
             updateBuilding(buildings[currentIdx])
             statusMessage = "Cross-Check queued after error: \(error.localizedDescription)"
         }
@@ -487,6 +516,7 @@ final class BenchmarkStore {
 
         audit.findings[fIdx].applied = true
         buildings[bIdx].crossCheckAudit = audit
+        lastTelemetry = audit.telemetry
         updateBuilding(buildings[bIdx])
     }
 
@@ -783,9 +813,142 @@ final class BenchmarkStore {
         do {
             let data = try Data(contentsOf: buildingsFileURL)
             buildings = try decoder.decode([EBEWEBuilding].self, from: data)
+            normalizeLoadedBuildings()
         } catch {
             logger.error("Failed to load local buildings: \(error.localizedDescription, privacy: .public)")
         }
+    }
+
+    /// Resets persisted demo state to a fresh Wilshire Plaza Tower with all 3 starter spatial zones
+    /// and zero duplicate meter scans or privacy receipts. Triggered via `-WATTWALK_RESET_DEMO` or Settings.
+    @discardableResult
+    func resetDemoState(syncToCloud: Bool = true) -> EBEWEBuilding {
+        let currentUID = FirebaseApp.app() != nil ? Auth.auth().currentUser?.uid : nil
+        let preservedID: UUID? = buildings.first(where: {
+            ($0.normalizedBuildingID == "999000000021" || $0.buildingName == "Wilshire Plaza Tower")
+                && (currentUID == nil || $0.ownerUid == "local" || $0.ownerUid == currentUID)
+        })?.id
+
+        try? FileManager.default.removeItem(at: mediaDirectory)
+        try? FileManager.default.removeItem(at: buildingsFileURL)
+
+        buildings = []
+        lastTelemetry = nil
+        simulateBasementOffline = false
+        syncedReceiptIDs = []
+        unsyncedBuildingIDs = []
+
+        var demo = DemoFixtures.makeJudgeDemoBuilding(
+            ownerUid: currentUID ?? "local",
+            workspaceCode: activeWorkspaceCode
+        )
+        if let preservedID {
+            demo.id = preservedID
+        }
+        recomputeCounts(for: &demo)
+        buildings = [demo]
+        saveLocalBuildings()
+        unsyncedBuildingIDs.insert(demo.id)
+        if syncToCloud {
+            syncBuildingToFirestore(demo)
+        }
+        statusMessage = "Reset Wilshire Plaza Tower demo state (3 spatial zones, 0 duplicate scans/receipts)."
+        return demo
+    }
+
+    private func normalizeLoadedBuildings() {
+        var changed = false
+        for idx in buildings.indices {
+            var b = buildings[idx]
+            var buildingChanged = false
+
+            let isWilshireDemo = b.normalizedBuildingID == "999000000021" || b.buildingName == "Wilshire Plaza Tower"
+            if isWilshireDemo && b.spatialZones.isEmpty {
+                b.spatialZones = DemoFixtures.makeStarterZones()
+                let spatial = RoomPlanSpatialService.summarize(building: b)
+                b.useDetails.percentHeated = spatial.percentHeated
+                b.useDetails.percentCooled = spatial.percentCooled
+                buildingChanged = true
+            }
+
+            let dedupedMeters = Self.deduplicatedMeterScans(b.meterScans)
+            if dedupedMeters.count != b.meterScans.count {
+                b.meterScans = dedupedMeters
+                buildingChanged = true
+            }
+
+            let dedupedReceipts = Self.deduplicatedPrivacyReceipts(b.privacyReceipts)
+            if dedupedReceipts.count != b.privacyReceipts.count {
+                b.privacyReceipts = dedupedReceipts
+                buildingChanged = true
+            }
+
+            if buildingChanged {
+                recomputeCounts(for: &b)
+                buildings[idx] = b
+                unsyncedBuildingIDs.insert(b.id)
+                changed = true
+            }
+        }
+        if changed {
+            saveLocalBuildings()
+        }
+    }
+
+    private static func normalizedMeterSerialKey(_ serial: String) -> String? {
+        let cleaned = serial.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard !cleaned.isEmpty,
+              cleaned != "UNKNOWN",
+              cleaned != "UNREADABLE",
+              cleaned != "PENDING",
+              cleaned != "VERIFY ON METER"
+        else {
+            return nil
+        }
+        return cleaned
+    }
+
+    static func upsertMeterScan(_ scan: PhysicalMeterScan, into scans: inout [PhysicalMeterScan]) {
+        if let key = normalizedMeterSerialKey(scan.meterSerialNumber),
+           let existingIdx = scans.firstIndex(where: {
+               $0.provider == scan.provider && normalizedMeterSerialKey($0.meterSerialNumber) == key
+           })
+        {
+            scans[existingIdx] = scan
+        } else {
+            scans.append(scan)
+        }
+    }
+
+    private static func deduplicatedMeterScans(_ scans: [PhysicalMeterScan]) -> [PhysicalMeterScan] {
+        var result: [PhysicalMeterScan] = []
+        for scan in scans {
+            upsertMeterScan(scan, into: &result)
+        }
+        return result
+    }
+
+    private static func privacyReceiptDedupKey(_ receipt: PrivacyReceipt) -> String {
+        let label = receipt.documentLabel.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return "\(label)|\(receipt.scrubbedNamesCount)|\(receipt.scrubbedPhonesCount)|\(receipt.scrubbedEmailsCount)|\(receipt.scrubbedAccountDigitsCount)|\(receipt.hasUtilityDisclosureLeaseClause)|\(receipt.cisrEPABenchmarkingChecked)"
+    }
+
+    static func upsertPrivacyReceipt(_ receipt: PrivacyReceipt, into receipts: inout [PrivacyReceipt]) {
+        let key = privacyReceiptDedupKey(receipt)
+        receipts.removeAll { privacyReceiptDedupKey($0) == key }
+        receipts.insert(receipt, at: 0)
+    }
+
+    private static func deduplicatedPrivacyReceipts(_ receipts: [PrivacyReceipt]) -> [PrivacyReceipt] {
+        var seen: Set<String> = []
+        var result: [PrivacyReceipt] = []
+        for receipt in receipts {
+            let key = privacyReceiptDedupKey(receipt)
+            if seen.insert(key).inserted {
+                result.append(receipt)
+            }
+        }
+        return result
     }
 
     private func saveLocalBuildings() {
@@ -842,7 +1005,7 @@ final class BenchmarkStore {
         Firestore.firestore()
             .collection("buildings")
             .document(buildingID.uuidString)
-            .setData(dict, merge: true) { [weak self] error in
+            .setData(dict, merge: false) { [weak self] error in
                 if let error {
                     Task { @MainActor in
                         self?.unsyncedBuildingIDs.insert(buildingID)

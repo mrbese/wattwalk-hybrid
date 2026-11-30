@@ -6,6 +6,41 @@ import UIKit
 /// Synthetic LA EBEWE Phase I demo fixtures: 1-tap Judge Demo building, nameplate & lobby JPEGs,
 /// tenant lease PII snippet, 6-page LADWP+SoCalGas invoice PDF, and 10-second H.264 walkthrough MP4.
 enum DemoFixtures {
+    static func makeStarterZones() -> [SpatialZoneRecord] {
+        [
+            SpatialZoneRecord(
+                zoneName: "Floors 1-4 Commercial Office",
+                spaceUseLabel: "Office",
+                areaSqFt: 66_800,
+                conditioning: .heatedAndCooled,
+                windowToWallRatioPercent: 36,
+                measurementSource: .mapkitFootprint,
+                hvacVisualEvidence: "VAV supply diffusers, perimeter thermostats, 2 rooftop units + central chiller loop.",
+                walkTimestamp: "00:03"
+            ),
+            SpatialZoneRecord(
+                zoneName: "Mechanical & Electrical Vaults (B1/B2)",
+                spaceUseLabel: "Mechanical Room",
+                areaSqFt: 5_200,
+                conditioning: .unconditioned,
+                windowToWallRatioPercent: 0,
+                measurementSource: .lidarRoomPlan,
+                hvacVisualEvidence: "LiDAR RoomPlan Shoelace scan: bare concrete walls, chiller plant & LADWP switchgear, exhaust only.",
+                walkTimestamp: "00:00"
+            ),
+            SpatialZoneRecord(
+                zoneName: "Subterranean Garage Levels B1-B2",
+                spaceUseLabel: "Enclosed Parking",
+                areaSqFt: 12_500,
+                conditioning: .enclosedParking,
+                windowToWallRatioPercent: 0,
+                measurementSource: .lidarRoomPlan,
+                hvacVisualEvidence: "CO jet exhaust fans only, no heating or cooling; carved out of ESPM Building GFA per LADBS/EPA rule.",
+                walkTimestamp: "00:08"
+            ),
+        ]
+    }
+
     static func makeJudgeDemoBuilding(
         ownerUid: String = "local",
         workspaceCode: String = "la-ebewe-demo"
@@ -39,38 +74,7 @@ enum DemoFixtures {
             upgradedFromLocal: false
         )
 
-        let starterZones: [SpatialZoneRecord] = [
-            SpatialZoneRecord(
-                zoneName: "Floors 1-4 Commercial Office",
-                spaceUseLabel: "Office",
-                areaSqFt: 66_800,
-                conditioning: .heatedAndCooled,
-                windowToWallRatioPercent: 36,
-                measurementSource: .mapkitFootprint,
-                hvacVisualEvidence: "VAV supply diffusers, perimeter thermostats, 2 rooftop units + central chiller loop.",
-                walkTimestamp: "00:03"
-            ),
-            SpatialZoneRecord(
-                zoneName: "Mechanical & Electrical Vaults (B1/B2)",
-                spaceUseLabel: "Mechanical Room",
-                areaSqFt: 5_200,
-                conditioning: .unconditioned,
-                windowToWallRatioPercent: 0,
-                measurementSource: .lidarRoomPlan,
-                hvacVisualEvidence: "LiDAR RoomPlan Shoelace scan: bare concrete walls, chiller plant & LADWP switchgear, exhaust only.",
-                walkTimestamp: "00:00"
-            ),
-            SpatialZoneRecord(
-                zoneName: "Subterranean Garage Levels B1-B2",
-                spaceUseLabel: "Enclosed Parking",
-                areaSqFt: 12_500,
-                conditioning: .enclosedParking,
-                windowToWallRatioPercent: 0,
-                measurementSource: .lidarRoomPlan,
-                hvacVisualEvidence: "CO jet exhaust fans only, no heating or cooling; carved out of ESPM Building GFA per LADBS/EPA rule.",
-                walkTimestamp: "00:08"
-            ),
-        ]
+        let starterZones = makeStarterZones()
 
         let starterEquipment: [EquipmentItem] = [
             EquipmentItem(

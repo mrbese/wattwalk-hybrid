@@ -69,7 +69,7 @@ struct PhaseIIDueDateAndSpatialBarCard: View {
                     if let mapsResult {
                         VStack(alignment: .leading, spacing: 8) {
                             TelemetryBadge(telemetry: mapsResult.telemetry)
-                            Text(mapsResult.summary)
+                            Text(CloudComplianceService.sanitizeMarkdownProse(mapsResult.summary))
                                 .font(.system(size: 12.5))
                                 .foregroundStyle(WWTheme.inkPrimary)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -85,7 +85,7 @@ struct PhaseIIDueDateAndSpatialBarCard: View {
                                                     HStack(spacing: 4) {
                                                         Image(systemName: "mappin.and.ellipse")
                                                             .font(.system(size: 10.5))
-                                                        Text("\(place.title) (Google Maps)")
+                                                        Text(CloudComplianceService.formattedMapsChipLabel(place.title))
                                                             .font(.system(size: 11, weight: .semibold, design: .monospaced))
                                                             .lineLimit(1)
                                                         Image(systemName: "arrow.up.right")
@@ -323,7 +323,7 @@ struct PhaseIIDueDateAndSpatialBarCard: View {
                             )
                         }
 
-                        Text(solar.siteContextSummary)
+                        Text(CloudComplianceService.sanitizeMarkdownProse(solar.siteContextSummary))
                             .font(.system(size: 11.5))
                             .foregroundStyle(WWTheme.inkSecondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -341,7 +341,7 @@ struct PhaseIIDueDateAndSpatialBarCard: View {
                                                     HStack(spacing: 4) {
                                                         Image(systemName: "mappin.and.ellipse")
                                                             .font(.system(size: 10))
-                                                        Text("\(pair.0) (Google Maps)")
+                                                        Text(CloudComplianceService.formattedMapsChipLabel(pair.0))
                                                             .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                                                             .lineLimit(1)
                                                         Image(systemName: "arrow.up.right")
@@ -1024,7 +1024,7 @@ struct FieldWalkVoiceAndBeforeYouLeaveSection: View {
                             .foregroundStyle(WWTheme.inkTertiary)
                         }
                         TelemetryBadge(telemetry: rebateResult.telemetry)
-                        Text(rebateResult.summary)
+                        Text(CloudComplianceService.sanitizeMarkdownProse(rebateResult.summary))
                             .font(.system(size: 12.5))
                             .foregroundStyle(WWTheme.inkPrimary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -1467,7 +1467,7 @@ struct ASHRAE211ReconciliationAndECMCard: View {
 
                         if let pv = pythonVerification {
                             TelemetryBadge(telemetry: pv.telemetry)
-                            Text(pv.summary)
+                            Text(CloudComplianceService.sanitizeMarkdownProse(pv.summary))
                                 .font(.system(size: 12.5))
                                 .foregroundStyle(WWTheme.inkPrimary)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -1512,7 +1512,7 @@ struct ASHRAE211ReconciliationAndECMCard: View {
                                     Text("GEMINI 4 PE THOUGHT SUMMARY (THINKING HIGH)")
                                         .font(.system(size: 10, weight: .bold, design: .monospaced))
                                         .foregroundStyle(WWTheme.copperInk)
-                                    Text(thoughts)
+                                    Text(CloudComplianceService.sanitizeMarkdownProse(thoughts))
                                         .font(.system(size: 11.5))
                                         .foregroundStyle(WWTheme.inkSecondary)
                                         .fixedSize(horizontal: false, vertical: true)

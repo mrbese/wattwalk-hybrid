@@ -75,7 +75,33 @@ struct LiveLadderSheet: View {
                 initialRoom: initialRoom
             )
         }
+        .onChange(of: service.connectionState) { _, newState in
+            if newState == .live {
+                store.lastTelemetry = InferenceTelemetry(
+                    taskName: "Gemini Live Ladder",
+                    routingMode: .onlyInCloud,
+                    engine: .cloudGemini,
+                    modelName: service.activeModelName,
+                    latencyMs: 0,
+                    costLabel: "Cloud",
+                    fallbackReason: "Bidirectional Live audio + 1 fps camera session.",
+                    upgradedFromLocal: false
+                )
+            }
+        }
         .onDisappear {
+            if service.connectionState == .live || service.elapsedSeconds > 0 {
+                store.lastTelemetry = InferenceTelemetry(
+                    taskName: "Gemini Live Ladder",
+                    routingMode: .onlyInCloud,
+                    engine: .cloudGemini,
+                    modelName: service.activeModelName,
+                    latencyMs: max(1, service.elapsedSeconds * 1_000),
+                    costLabel: "Cloud",
+                    fallbackReason: "Completed Live audio + 1 fps camera walk (\(service.loggedToasts.count) tool log\(service.loggedToasts.count == 1 ? "" : "s")).",
+                    upgradedFromLocal: false
+                )
+            }
             service.stopSession()
         }
         .environment(\.colorScheme, .dark)

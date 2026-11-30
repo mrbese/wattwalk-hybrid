@@ -329,7 +329,7 @@ function phaseIIDueDateLabel(normalizedBuildingID: string): string {
 function formatBriefLines(text: string): string[] {
   return text
     .split('\n')
-    .map((line) => line.trim())
+    .map((line) => line.replace(/\*\*/g, '').replace(/^[\-*•]\s*/, '').trim())
     .filter((line) => line.length > 0);
 }
 
@@ -2177,9 +2177,9 @@ export default function App() {
                 <span className="font-mono font-semibold" style={{ color: 'var(--ink)' }}>
                   35/35
                 </span>{' '}
-                XCTests + Physical iPhone E2E. Pre-existing LA EBEWE regulatory reference specs
-                disclosed; iOS 27 hybrid app, Gen 2 function, and Chrome /judge desk built Nov
-                11-30, 2026.
+                XCTests + Physical iPhone E2E. Prior Wattwalk product specs disclosed (zero imported
+                code); iOS 27 hybrid app, Gen 2 function, and Chrome /judge built Nov 11-30, 2026
+                (implemented Nov 27-30).
               </p>
             </div>
           </div>

@@ -709,6 +709,17 @@ private struct AboutView: View {
                             .overlay(Capsule().strokeBorder(WWTheme.border, lineWidth: 0.8))
                             .foregroundStyle(WWTheme.inkPrimary)
                         }
+
+                        Divider().overlay(WWTheme.border)
+
+                        Button {
+                            WWHaptics.medium()
+                            store.resetDemoState()
+                            dismiss()
+                        } label: {
+                            Label("Reset Wilshire Demo Dossier", systemImage: "arrow.counterclockwise")
+                        }
+                        .buttonStyle(WWActionButtonStyle(variant: .outline))
                     }
 
                     WWCard {

@@ -111,11 +111,11 @@ enum SolarScreeningService {
                         toolConfig: toolConfig
                     )
                     let response = try await model.generateContent(Prompts.solarScreeningPrompt(building: building))
-                    let summary = response.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                    let summary = CloudComplianceService.sanitizeMarkdownProse(response.text ?? "")
                     let mapChunks = (response.candidates.first?.groundingMetadata?.groundingChunks ?? []).compactMap(\.maps)
                     let linkedPlaces = mapChunks.compactMap { chunk -> (title: String, url: String)? in
                         guard let urlStr = chunk.url?.absoluteString else { return nil }
-                        return (chunk.title ?? building.address, urlStr)
+                        return (CloudComplianceService.sanitizedMapsCitationTitle(chunk.title, fallback: building.address), urlStr)
                     }
                     if !summary.isEmpty {
                         return SolarRooftopAssessment(

@@ -70,7 +70,7 @@ enum EBEWERulesEngine {
         return trimmed.count == 8 && trimmed.allSatisfy(\.isNumber)
     }
 
-    // MARK: - Eligibility & 9 Exemption Pathways
+    // MARK: - Eligibility & 10 Exemption / Extension Pathways
 
     static func evaluateEligibility(for building: EBEWEBuilding) -> EligibilityReport {
         let threshold = building.ownership.minimumCBCSqFt

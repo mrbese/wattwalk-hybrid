@@ -87,8 +87,19 @@ struct BuildingWorkspaceView: View {
                     }
                     .id(selectedStep)
                     .transition(.opacity)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .clipped()
+                    .overlay(alignment: .bottom) {
+                        LinearGradient(
+                            colors: [WWTheme.canvas.opacity(0), WWTheme.canvas],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                        .frame(height: 18)
+                        .allowsHitTesting(false)
+                    }
                 }
-                .safeAreaPadding(.bottom, 74)
+                .padding(.bottom, 74)
 
                 // Floating iOS 27 Native Liquid Glass Step Dock
                 // Pinned behind software keyboard via .ignoresSafeArea(.keyboard, edges: .bottom)

@@ -38,6 +38,7 @@ final class WattwalkPhysicalE2EUITests: XCTestCase {
 
     func testFullHybridFlowOnDeviceAndCloud() throws {
         let app = XCUIApplication()
+        app.launchArguments.append("-WATTWALK_RESET_DEMO")
         app.launch()
 
         // 1. Home Screen + Live Dark/Light Theme Toggle

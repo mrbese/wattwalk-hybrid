@@ -745,7 +745,7 @@ enum CloudComplianceService {
         1. Confirm the Google Maps place match, street address, and neighborhood in Los Angeles.
         2. Note visible property type / commercial tenants or garage/parking structure context that affects LA EBEWE Phase I & II (ESPM parking carve-out and LADWP / SoCalGas service territory).
         3. Flag any potential discrepancy against the reported primary use (\(building.primaryType.displayName)).
-        Do not use em dashes.
+        Do not use em dashes or markdown asterisks.
         """
 
         let (response, modelUsed) = try await withModelFallback { candidate in
@@ -761,12 +761,12 @@ enum CloudComplianceService {
             return try await model.generateContent(prompt)
         }
 
-        let summary = response.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "Google Maps verification returned no summary."
+        let summary = sanitizeMarkdownProse(response.text ?? "Google Maps verification returned no summary.")
         let chunks = response.candidates.first?.groundingMetadata?.groundingChunks ?? []
         let places: [MapsPlaceCitation] = chunks.compactMap { chunk in
             guard let maps = chunk.maps else { return nil }
             return MapsPlaceCitation(
-                title: maps.title ?? building.address,
+                title: sanitizedMapsCitationTitle(maps.title, fallback: building.address),
                 url: maps.url,
                 placeID: maps.placeID
             )
@@ -826,7 +826,7 @@ enum CloudComplianceService {
             return try await model.generateContent(prompt)
         }
 
-        let summary = response.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "No grounded spec/rebate summary returned."
+        let summary = sanitizeMarkdownProse(response.text ?? "No grounded spec/rebate summary returned.")
         let metadata = response.candidates.first?.groundingMetadata
         let chunks = metadata?.groundingChunks ?? []
         let searchEntryPointHTML = metadata?.searchEntryPoint?.renderedContent
@@ -1191,5 +1191,90 @@ enum CloudComplianceService {
         let ms = Int(duration.components.seconds * 1_000)
             + Int(duration.components.attoseconds / 1_000_000_000_000_000)
         return max(1, ms)
+    }
+
+    // MARK: - Grounded Prose & Citation Sanitizers
+
+    /// Converts Gemini Markdown prose (e.g. "* **Heading:** body") into clean plain-text bullets
+    /// with zero literal asterisks, backticks, heading hashes, or em/en dashes.
+    nonisolated static func sanitizeMarkdownProse(_ raw: String) -> String {
+        let normalizedDashes = raw
+            .replacingOccurrences(of: "\u{2014}", with: "-")
+            .replacingOccurrences(of: "\u{2013}", with: "-")
+            .replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n")
+
+        let lines = normalizedDashes.components(separatedBy: "\n").map { rawLine -> String in
+            var line = rawLine.trimmingCharacters(in: .whitespaces)
+            if line.isEmpty { return "" }
+
+            if let headingRange = line.range(of: #"^#{1,6}\s+"#, options: .regularExpression) {
+                line.removeSubrange(headingRange)
+            }
+
+            if let bulletRange = line.range(of: #"^[\*\-\+]\s+"#, options: .regularExpression) {
+                line.replaceSubrange(bulletRange, with: "\u{2022} ")
+            }
+
+            line = line
+                .replacingOccurrences(of: "**", with: "")
+                .replacingOccurrences(of: "__", with: "")
+                .replacingOccurrences(of: "`", with: "")
+
+            if let regex = try? NSRegularExpression(pattern: #"(?<!\w)\*([^\*\n]+?)\*(?!\w)"#) {
+                let range = NSRange(line.startIndex..., in: line)
+                line = regex.stringByReplacingMatches(in: line, range: range, withTemplate: "$1")
+            }
+
+            while line.hasPrefix("* ") {
+                line = "\u{2022} " + line.dropFirst(2)
+            }
+            if line.hasPrefix("*") && !line.hasPrefix("* ") {
+                line = String(line.dropFirst()).trimmingCharacters(in: .whitespaces)
+            }
+
+            return line
+        }
+
+        var collapsed: [String] = []
+        var lastWasBlank = false
+        for line in lines {
+            if line.isEmpty {
+                if !lastWasBlank && !collapsed.isEmpty {
+                    collapsed.append("")
+                }
+                lastWasBlank = true
+            } else {
+                collapsed.append(line)
+                lastWasBlank = false
+            }
+        }
+        return collapsed.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Strips leading bullet/dash artifacts from Google Maps grounding titles (e.g. "- Google Maps" -> "Google Maps").
+    nonisolated static func sanitizedMapsCitationTitle(_ rawTitle: String?, fallback: String = "Google Maps") -> String {
+        let trimSet = CharacterSet(charactersIn: "-*+\u{2022}\u{2013}\u{2014} \t\n\r")
+        let candidate = (rawTitle ?? "")
+            .trimmingCharacters(in: trimSet)
+            .replacingOccurrences(of: "\u{2014}", with: "-")
+            .replacingOccurrences(of: "\u{2013}", with: "-")
+        if !candidate.isEmpty {
+            return candidate
+        }
+        let cleanedFallback = fallback.trimmingCharacters(in: trimSet)
+        return cleanedFallback.isEmpty ? "Google Maps" : cleanedFallback
+    }
+
+    /// Formats a Google Maps citation chip label without leading dashes or duplicated "(Google Maps)".
+    nonisolated static func formattedMapsChipLabel(_ rawTitle: String) -> String {
+        let cleaned = sanitizedMapsCitationTitle(rawTitle, fallback: "Google Maps")
+        if cleaned.caseInsensitiveCompare("Google Maps") == .orderedSame {
+            return "View on Google Maps"
+        }
+        if cleaned.localizedCaseInsensitiveContains("google maps") {
+            return cleaned
+        }
+        return "\(cleaned) (Google Maps)"
     }
 }

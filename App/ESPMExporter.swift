@@ -417,15 +417,34 @@ enum ESPMExporter {
                 PDFColumn(text: "WWR", x: 442, width: 34, alignment: .right),
                 PDFColumn(text: "SOURCE", x: 482, width: 90, alignment: .left),
             ], y: y)
-            for (idx, z) in building.spatialZones.prefix(5).enumerated() {
-                if y + 16 > 480 { break }
+            if building.spatialZones.isEmpty {
                 y = drawTableRow(ctx: ctx, cols: [
-                    PDFColumn(text: z.zoneName, x: 40, width: 196, alignment: .left),
-                    PDFColumn(text: z.conditioning.displayName, x: 240, width: 130, alignment: .left),
-                    PDFColumn(text: z.areaSqFt.formatted(), x: 374, width: 64, alignment: .right),
-                    PDFColumn(text: "\(z.windowToWallRatioPercent)%", x: 442, width: 34, alignment: .right),
-                    PDFColumn(text: z.measurementSource.badgeLabel, x: 482, width: 90, alignment: .left),
-                ], y: y, striped: idx % 2 == 1)
+                    PDFColumn(text: "\(building.primaryType.displayName) Conditioned Area", x: 40, width: 196, alignment: .left),
+                    PDFColumn(text: "Heated & Cooled", x: 240, width: 130, alignment: .left),
+                    PDFColumn(text: spatial.heatedAndCooledSqFt.formatted(), x: 374, width: 64, alignment: .right),
+                    PDFColumn(text: "\(spatial.weightedWWRPercent)%", x: 442, width: 34, alignment: .right),
+                    PDFColumn(text: "CBC/ESPM Split", x: 482, width: 90, alignment: .left),
+                ], y: y, striped: false)
+                if spatial.enclosedParkingSqFt > 0 {
+                    y = drawTableRow(ctx: ctx, cols: [
+                        PDFColumn(text: "Enclosed Parking Carve-Out", x: 40, width: 196, alignment: .left),
+                        PDFColumn(text: "Enclosed Parking", x: 240, width: 130, alignment: .left),
+                        PDFColumn(text: spatial.enclosedParkingSqFt.formatted(), x: 374, width: 64, alignment: .right),
+                        PDFColumn(text: "0%", x: 442, width: 34, alignment: .right),
+                        PDFColumn(text: "CBC/ESPM Split", x: 482, width: 90, alignment: .left),
+                    ], y: y, striped: true)
+                }
+            } else {
+                for (idx, z) in building.spatialZones.prefix(5).enumerated() {
+                    if y + 16 > 480 { break }
+                    y = drawTableRow(ctx: ctx, cols: [
+                        PDFColumn(text: z.zoneName, x: 40, width: 196, alignment: .left),
+                        PDFColumn(text: z.conditioning.displayName, x: 240, width: 130, alignment: .left),
+                        PDFColumn(text: z.areaSqFt.formatted(), x: 374, width: 64, alignment: .right),
+                        PDFColumn(text: "\(z.windowToWallRatioPercent)%", x: 442, width: 34, alignment: .right),
+                        PDFColumn(text: z.measurementSource.badgeLabel, x: 482, width: 90, alignment: .left),
+                    ], y: y, striped: idx % 2 == 1)
+                }
             }
 
             y = max(y + 14, 492)

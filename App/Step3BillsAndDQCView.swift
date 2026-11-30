@@ -72,9 +72,12 @@ struct Step3BillsAndDQCView: View {
                     .buttonStyle(WWActionButtonStyle(variant: .copper))
                     .padding(.top, 2)
                 }
+
+                Color.clear
+                    .frame(height: 44)
+                    .accessibilityHidden(true)
             }
             .padding(16)
-            .padding(.bottom, 16)
         }
         .scrollDismissesKeyboard(.interactively)
         .scrollContentBackground(.hidden)
@@ -448,7 +451,7 @@ struct Step3BillsAndDQCView: View {
             if let remediation = building.dqcAIRemediation {
                 VStack(alignment: .leading, spacing: 8) {
                     TelemetryBadge(telemetry: remediation.telemetry)
-                    Text(remediation.text)
+                    Text(CloudComplianceService.sanitizeMarkdownProse(remediation.text))
                         .font(.system(size: 13))
                         .foregroundStyle(WWTheme.inkPrimary)
                         .fixedSize(horizontal: false, vertical: true)

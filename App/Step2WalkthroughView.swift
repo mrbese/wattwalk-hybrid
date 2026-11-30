@@ -167,10 +167,14 @@ struct Step2WalkthroughView: View {
                             .buttonStyle(WWActionButtonStyle(variant: .copper))
                             .padding(.top, 2)
                         }
+
+                        Color.clear
+                            .frame(height: 44)
+                            .accessibilityHidden(true)
                     }
                     .padding(.horizontal, 16)
                     .padding(.top, 14)
-                    .padding(.bottom, 24)
+                    .padding(.bottom, 8)
                 }
             }
             .onChange(of: scrollToHUDTrigger) { _, _ in
@@ -766,7 +770,7 @@ struct Step2WalkthroughView: View {
                         }
                     }
 
-                    Text(audit.overallSummary)
+                    Text(CloudComplianceService.sanitizeMarkdownProse(audit.overallSummary))
                         .font(.system(size: 12.5))
                         .foregroundStyle(WWTheme.inkSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -777,6 +781,7 @@ struct Step2WalkthroughView: View {
                                 finding: finding,
                                 onSelectTimestamp: {
                                     WWHaptics.selection()
+                                    store.lastTelemetry = audit.telemetry
                                     if idx < hudCues.count {
                                         activeCueIndex = idx
                                         scrollToHUDTrigger += 1
@@ -784,9 +789,15 @@ struct Step2WalkthroughView: View {
                                 },
                                 onApply: {
                                     WWHaptics.success()
+                                    store.lastTelemetry = audit.telemetry
                                     store.applyCrossCheckFinding(buildingID: building.id, findingID: finding.id)
                                 }
                             )
+                        }
+                    }
+                    .onScrollVisibilityChange(threshold: 0.15) { isVisible in
+                        if isVisible && store.isOnline && !isScanningMeter && !isRedacting && !isExtractingUseDetails {
+                            store.lastTelemetry = audit.telemetry
                         }
                     }
                 }
