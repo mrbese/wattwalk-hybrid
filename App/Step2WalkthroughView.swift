@@ -25,59 +25,169 @@ struct Step2WalkthroughView: View {
     @State private var isGeneratingVideo = false
     @State private var isRunningCrossCheck = false
 
+    @State private var activeCueIndex = 0
+    @FocusState private var focusedField: FieldFocus?
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    private enum FieldFocus: Hashable {
+        case meterLocation
+        case walkthroughNote
+        case tenantDocLabel
+        case rawTenantText
+        case useDetailNumeric
+    }
+
+    private var isAnyAIActive: Bool {
+        isScanningMeter || isExtractingUseDetails || isRedacting || isRunningCrossCheck
+    }
+
+    private var hudCues: [WalkthroughHUDCue] {
+        if let findings = building.crossCheckAudit?.findings, !findings.isEmpty {
+            return findings.prefix(3).enumerated().map { idx, finding in
+                let ts = (finding.videoTimestamp?.isEmpty == false) ? finding.videoTimestamp! : defaultTimestamp(for: idx)
+                let shortTag = finding.title.split(separator: " ").prefix(2).joined(separator: " ")
+                return WalkthroughHUDCue(
+                    id: finding.id.uuidString,
+                    timestamp: ts,
+                    chipTitle: "\(ts) \(shortTag)",
+                    calloutTitle: finding.title.uppercased(),
+                    calloutDetail: finding.recommendedValue ?? finding.detail,
+                    panOffset: panOffset(for: idx),
+                    reticleNormalized: reticlePoint(for: idx)
+                )
+            }
+        }
+        return [
+            WalkthroughHUDCue(
+                id: "chiller",
+                timestamp: "0:08",
+                chipTitle: "0:08 Chiller",
+                calloutTitle: "CHILLER PLANT #2",
+                calloutDetail: "40x CT Multiplier · Verify Nameplate",
+                panOffset: CGSize(width: -16, height: -4),
+                reticleNormalized: CGPoint(x: 0.34, y: 0.46)
+            ),
+            WalkthroughHUDCue(
+                id: "hvac",
+                timestamp: "0:19",
+                chipTitle: "0:19 HVAC",
+                calloutTitle: "ROOFTOP AHU-04",
+                calloutDetail: "70 hrs/wk Schedule · Lobby Cross-Check",
+                panOffset: CGSize(width: 4, height: -8),
+                reticleNormalized: CGPoint(x: 0.56, y: 0.42)
+            ),
+            WalkthroughHUDCue(
+                id: "meter",
+                timestamp: "0:34",
+                chipTitle: "0:34 Meter",
+                calloutTitle: "LADWP ELECTRIC VAULT",
+                calloutDetail: "\(building.meterScans.first?.meterSerialNumber ?? "7784-019") · On-Device OCR",
+                panOffset: CGSize(width: 18, height: 4),
+                reticleNormalized: CGPoint(x: 0.68, y: 0.52)
+            ),
+        ]
+    }
+
     var body: some View {
         ScrollView {
-            VStack(spacing: 16) {
-                // Live 3-Tier Hybrid Pipeline Telemetry Strip
-                HStack(spacing: 8) {
-                    WWStatTile(
-                        label: "On-Device",
-                        value: "\(building.meterScans.count)",
-                        accent: WWTheme.emerald,
-                        subtitle: "Meters ($0)"
-                    )
-                    WWStatTile(
-                        label: "Privacy Lock",
-                        value: "\(building.privacyReceipts.count)",
-                        accent: WWTheme.violet,
-                        subtitle: "0B to Cloud"
-                    )
-                    WWStatTile(
-                        label: "Cloud Audit",
-                        value: "\(building.crossCheckAudit?.findings.count ?? 0)",
-                        accent: WWTheme.cobalt,
-                        subtitle: "Findings"
-                    )
-                }
+            VStack(spacing: 0) {
+                // Transparent Screen Optical Walkthrough HUD (Liquid Glass .clear strictly over dark media)
+                WalkthroughTransparentHUD(
+                    cues: hudCues,
+                    selectedIndex: $activeCueIndex,
+                    cloudModelName: RemoteConfigService.shared.cloudModelName,
+                    isOnline: store.isOnline,
+                    isAnalyzing: isAnyAIActive,
+                    hasVideoAttached: building.recordedVideoFilename != nil
+                )
 
-                // 2A. Basement Meter & Lobby Scan (PREFER_ON_DEVICE)
-                section2AMeterCapture
-
-                // 2B. Sovereign Tenant Lease & CISR Privacy Gate (ONLY_ON_DEVICE)
-                section2BPrivacyGate
-
-                // 2C. Wi-Fi Walkthrough Video Cross-Check (ONLY_IN_CLOUD)
-                section2CCrossCheck
-
-                if let onContinue {
-                    Button {
-                        WWHaptics.medium()
-                        onContinue()
-                    } label: {
-                        HStack {
-                            Text("Continue to Bills & DQC")
-                            Spacer()
-                            Image(systemName: "arrow.right")
-                        }
+                // Lower architectural sheet: seamless dissolve in Dark Mode, crisp elevated limestone sheet in Light Mode
+                VStack(spacing: 16) {
+                    // Live 3-Tier Hybrid Pipeline Telemetry Strip
+                    HStack(spacing: 8) {
+                        WWStatTile(
+                            label: "On-Device",
+                            value: "\(building.meterScans.count)",
+                            accent: WWTheme.patina,
+                            subtitle: "Meters ($0)"
+                        )
+                        WWStatTile(
+                            label: "Privacy Lock",
+                            value: "\(building.privacyReceipts.count)",
+                            accent: WWTheme.enclave,
+                            subtitle: "0B to Cloud"
+                        )
+                        WWStatTile(
+                            label: "Cloud Audit",
+                            value: "\(building.crossCheckAudit?.findings.count ?? 0)",
+                            accent: WWTheme.silver,
+                            subtitle: "Findings"
+                        )
                     }
-                    .buttonStyle(WWActionButtonStyle(variant: .volt))
-                    .padding(.top, 2)
+
+                    // 2A. Basement Meter & Lobby Scan (PREFER_ON_DEVICE)
+                    section2AMeterCapture
+
+                    // 2B. Sovereign Tenant Lease & CISR Privacy Gate (ONLY_ON_DEVICE)
+                    section2BPrivacyGate
+
+                    // 2C. Wi-Fi Walkthrough Video Cross-Check (ONLY_IN_CLOUD)
+                    section2CCrossCheck
+
+                    if let onContinue {
+                        Button {
+                            WWHaptics.medium()
+                            onContinue()
+                        } label: {
+                            HStack {
+                                Text("Continue to Bills & DQC")
+                                Spacer()
+                                Image(systemName: "arrow.right")
+                                    .font(.system(size: 14, weight: .bold))
+                            }
+                        }
+                        .buttonStyle(WWActionButtonStyle(variant: .copper))
+                        .padding(.top, 2)
+                    }
                 }
+                .padding(.horizontal, 16)
+                .padding(.top, colorScheme == .dark ? 14 : 20)
+                .padding(.bottom, 24)
+                .background {
+                    if colorScheme == .light {
+                        UnevenRoundedRectangle(
+                            topLeadingRadius: 24,
+                            bottomLeadingRadius: 0,
+                            bottomTrailingRadius: 0,
+                            topTrailingRadius: 24,
+                            style: .continuous
+                        )
+                        .fill(WWTheme.canvas)
+                        .shadow(color: Color.black.opacity(0.08), radius: 14, x: 0, y: -4)
+                    } else {
+                        WWTheme.canvas
+                    }
+                }
+                .offset(y: colorScheme == .light ? -16 : 0)
             }
-            .padding(16)
-            .padding(.bottom, 20)
         }
         .scrollContentBackground(.hidden)
+        .scrollDismissesKeyboard(.interactively)
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") {
+                    focusedField = nil
+                }
+                .fontWeight(.semibold)
+            }
+        }
+        .onChange(of: hudCues.count) { _, newCount in
+            if activeCueIndex >= newCount {
+                activeCueIndex = 0
+            }
+        }
         .onChange(of: selectedMeterPhotoItem) { _, newItem in
             guard let newItem else { return }
             Task {
@@ -122,27 +232,28 @@ struct Step2WalkthroughView: View {
 
     private var section2AMeterCapture: some View {
         WWCard(
-            accentBorder: WWTheme.emerald.opacity(0.38),
-            scanningColor: isScanningMeter ? WWTheme.volt : nil
+            accentBorder: WWTheme.patina.opacity(0.36),
+            scanningColor: isScanningMeter ? WWTheme.patina : nil
         ) {
             WWSectionHeader(
                 eyebrow: "2A · Field Capture",
                 title: "Basement Meter & Lobby Scan",
                 systemImage: "viewfinder.circle.fill",
                 policyTag: "PREFER_ON_DEVICE",
-                policyColor: WWTheme.emerald
+                policyColor: WWTheme.patina
             )
 
             WWFieldContainer(label: "Vault / Meter Location") {
                 TextField("Basement Vault B2", text: $meterLocationNote)
                     .font(.system(size: 14, weight: .medium))
+                    .focused($focusedField, equals: .meterLocation)
             }
 
-            // Tactile Instrument Capture Deck
+            // Tactile Instrument Capture Deck (light haptics to avoid disrupting optical stabilization)
             VStack(spacing: 8) {
                 HStack(spacing: 8) {
                     Button {
-                        WWHaptics.medium()
+                        WWHaptics.light()
                         Task {
                             isScanningMeter = true
                             await store.captureMeterScan(
@@ -155,11 +266,11 @@ struct Step2WalkthroughView: View {
                     } label: {
                         Label("LADWP Electric", systemImage: "bolt.fill")
                     }
-                    .buttonStyle(WWActionButtonStyle(variant: .primary(WWTheme.emeraldSolid)))
+                    .buttonStyle(WWActionButtonStyle(variant: .subtle(WWTheme.patina)))
                     .disabled(isScanningMeter)
 
                     Button {
-                        WWHaptics.medium()
+                        WWHaptics.light()
                         Task {
                             isScanningMeter = true
                             await store.captureMeterScan(
@@ -185,7 +296,7 @@ struct Step2WalkthroughView: View {
                                 .font(.system(size: 13.5, weight: .semibold))
                         }
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 10)
+                        .frame(minHeight: 44)
                         .background(WWTheme.surfaceSubtle, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         .overlay(
                             RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -209,14 +320,14 @@ struct Step2WalkthroughView: View {
             if isScanningMeter {
                 HStack(spacing: 10) {
                     ProgressView()
-                        .tint(WWTheme.emeraldDeep)
+                        .tint(WWTheme.patina)
                     Text("Running on-device Vision OCR + Apple FM...")
                         .font(.system(size: 12.5, weight: .semibold))
                         .foregroundStyle(WWTheme.inkSecondary)
                 }
                 .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(WWTheme.emerald.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .background(WWTheme.patina.opacity(0.09), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
 
             if !building.meterScans.isEmpty {
@@ -227,7 +338,7 @@ struct Step2WalkthroughView: View {
                 }
             }
 
-            Divider().overlay(WWTheme.border)
+            WWPerforatedDivider()
 
             // Lobby Hours & Property Use Details
             VStack(alignment: .leading, spacing: 10) {
@@ -235,10 +346,11 @@ struct Step2WalkthroughView: View {
                     TextField("Mon-Fri 7am-8pm, Sat 8am-1pm (70 hrs/wk)", text: $walkthroughNote, axis: .vertical)
                         .font(.system(size: 13.5))
                         .lineLimit(2...4)
+                        .focused($focusedField, equals: .walkthroughNote)
                 }
 
                 Button {
-                    WWHaptics.medium()
+                    WWHaptics.light()
                     Task {
                         isExtractingUseDetails = true
                         await store.extractUseDetails(
@@ -252,7 +364,7 @@ struct Step2WalkthroughView: View {
                     HStack {
                         if isExtractingUseDetails {
                             ProgressView()
-                                .tint(WWTheme.emeraldDeep)
+                                .tint(WWTheme.patina)
                                 .scaleEffect(0.85)
                         } else {
                             Image(systemName: "clock.badge.checkmark.fill")
@@ -260,31 +372,32 @@ struct Step2WalkthroughView: View {
                         Text(isExtractingUseDetails ? "Extracting Use Details..." : "Extract Lobby Hours & Property Use")
                     }
                 }
-                .buttonStyle(WWActionButtonStyle(variant: .subtle(WWTheme.emeraldDeep)))
+                .buttonStyle(WWActionButtonStyle(variant: .subtle(WWTheme.patina)))
                 .disabled(isExtractingUseDetails)
 
                 // Compact Live Use Summary + Expandable Editor
                 Button {
-                    WWHaptics.light()
-                    withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
+                    WWHaptics.selection()
+                    withAnimation(.spring(duration: 0.30, bounce: 0.12)) {
                         showUseDetailsGrid.toggle()
                     }
                 } label: {
                     HStack(spacing: 8) {
                         Image(systemName: building.useDetails.confirmedByUser ? "checkmark.circle.fill" : "slider.horizontal.3")
                             .font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(building.useDetails.confirmedByUser ? WWTheme.emeraldDeep : WWTheme.inkSecondary)
+                            .foregroundStyle(building.useDetails.confirmedByUser ? WWTheme.patina : WWTheme.inkSecondary)
                         Text("Property Use: \(Int(building.useDetails.weeklyOperatingHours)) hrs/wk · \(building.useDetails.numberOfComputers) PCs · \(building.useDetails.commercialRefrigerationUnits) refrig")
                             .font(.system(size: 12, weight: .semibold, design: .monospaced))
                             .foregroundStyle(WWTheme.inkPrimary)
                             .lineLimit(1)
                         Spacer()
-                        Image(systemName: showUseDetailsGrid ? "chevron.up" : "chevron.down")
+                        Image(systemName: "chevron.down")
                             .font(.system(size: 11, weight: .bold))
                             .foregroundStyle(WWTheme.inkSecondary)
+                            .rotationEffect(.degrees(showUseDetailsGrid ? 180 : 0))
                     }
                     .padding(.horizontal, 12)
-                    .padding(.vertical, 9)
+                    .padding(.vertical, 11)
                     .background(WWTheme.surfaceSubtle, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -305,12 +418,12 @@ struct Step2WalkthroughView: View {
                         }
                         HStack(spacing: 8) {
                             compactIntField("Walk-In Coolers", value: $building.useDetails.walkInCoolerCount)
-                            compactIntField("Enclosed Park sf", value: $building.useDetails.completelyEnclosedParkingSqFt)
+                            compactIntField("Enclosed Park ft²", value: $building.useDetails.completelyEnclosedParkingSqFt)
                         }
-                        compactIntField("Vacant Area (sq ft)", value: $building.useDetails.vacantGrossSqFt)
+                        compactIntField("Vacant Area (ft²)", value: $building.useDetails.vacantGrossSqFt)
                         Toggle("Confirmed by Auditor", isOn: $building.useDetails.confirmedByUser)
                             .font(.system(size: 13, weight: .semibold))
-                            .tint(WWTheme.emerald)
+                            .tint(WWTheme.patina)
                             .padding(.top, 2)
                     }
                     .padding(10)
@@ -324,36 +437,44 @@ struct Step2WalkthroughView: View {
 
     private var section2BPrivacyGate: some View {
         WWCard(
-            accentBorder: WWTheme.violet.opacity(0.48),
+            accentBorder: WWTheme.borderStrong,
             tintFill: WWTheme.surface,
-            scanningColor: isRedacting ? WWTheme.violet : nil
+            scanningColor: isRedacting ? WWTheme.enclave : nil
         ) {
             WWSectionHeader(
                 eyebrow: "2B · Hardware Privacy Lock",
                 title: "Tenant Lease & CISR Redaction",
                 systemImage: "lock.shield.fill",
                 policyTag: "ONLY_ON_DEVICE",
-                policyColor: WWTheme.violet
+                policyColor: WWTheme.enclave
             )
 
-            HStack(spacing: 6) {
+            WWSovereignSeal(label: "0B PII · APPLE SILICON ENCLAVE")
+
+            HStack(spacing: 7) {
                 Image(systemName: "hand.raised.fill")
                     .font(.system(size: 11, weight: .bold))
                 Text("Hard Boundary: Raw tenant names, phone numbers, emails, and account digits never leave this iPhone (0B to Cloud).")
-                    .font(.system(size: 11.5, weight: .medium))
+                    .font(.system(size: 12, weight: .medium))
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .foregroundStyle(WWTheme.violet)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 8)
+            .foregroundStyle(WWTheme.inkSecondary)
+            .padding(.horizontal, 11)
+            .padding(.vertical, 9)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(WWTheme.violet.opacity(0.09), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .background(WWTheme.surfaceSubtle, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(WWTheme.border, lineWidth: 0.8)
+            )
 
             WWFieldContainer(label: "Document Label") {
                 TextField("Suite 400 Tenant Lease Utility Clause", text: $tenantDocLabel)
                     .font(.system(size: 13.5, weight: .medium))
+                    .focused($focusedField, equals: .tenantDocLabel)
             }
 
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     Text("Raw Tenant Lease / CISR Text")
                         .font(.system(size: 12, weight: .semibold))
@@ -363,24 +484,26 @@ struct Step2WalkthroughView: View {
                         WWHaptics.light()
                         rawTenantText = DemoFixtures.makeTenantLeaseSnippetText()
                     }
-                    .font(.system(size: 11.5, weight: .bold))
-                    .foregroundStyle(WWTheme.violet)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(WWTheme.copperInk)
                 }
 
                 TextEditor(text: $rawTenantText)
                     .frame(minHeight: 104)
-                    .font(.system(size: 12, design: .monospaced))
+                    .font(.system(size: 12.5, design: .monospaced))
                     .scrollContentBackground(.hidden)
                     .padding(8)
                     .background(WWTheme.surfaceSubtle, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .strokeBorder(WWTheme.violet.opacity(0.25), lineWidth: 1)
+                            .strokeBorder(WWTheme.border, lineWidth: 1)
                     )
+                    .focused($focusedField, equals: .rawTenantText)
             }
 
             Button {
                 WWHaptics.medium()
+                focusedField = nil
                 Task {
                     isRedacting = true
                     await store.redactTenantDocument(
@@ -406,14 +529,17 @@ struct Step2WalkthroughView: View {
             .disabled(isRedacting)
 
             if let latest = building.privacyReceipts.first {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Text("LATEST CRYPTOGRAPHIC RECEIPT")
-                            .font(.system(size: 9.5, weight: .bold, design: .monospaced))
-                            .foregroundStyle(WWTheme.violet)
-                        Spacer()
-                        WWStatusPill(text: "\(latest.bytesSentToCloud)B Cloud", systemImage: "checkmark.shield.fill", color: WWTheme.violet)
-                    }
+                let totalScrubbed = latest.scrubbedNamesCount
+                    + latest.scrubbedPhonesCount
+                    + latest.scrubbedEmailsCount
+                    + latest.scrubbedAccountDigitsCount
+
+                VStack(alignment: .leading, spacing: 10) {
+                    WWRedactionTapeStrip(
+                        tokenCount: totalScrubbed,
+                        localKB: String(format: "%.1f KB", max(1.2, Double(rawTenantText.utf8.count) / 1024.0)),
+                        cloudKB: "0.0 KB"
+                    )
 
                     HStack(spacing: 6) {
                         redactionMiniCounter("Names", count: latest.scrubbedNamesCount)
@@ -433,14 +559,8 @@ struct Step2WalkthroughView: View {
                                 .font(.system(size: 11, weight: .bold))
                         }
                     }
-                    .buttonStyle(WWActionButtonStyle(variant: .subtle(WWTheme.violet)))
+                    .buttonStyle(WWActionButtonStyle(variant: .outline))
                 }
-                .padding(12)
-                .background(WWTheme.violet.opacity(0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(WWTheme.violet.opacity(0.22), lineWidth: 1)
-                )
             }
         }
     }
@@ -449,15 +569,15 @@ struct Step2WalkthroughView: View {
 
     private var section2CCrossCheck: some View {
         WWCard(
-            accentBorder: WWTheme.cobalt.opacity(0.40),
-            scanningColor: isRunningCrossCheck ? WWTheme.cobalt : nil
+            accentBorder: WWTheme.silver.opacity(0.38),
+            scanningColor: isRunningCrossCheck ? WWTheme.silver : nil
         ) {
             WWSectionHeader(
                 eyebrow: "2C · Multimodal Cloud Audit",
                 title: "Walkthrough Video Cross-Check",
                 systemImage: "video.badge.waveform.fill",
                 policyTag: RemoteConfigService.shared.cloudModelName,
-                policyColor: WWTheme.cobalt
+                policyColor: WWTheme.silver
             )
 
             HStack(spacing: 8) {
@@ -473,7 +593,7 @@ struct Step2WalkthroughView: View {
                 } label: {
                     Label(isGeneratingVideo ? "Generating..." : "10s Demo Video", systemImage: "video.badge.plus")
                 }
-                .buttonStyle(WWActionButtonStyle(variant: .subtle(WWTheme.cobalt)))
+                .buttonStyle(WWActionButtonStyle(variant: .subtle(WWTheme.silver)))
                 .disabled(isGeneratingVideo)
 
                 PhotosPicker(selection: $selectedVideoItem, matching: .videos) {
@@ -484,7 +604,7 @@ struct Step2WalkthroughView: View {
                             .font(.system(size: 13.5, weight: .semibold))
                     }
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 10.5)
+                    .frame(minHeight: 46)
                     .background(WWTheme.surfaceSubtle, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -497,7 +617,7 @@ struct Step2WalkthroughView: View {
             if let videoFile = building.recordedVideoFilename {
                 HStack(spacing: 8) {
                     Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(WWTheme.emeraldDeep)
+                        .foregroundStyle(WWTheme.patina)
                     Text("Video Ready: \(videoFile)")
                         .font(.system(size: 12, weight: .semibold, design: .monospaced))
                         .foregroundStyle(WWTheme.inkPrimary)
@@ -505,12 +625,12 @@ struct Step2WalkthroughView: View {
                     Spacer()
                 }
                 .padding(.horizontal, 10)
-                .padding(.vertical, 7)
-                .background(WWTheme.emerald.opacity(0.09), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .padding(.vertical, 8)
+                .background(WWTheme.patina.opacity(0.10), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
 
             Button {
-                WWHaptics.medium()
+                WWHaptics.light()
                 Task {
                     isRunningCrossCheck = true
                     await store.runWalkthroughCrossCheck(buildingID: building.id)
@@ -538,32 +658,40 @@ struct Step2WalkthroughView: View {
                         .foregroundStyle(WWTheme.amber)
                     Text("Offline: reconnect Wi-Fi or turn off Basement Mode to run multimodal cloud Cross-Check.")
                         .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(WWTheme.amber)
+                        .foregroundStyle(WWTheme.inkPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 4)
                     if store.simulateBasementOffline {
                         Button("Go Online") {
                             WWHaptics.medium()
                             Task { await store.setSimulateBasementOffline(false) }
                         }
-                        .font(.system(size: 11, weight: .bold))
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 5)
-                        .background(WWTheme.amber, in: Capsule())
-                        .foregroundStyle(.white)
+                        .font(.system(size: 11.5, weight: .bold))
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 7)
+                        .background(WWTheme.brassFill, in: Capsule())
+                        .foregroundStyle(WWTheme.brassInk)
                     }
                 }
-                .padding(10)
-                .background(WWTheme.amber.opacity(0.10), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .padding(11)
+                .background(WWTheme.amber.opacity(0.11), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .strokeBorder(WWTheme.amber.opacity(0.28), lineWidth: 0.8)
+                )
             }
 
             if let audit = building.crossCheckAudit {
                 VStack(alignment: .leading, spacing: 10) {
                     TelemetryBadge(telemetry: audit.telemetry)
 
-                    HStack(spacing: 6) {
-                        WWStatusPill(text: "\(audit.snapshotsReviewedCount) Snapshots", systemImage: "photo.fill", color: WWTheme.cobalt)
-                        WWStatusPill(text: audit.videoReviewed ? "1 Video" : "0 Videos", systemImage: "video.fill", color: WWTheme.cobalt)
-                        WWStatusPill(text: "\(audit.tenantDocsKeptOnDeviceCount) Local PII", systemImage: "lock.fill", color: WWTheme.violet)
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 6) {
+                            auditSummaryPills(audit)
+                        }
+                        VStack(alignment: .leading, spacing: 6) {
+                            auditSummaryPills(audit)
+                        }
                     }
 
                     Text(audit.overallSummary)
@@ -572,11 +700,20 @@ struct Step2WalkthroughView: View {
                         .fixedSize(horizontal: false, vertical: true)
 
                     VStack(spacing: 8) {
-                        ForEach(audit.findings) { finding in
-                            CrossCheckFindingCard(finding: finding) {
-                                WWHaptics.success()
-                                store.applyCrossCheckFinding(buildingID: building.id, findingID: finding.id)
-                            }
+                        ForEach(Array(audit.findings.enumerated()), id: \.element.id) { idx, finding in
+                            CrossCheckFindingCard(
+                                finding: finding,
+                                onSelectTimestamp: {
+                                    WWHaptics.selection()
+                                    if idx < hudCues.count {
+                                        activeCueIndex = idx
+                                    }
+                                },
+                                onApply: {
+                                    WWHaptics.success()
+                                    store.applyCrossCheckFinding(buildingID: building.id, findingID: finding.id)
+                                }
+                            )
                         }
                     }
                 }
@@ -585,13 +722,45 @@ struct Step2WalkthroughView: View {
         }
     }
 
+    @ViewBuilder
+    private func auditSummaryPills(_ audit: CrossCheckAudit) -> some View {
+        WWStatusPill(text: "\(audit.snapshotsReviewedCount) Snapshots", systemImage: "photo.fill", color: WWTheme.silver)
+        WWStatusPill(text: audit.videoReviewed ? "1 Video" : "0 Videos", systemImage: "video.fill", color: WWTheme.silver)
+        WWStatusPill(text: "\(audit.tenantDocsKeptOnDeviceCount) Local PII", systemImage: "lock.fill", color: WWTheme.enclave)
+    }
+
     // MARK: - Helpers
+
+    private func defaultTimestamp(for index: Int) -> String {
+        switch index {
+        case 0: return "0:08"
+        case 1: return "0:19"
+        default: return "0:34"
+        }
+    }
+
+    private func panOffset(for index: Int) -> CGSize {
+        switch index {
+        case 0: return CGSize(width: -16, height: -4)
+        case 1: return CGSize(width: 4, height: -8)
+        default: return CGSize(width: 18, height: 4)
+        }
+    }
+
+    private func reticlePoint(for index: Int) -> CGPoint {
+        switch index {
+        case 0: return CGPoint(x: 0.34, y: 0.46)
+        case 1: return CGPoint(x: 0.56, y: 0.42)
+        default: return CGPoint(x: 0.68, y: 0.52)
+        }
+    }
 
     private func compactNumericField(_ label: String, value: Binding<Double>) -> some View {
         WWFieldContainer(label: label) {
             TextField(label, value: value, format: .number)
                 .font(.system(size: 14, weight: .bold, design: .monospaced))
                 .keyboardType(.decimalPad)
+                .focused($focusedField, equals: .useDetailNumeric)
         }
     }
 
@@ -600,6 +769,7 @@ struct Step2WalkthroughView: View {
             TextField(label, value: value, format: .number)
                 .font(.system(size: 14, weight: .bold, design: .monospaced))
                 .keyboardType(.numberPad)
+                .focused($focusedField, equals: .useDetailNumeric)
         }
     }
 
@@ -607,21 +777,353 @@ struct Step2WalkthroughView: View {
         VStack(spacing: 2) {
             Text("\(count)")
                 .font(.system(size: 15, weight: .bold, design: .monospaced))
-                .foregroundStyle(WWTheme.violet)
+                .monospacedDigit()
+                .foregroundStyle(WWTheme.enclave)
             Text(label)
-                .font(.system(size: 10, weight: .semibold))
+                .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(WWTheme.inkSecondary)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 6)
-        .background(WWTheme.surface, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .padding(.vertical, 7)
+        .background(WWTheme.surfaceSubtle, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .strokeBorder(WWTheme.border, lineWidth: 0.7)
+        )
     }
 }
 
-// MARK: - Meter Scan Instrument Card
+// MARK: - Transparent Screen Walkthrough Optical HUD
+
+private struct WalkthroughHUDCue: Identifiable, Equatable {
+    let id: String
+    let timestamp: String
+    let chipTitle: String
+    let calloutTitle: String
+    let calloutDetail: String
+    let panOffset: CGSize
+    let reticleNormalized: CGPoint
+}
+
+private struct WalkthroughTransparentHUD: View {
+    let cues: [WalkthroughHUDCue]
+    @Binding var selectedIndex: Int
+    let cloudModelName: String
+    let isOnline: Bool
+    let isAnalyzing: Bool
+    let hasVideoAttached: Bool
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var pulseExpanded = false
+
+    private var activeCue: WalkthroughHUDCue {
+        let safeIdx = min(max(0, selectedIndex), max(0, cues.count - 1))
+        return cues[safeIdx]
+    }
+
+    var body: some View {
+        ZStack {
+            // Fixed dark optical camera viewport (#0A0A09) so .clear Liquid Glass always has dark media behind it
+            Color(red: 0.039, green: 0.039, blue: 0.035)
+
+            // Architectural mechanical room optical stage (shifts gently on cue tap)
+            MechanicalRoomOpticalCanvas()
+                .offset(reduceMotion ? .zero : activeCue.panOffset)
+                .animation(reduceMotion ? nil : .spring(duration: 0.55, bounce: 0.12), value: activeCue.id)
+
+            // Optical edge vignette + Dark Mode seamless feather dissolve into #111110
+            LinearGradient(
+                stops: [
+                    .init(color: Color.black.opacity(0.55), location: 0.00),
+                    .init(color: Color.clear, location: 0.28),
+                    .init(color: Color.black.opacity(0.28), location: 0.68),
+                    .init(
+                        color: colorScheme == .dark
+                            ? WWTheme.basaltBase
+                            : Color.black.opacity(0.76),
+                        location: 1.00
+                    ),
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+
+            // 4-Corner Optical Reticle + Hairline Leader + Event-Driven Murmuration Rings
+            GeometryReader { geo in
+                let rx = geo.size.width * activeCue.reticleNormalized.x
+                let ry = geo.size.height * activeCue.reticleNormalized.y
+
+                ZStack {
+                    // Event-driven organic murmuration rings (active ONLY during inference, static brass ring if offline)
+                    if !isOnline {
+                        Circle()
+                            .stroke(WWTheme.brassFill.opacity(0.65), style: StrokeStyle(lineWidth: 1.1, dash: [4, 4]))
+                            .frame(width: 72, height: 72)
+                    } else if isAnalyzing && !reduceMotion {
+                        Circle()
+                            .stroke(WWTheme.patina.opacity(pulseExpanded ? 0.0 : 0.55), lineWidth: 1.2)
+                            .frame(width: 64, height: 64)
+                            .scaleEffect(pulseExpanded ? 1.65 : 0.95)
+                            .animation(.easeOut(duration: 1.6).repeatForever(autoreverses: false), value: pulseExpanded)
+
+                        Circle()
+                            .stroke(Color(red: 0.851, green: 0.592, blue: 0.341).opacity(pulseExpanded ? 0.0 : 0.40), lineWidth: 0.9)
+                            .frame(width: 82, height: 82)
+                            .scaleEffect(pulseExpanded ? 1.45 : 0.92)
+                            .animation(.easeOut(duration: 2.1).repeatForever(autoreverses: false), value: pulseExpanded)
+                    }
+
+                    OpticalReticleCorners(color: isOnline ? Color(red: 0.851, green: 0.592, blue: 0.341) : WWTheme.brassFill)
+                        .frame(width: 56, height: 56)
+
+                    Circle()
+                        .fill(isOnline ? WWTheme.patina : WWTheme.brassFill)
+                        .frame(width: 5, height: 5)
+                }
+                .position(x: rx, y: ry)
+                .animation(reduceMotion ? nil : .spring(duration: 0.45, bounce: 0.14), value: activeCue.id)
+
+                // Crisp hairline callout pill anchored near reticle
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(activeCue.calloutTitle)
+                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                        .foregroundStyle(Color(red: 0.965, green: 0.953, blue: 0.925))
+                        .lineLimit(1)
+                    Text(activeCue.calloutDetail)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(Color(red: 0.78, green: 0.76, blue: 0.72))
+                        .lineLimit(1)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.18), lineWidth: 0.7)
+                )
+                .position(
+                    x: min(max(118, rx + (rx > geo.size.width * 0.55 ? -92 : 96)), geo.size.width - 118),
+                    y: max(76, min(ry + 44, geo.size.height - 96))
+                )
+                .animation(reduceMotion ? nil : .spring(duration: 0.45, bounce: 0.14), value: activeCue.id)
+            }
+
+            // Top & Bottom .clear Liquid Glass HUD Bars
+            VStack {
+                HStack(spacing: 8) {
+                    HStack(spacing: 6) {
+                        WWPulseDot(
+                            color: isOnline ? WWTheme.patina : WWTheme.brassFill,
+                            size: 6,
+                            active: isAnalyzing
+                        )
+                        Text(isOnline ? "\(cloudModelName) · \(activeCue.timestamp)" : "VAULT OFFLINE · \(activeCue.timestamp)")
+                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(Color(red: 0.965, green: 0.953, blue: 0.925))
+                            .lineLimit(1)
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .glassEffect(.clear, in: Capsule())
+
+                    Spacer(minLength: 4)
+
+                    HStack(spacing: 5) {
+                        Image(systemName: hasVideoAttached ? "video.fill" : "lock.shield")
+                            .font(.system(size: 10.5, weight: .semibold))
+                        Text(hasVideoAttached ? "VIDEO READY · 0B PII" : "0B PII LOCAL")
+                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                            .lineLimit(1)
+                    }
+                    .foregroundStyle(Color(red: 0.965, green: 0.953, blue: 0.925))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .glassEffect(.clear, in: Capsule())
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 14)
+
+                Spacer()
+
+                // Clickable timestamp chip strip with generous bottom clearance above Light Mode sheet curve
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(Array(cues.enumerated()), id: \.element.id) { idx, cue in
+                            let selected = idx == selectedIndex
+                            Button {
+                                WWHaptics.selection()
+                                selectedIndex = idx
+                            } label: {
+                                HStack(spacing: 5) {
+                                    Circle()
+                                        .fill(selected ? Color(red: 0.851, green: 0.592, blue: 0.341) : Color.white.opacity(0.35))
+                                        .frame(width: 5, height: 5)
+                                    Text(cue.chipTitle)
+                                        .font(.system(size: 11.5, weight: selected ? .bold : .medium, design: .monospaced))
+                                        .foregroundStyle(Color(red: 0.965, green: 0.953, blue: 0.925))
+                                        .lineLimit(1)
+                                }
+                                .padding(.horizontal, 11)
+                                .padding(.vertical, 7)
+                                .glassEffect(
+                                    selected ? .clear.tint(Color(red: 0.722, green: 0.451, blue: 0.200).opacity(0.38)) : .clear,
+                                    in: Capsule()
+                                )
+                                .overlay(
+                                    Capsule()
+                                        .strokeBorder(
+                                            selected ? Color(red: 0.851, green: 0.592, blue: 0.341).opacity(0.65) : Color.white.opacity(0.14),
+                                            lineWidth: 0.8
+                                        )
+                                )
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(selected ? .isSelected : [])
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                }
+                .padding(.bottom, colorScheme == .light ? 32 : 16)
+            }
+        }
+        .frame(height: 248)
+        .clipped()
+        .onAppear {
+            if !reduceMotion {
+                pulseExpanded = true
+            }
+        }
+    }
+}
+
+private struct OpticalReticleCorners: View {
+    let color: Color
+
+    var body: some View {
+        Canvas { ctx, size in
+            let w = size.width
+            let h = size.height
+            let leg: CGFloat = 11
+            var path = Path()
+            // Top-left
+            path.move(to: CGPoint(x: 0, y: leg))
+            path.addLine(to: CGPoint(x: 0, y: 0))
+            path.addLine(to: CGPoint(x: leg, y: 0))
+            // Top-right
+            path.move(to: CGPoint(x: w - leg, y: 0))
+            path.addLine(to: CGPoint(x: w, y: 0))
+            path.addLine(to: CGPoint(x: w, y: leg))
+            // Bottom-left
+            path.move(to: CGPoint(x: 0, y: h - leg))
+            path.addLine(to: CGPoint(x: 0, y: h))
+            path.addLine(to: CGPoint(x: leg, y: h))
+            // Bottom-right
+            path.move(to: CGPoint(x: w - leg, y: h))
+            path.addLine(to: CGPoint(x: w, y: h))
+            path.addLine(to: CGPoint(x: w, y: h - leg))
+
+            ctx.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: 1.5, lineCap: .square))
+        }
+    }
+}
+
+private struct MechanicalRoomOpticalCanvas: View {
+    var body: some View {
+        Canvas { ctx, size in
+            let w = size.width
+            let h = size.height
+
+            // Perspective concrete mechanical vault lines
+            var grid = Path()
+            for i in 1...6 {
+                let x = w * CGFloat(i) / 7.0
+                grid.move(to: CGPoint(x: x, y: h * 0.14))
+                grid.addLine(to: CGPoint(x: x, y: h * 0.88))
+            }
+            for j in 1...4 {
+                let y = h * (0.18 + CGFloat(j) * 0.16)
+                grid.move(to: CGPoint(x: 0, y: y))
+                grid.addLine(to: CGPoint(x: w, y: y))
+            }
+            ctx.stroke(grid, with: .color(Color.white.opacity(0.045)), lineWidth: 0.7)
+
+            // Chiller housing silhouette (left-center)
+            let chillerRect = CGRect(x: w * 0.14, y: h * 0.28, width: w * 0.34, height: h * 0.44)
+            ctx.fill(
+                RoundedRectangle(cornerRadius: 6).path(in: chillerRect),
+                with: .color(Color(red: 0.11, green: 0.11, blue: 0.10))
+            )
+            ctx.stroke(
+                RoundedRectangle(cornerRadius: 6).path(in: chillerRect),
+                with: .color(Color.white.opacity(0.11)),
+                lineWidth: 0.9
+            )
+
+            // Louver fins on chiller
+            var louvers = Path()
+            for row in 0..<5 {
+                let y = chillerRect.minY + 18 + CGFloat(row) * 14
+                louvers.move(to: CGPoint(x: chillerRect.minX + 12, y: y))
+                louvers.addLine(to: CGPoint(x: chillerRect.maxX - 12, y: y))
+            }
+            ctx.stroke(louvers, with: .color(Color.white.opacity(0.08)), lineWidth: 1.2)
+
+            // Brushed copper condenser supply line across top
+            var pipe = Path()
+            pipe.move(to: CGPoint(x: 0, y: h * 0.24))
+            pipe.addLine(to: CGPoint(x: w * 0.54, y: h * 0.24))
+            pipe.addLine(to: CGPoint(x: w * 0.54, y: h * 0.50))
+            pipe.addLine(to: CGPoint(x: w, y: h * 0.50))
+            ctx.stroke(
+                pipe,
+                with: .color(Color(red: 0.722, green: 0.451, blue: 0.200).opacity(0.45)),
+                style: StrokeStyle(lineWidth: 4.5, lineCap: .round, lineJoin: .round)
+            )
+            ctx.stroke(
+                pipe,
+                with: .color(Color(red: 0.94, green: 0.78, blue: 0.60).opacity(0.28)),
+                style: StrokeStyle(lineWidth: 1.2, lineCap: .round, lineJoin: .round)
+            )
+
+            // Meter switchgear cabinet (right)
+            let panelRect = CGRect(x: w * 0.60, y: h * 0.32, width: w * 0.26, height: h * 0.40)
+            ctx.fill(
+                RoundedRectangle(cornerRadius: 5).path(in: panelRect),
+                with: .color(Color(red: 0.13, green: 0.13, blue: 0.12))
+            )
+            ctx.stroke(
+                RoundedRectangle(cornerRadius: 5).path(in: panelRect),
+                with: .color(Color.white.opacity(0.12)),
+                lineWidth: 0.9
+            )
+
+            // Circular LADWP glass meter dome silhouette
+            let domeRect = CGRect(x: panelRect.midX - 16, y: panelRect.midY - 16, width: 32, height: 32)
+            ctx.stroke(
+                Circle().path(in: domeRect),
+                with: .color(Color(red: 0.478, green: 0.780, blue: 0.690).opacity(0.45)),
+                lineWidth: 1.5
+            )
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Meter Scan Instrument Card (Apple HIG GenAI Actionable Cue, Zero Raw % Conf)
 
 private struct MeterScanRowCard: View {
     let scan: PhysicalMeterScan
+
+    private var statusCue: (label: String, color: Color) {
+        guard scan.status == .done else {
+            return ("Queued", WWTheme.amber)
+        }
+        if scan.confidencePercent >= 85 {
+            return ("Verified", WWTheme.patina)
+        }
+        return ("Verify Serial #", WWTheme.amber)
+    }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -632,12 +1134,13 @@ private struct MeterScanRowCard: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .center) {
                     Label(scan.provider.displayName, systemImage: scan.provider.systemImage)
-                        .font(.system(size: 11.5, weight: .bold))
+                        .font(.system(size: 12, weight: .bold))
                         .foregroundStyle(scan.provider.accentColor)
                     Spacer()
                     WWStatusPill(
-                        text: scan.status == .done ? "\(scan.confidencePercent)% Conf" : "Queued",
-                        color: scan.status == .done ? WWTheme.emeraldDeep : WWTheme.amber
+                        text: statusCue.label,
+                        systemImage: scan.status == .done && scan.confidencePercent >= 85 ? "checkmark" : "exclamationmark.triangle",
+                        color: statusCue.color
                     )
                 }
 
@@ -666,12 +1169,13 @@ private struct MeterScanRowCard: View {
 
 private struct CrossCheckFindingCard: View {
     let finding: ReconciliationFinding
+    let onSelectTimestamp: () -> Void
     let onApply: () -> Void
 
     private var tint: Color {
         switch finding.category {
-        case .verified: return WWTheme.emeraldDeep
-        case .upgraded: return WWTheme.cobalt
+        case .verified: return WWTheme.patina
+        case .upgraded: return WWTheme.silver
         case .goBackAndVerify: return WWTheme.amber
         }
     }
@@ -695,16 +1199,20 @@ private struct CrossCheckFindingCard: View {
                     WWStatusPill(text: categoryLabel, color: tint)
 
                     if let ts = finding.videoTimestamp, !ts.isEmpty {
-                        HStack(spacing: 3) {
-                            Image(systemName: "play.fill")
-                                .font(.system(size: 8))
-                            Text(ts)
-                                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                        Button(action: onSelectTimestamp) {
+                            HStack(spacing: 4) {
+                                Image(systemName: "play.fill")
+                                    .font(.system(size: 9))
+                                Text(ts)
+                                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                            }
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(WWTheme.surface, in: Capsule())
+                            .overlay(Capsule().strokeBorder(WWTheme.border, lineWidth: 0.8))
+                            .foregroundStyle(WWTheme.inkPrimary)
                         }
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 3.5)
-                        .background(WWTheme.brandNavy.opacity(0.08), in: Capsule())
-                        .foregroundStyle(WWTheme.inkPrimary)
+                        .buttonStyle(.plain)
                     }
                     Spacer()
                 }
@@ -725,12 +1233,12 @@ private struct CrossCheckFindingCard: View {
                             Text("Applied to Building Record")
                         }
                         .font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(WWTheme.emeraldDeep)
+                        .foregroundStyle(WWTheme.patina)
                     } else {
                         Button(action: onApply) {
                             Label("1-Tap Apply Fix (\(finding.recommendedValue ?? key))", systemImage: "wand.and.stars")
                         }
-                        .buttonStyle(WWActionButtonStyle(variant: .volt))
+                        .buttonStyle(WWActionButtonStyle(variant: .subtle(WWTheme.copperInk)))
                     }
                 }
             }
@@ -756,13 +1264,13 @@ private struct PrivacyReceiptsSheet: View {
             ScrollView {
                 VStack(spacing: 12) {
                     ForEach(receipts) { receipt in
-                        WWCard(accentBorder: WWTheme.violet.opacity(0.35)) {
+                        WWCard(accentBorder: WWTheme.borderStrong) {
                             HStack(alignment: .top) {
                                 Text(receipt.documentLabel)
                                     .font(.system(size: 15, weight: .bold))
                                     .foregroundStyle(WWTheme.inkPrimary)
                                 Spacer()
-                                WWStatusPill(text: "\(receipt.bytesSentToCloud)B Cloud", systemImage: "lock.shield.fill", color: WWTheme.violet)
+                                WWStatusPill(text: "\(receipt.bytesSentToCloud)B Cloud", systemImage: "lock.shield.fill", color: WWTheme.enclave)
                             }
 
                             TelemetryBadge(telemetry: receipt.telemetry)
@@ -778,15 +1286,13 @@ private struct PrivacyReceiptsSheet: View {
                                 receiptStat("Accts", receipt.scrubbedAccountDigitsCount)
                             }
 
-                            HStack(spacing: 10) {
-                                WWStatusPill(
-                                    text: "Lease Clause: \(receipt.hasUtilityDisclosureLeaseClause ? "Yes" : "No")",
-                                    color: receipt.hasUtilityDisclosureLeaseClause ? WWTheme.emeraldDeep : WWTheme.inkSecondary
-                                )
-                                WWStatusPill(
-                                    text: "CISR EPA: \(receipt.cisrEPABenchmarkingChecked ? "Checked" : "Unchecked")",
-                                    color: receipt.cisrEPABenchmarkingChecked ? WWTheme.cobalt : WWTheme.inkSecondary
-                                )
+                            ViewThatFits(in: .horizontal) {
+                                HStack(spacing: 8) {
+                                    leaseClausePills(receipt)
+                                }
+                                VStack(alignment: .leading, spacing: 6) {
+                                    leaseClausePills(receipt)
+                                }
                             }
                         }
                     }
@@ -805,17 +1311,30 @@ private struct PrivacyReceiptsSheet: View {
         }
     }
 
+    @ViewBuilder
+    private func leaseClausePills(_ receipt: PrivacyReceipt) -> some View {
+        WWStatusPill(
+            text: "Lease Clause: \(receipt.hasUtilityDisclosureLeaseClause ? "Yes" : "No")",
+            color: receipt.hasUtilityDisclosureLeaseClause ? WWTheme.patina : WWTheme.inkSecondary
+        )
+        WWStatusPill(
+            text: "CISR EPA: \(receipt.cisrEPABenchmarkingChecked ? "Checked" : "Unchecked")",
+            color: receipt.cisrEPABenchmarkingChecked ? WWTheme.silver : WWTheme.inkSecondary
+        )
+    }
+
     private func receiptStat(_ label: String, _ value: Int) -> some View {
         VStack(spacing: 2) {
             Text("\(value)")
                 .font(.system(size: 14, weight: .bold, design: .monospaced))
-                .foregroundStyle(WWTheme.violet)
+                .monospacedDigit()
+                .foregroundStyle(WWTheme.enclave)
             Text(label)
-                .font(.system(size: 10, weight: .semibold))
+                .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(WWTheme.inkSecondary)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 6)
+        .padding(.vertical, 7)
         .background(WWTheme.surfaceSubtle, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 }

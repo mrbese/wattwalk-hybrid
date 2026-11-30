@@ -5,6 +5,7 @@ struct BuildingWorkspaceView: View {
     let buildingID: UUID
     @State private var selectedStep: Int = 0
     @Namespace private var dockNamespace
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var buildingBinding: Binding<EBEWEBuilding>? {
         guard let idx = store.buildings.firstIndex(where: { $0.id == buildingID }) else { return nil }
@@ -18,16 +19,15 @@ struct BuildingWorkspaceView: View {
         if let binding = buildingBinding {
             let building = binding.wrappedValue
 
-            ZStack {
+            ZStack(alignment: .bottom) {
                 WWTheme.canvas.ignoresSafeArea()
 
-                // Ambient Mesh shifts live from Electric Volt (Online) to Tungsten Vault (Basement Offline)
                 WWAmbientMesh(isOffline: !store.isOnline)
-                    .frame(height: 360)
+                    .frame(height: 300)
                     .frame(maxHeight: .infinity, alignment: .top)
                     .mask(
                         LinearGradient(
-                            colors: [.black, .black.opacity(0.55), .clear],
+                            colors: [.black, .black.opacity(0.45), .clear],
                             startPoint: .top,
                             endPoint: .bottom
                         )
@@ -37,83 +37,78 @@ struct BuildingWorkspaceView: View {
                     InferenceTelemetryBar(store: store, showBasementToggle: true)
 
                     if store.simulateBasementOffline {
-                        HStack(spacing: 8) {
-                            Image(systemName: "bolt.shield.fill")
-                                .font(.system(size: 12, weight: .bold))
-                                .symbolEffect(.pulse)
+                        HStack(spacing: 10) {
+                            Image(systemName: "wifi.slash")
+                                .font(.system(size: 12, weight: .semibold))
                             Text("Basement Vault Active: Apple FM + local rules only. Cloud & Firestore queued.")
-                                .font(.system(size: 11.5, weight: .semibold))
+                                .font(.system(size: 12, weight: .medium))
                                 .fixedSize(horizontal: false, vertical: true)
                             Spacer(minLength: 4)
-                            Button("Online") {
-                                WWHaptics.heavy()
+                            Button("Go Online") {
+                                WWHaptics.selection()
                                 Task { await store.setSimulateBasementOffline(false) }
                             }
-                            .font(.system(size: 10.5, weight: .bold, design: .monospaced))
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 5)
-                            .background(WWTheme.amber, in: Capsule())
-                            .foregroundStyle(WWTheme.voltInk)
+                            .font(.system(size: 11.5, weight: .bold, design: .monospaced))
+                            .padding(.horizontal, 11)
+                            .padding(.vertical, 6)
+                            .background(WWTheme.brassFill, in: Capsule())
+                            .foregroundStyle(WWTheme.brassInk)
                         }
                         .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
-                        .background(WWTheme.amber.opacity(0.14), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .padding(.vertical, 9)
+                        .background(WWTheme.amber.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                         .overlay(
                             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .strokeBorder(WWTheme.amber.opacity(0.35), lineWidth: 1)
+                                .strokeBorder(WWTheme.amber.opacity(0.32), lineWidth: 0.9)
                         )
-                        .foregroundStyle(WWTheme.amber)
+                        .foregroundStyle(WWTheme.inkPrimary)
                         .padding(.horizontal, 16)
                         .padding(.bottom, 6)
-                        .transition(.move(edge: .top).combined(with: .opacity))
+                        .transition(.opacity)
                     }
 
                     Group {
                         switch selectedStep {
                         case 0:
                             Step1IntakeView(building: binding) {
-                                withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) {
-                                    selectedStep = 1
-                                }
+                                switchStep(to: 1)
                             }
                         case 1:
                             Step2WalkthroughView(store: store, building: binding) {
-                                withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) {
-                                    selectedStep = 2
-                                }
+                                switchStep(to: 2)
                             }
                         case 2:
                             Step3BillsAndDQCView(store: store, building: binding) {
-                                withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) {
-                                    selectedStep = 3
-                                }
+                                switchStep(to: 3)
                             }
                         default:
                             Step4ExportView(building: binding)
                         }
                     }
                     .id(selectedStep)
-                    .transition(.opacity.combined(with: .scale(scale: 0.99)))
+                    .transition(.opacity)
                 }
-            }
-            // Floating Thumb-Reach iOS 27 Liquid Glass Step Dock
-            .safeAreaInset(edge: .bottom) {
+                .safeAreaPadding(.bottom, 74)
+
+                // Floating iOS 27 Native Liquid Glass Step Dock
+                // Pinned behind software keyboard via .ignoresSafeArea(.keyboard, edges: .bottom)
                 floatingLiquidGlassDock(for: building)
                     .padding(.horizontal, 16)
-                    .padding(.bottom, 6)
+                    .padding(.bottom, 8)
+                    .ignoresSafeArea(.keyboard, edges: .bottom)
             }
-            .animation(.spring(response: 0.35, dampingFraction: 0.84), value: store.simulateBasementOffline)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: store.simulateBasementOffline)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     VStack(spacing: 1) {
                         Text(building.buildingName)
-                            .font(.system(size: 15, weight: .bold, design: .rounded))
+                            .font(.system(size: 16, weight: .medium, design: .serif))
                             .foregroundStyle(WWTheme.inkPrimary)
                             .lineLimit(1)
                         Text("LADBS \(building.normalizedBuildingID.isEmpty ? building.rawBuildingID : building.normalizedBuildingID)")
-                            .font(.system(size: 10, weight: .bold, design: .monospaced))
-                            .foregroundStyle(WWTheme.emerald)
+                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(WWTheme.copperInk)
                     }
                 }
             }
@@ -122,62 +117,64 @@ struct BuildingWorkspaceView: View {
         }
     }
 
-    private func floatingLiquidGlassDock(for building: EBEWEBuilding) -> some View {
-        let steps: [(index: Int, icon: String, title: String, completed: Bool)] = [
-            (0, "building.2.fill", "Intake", EBEWERulesEngine.normalizeBuildingID(building.rawBuildingID).isValid12Digit),
-            (1, "viewfinder", "Walk", !building.meterScans.isEmpty && !building.privacyReceipts.isEmpty),
-            (2, "doc.text.fill", "Bills", !building.billEntries.isEmpty),
-            (3, "checkmark.seal.fill", "Filing", building.checklist.ladbsRegistrationFeePaid && building.checklist.ladbsDataRequestTransmitted),
-        ]
-
-        return HStack(spacing: 4) {
-            ForEach(steps, id: \.index) { step in
-                let isSelected = selectedStep == step.index
-                Button {
-                    WWHaptics.light()
-                    withAnimation(.spring(response: 0.34, dampingFraction: 0.78)) {
-                        selectedStep = step.index
-                    }
-                } label: {
-                    HStack(spacing: 5) {
-                        ZStack(alignment: .topTrailing) {
-                            Image(systemName: step.icon)
-                                .font(.system(size: 12.5, weight: .bold))
-                                .foregroundStyle(isSelected ? WWTheme.voltInk : WWTheme.inkPrimary.opacity(0.8))
-
-                            if step.completed && !isSelected {
-                                Circle()
-                                    .fill(WWTheme.emerald)
-                                    .frame(width: 6, height: 6)
-                                    .offset(x: 4, y: -3)
-                            }
-                        }
-
-                        Text(step.title)
-                            .font(.system(size: 12, weight: .bold))
-                            .foregroundStyle(isSelected ? WWTheme.voltInk : WWTheme.inkSecondary)
-                            .lineLimit(1)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 11)
-                    .background {
-                        if isSelected {
-                            Capsule()
-                                .fill(WWTheme.volt)
-                                .matchedGeometryEffect(id: "liquidDockPill", in: dockNamespace)
-                                .shadow(color: WWTheme.volt.opacity(0.35), radius: 8, x: 0, y: 2)
-                        }
-                    }
-                }
-                .buttonStyle(.plain)
+    private func switchStep(to step: Int) {
+        if reduceMotion {
+            selectedStep = step
+        } else {
+            withAnimation(.spring(duration: 0.34, bounce: 0.14)) {
+                selectedStep = step
             }
         }
-        .padding(5)
-        .glassEffect(.regular.interactive(), in: Capsule())
-        .overlay(
-            Capsule()
-                .strokeBorder(WWTheme.specularTop.opacity(0.75), lineWidth: 1)
-        )
-        .shadow(color: Color.black.opacity(0.32), radius: 18, x: 0, y: 8)
+    }
+
+    private func floatingLiquidGlassDock(for building: EBEWEBuilding) -> some View {
+        let steps: [(index: Int, number: String, title: String, completed: Bool)] = [
+            (0, "01", "Intake", EBEWERulesEngine.normalizeBuildingID(building.rawBuildingID).isValid12Digit),
+            (1, "02", "Walk", !building.meterScans.isEmpty && !building.privacyReceipts.isEmpty),
+            (2, "03", "Bills", !building.billEntries.isEmpty),
+            (3, "04", "Export", building.checklist.ladbsRegistrationFeePaid && building.checklist.ladbsDataRequestTransmitted),
+        ]
+
+        return GlassEffectContainer(spacing: 4) {
+            HStack(spacing: 2) {
+                ForEach(steps, id: \.index) { step in
+                    let isSelected = selectedStep == step.index
+                    Button {
+                        WWHaptics.selection()
+                        switchStep(to: step.index)
+                    } label: {
+                        VStack(spacing: 1.5) {
+                            HStack(spacing: 3) {
+                                Text(step.number)
+                                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                                if step.completed && !isSelected {
+                                    Circle()
+                                        .fill(WWTheme.patina)
+                                        .frame(width: 5, height: 5)
+                                }
+                            }
+                            Text(step.title)
+                                .font(.system(size: 11, weight: .semibold))
+                                .lineLimit(1)
+                        }
+                        .foregroundStyle(isSelected ? WWTheme.copperInk : WWTheme.inkSecondary)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background {
+                            if isSelected {
+                                Capsule()
+                                    .fill(WWTheme.copperInk.opacity(0.16))
+                                    .matchedGeometryEffect(id: "liquidDockLens", in: dockNamespace)
+                            }
+                        }
+                        .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Step \(step.number), \(step.title)\(step.completed ? ", completed" : "")")
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
+                }
+            }
+            .padding(5)
+            .glassEffect(.regular.interactive(), in: Capsule())
+        }
     }
 }

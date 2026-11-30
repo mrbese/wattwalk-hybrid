@@ -1,33 +1,91 @@
 @import "tailwindcss";
 
+:root,
+html[data-mode="dark"] {
+  --bg: #111110;
+  --surface: #1B1A18;
+  --surface-2: #252320;
+  --header-bg: rgba(17, 17, 16, 0.84);
+  --ink: #F6F3EC;
+  --ink-2: #ACA79D;
+  --ink-3: #938F85;
+  --hairline: rgba(246, 243, 236, 0.10);
+  --hairline-strong: rgba(246, 243, 236, 0.22);
+  --specular-top: rgba(255, 248, 240, 0.09);
+  --card-shadow: 0 16px 36px -18px rgba(0, 0, 0, 0.72);
+  --copper-ink: #D99757;
+  --copper-soft: rgba(217, 151, 87, 0.13);
+  --patina: #7AC7B0;
+  --patina-soft: rgba(122, 199, 176, 0.13);
+  --silver: #BFC8D2;
+  --silver-soft: rgba(191, 200, 210, 0.13);
+  --enclave: #F6F3EC;
+  --enclave-soft: rgba(246, 243, 236, 0.08);
+  --brass: #E0AA4E;
+  --brass-soft: rgba(224, 170, 78, 0.14);
+  --brass-ink: #181205;
+  --crimson: #E56363;
+  --crimson-soft: rgba(229, 99, 99, 0.14);
+  --ambient-glow: radial-gradient(circle at 86% -4%, rgba(184, 115, 51, 0.14), transparent 44%);
+  color-scheme: dark;
+}
+
+html[data-mode="light"] {
+  --bg: #FAF8F4;
+  --surface: #FFFFFF;
+  --surface-2: #F1EDE5;
+  --header-bg: rgba(250, 248, 244, 0.86);
+  --ink: #181715;
+  --ink-2: #545049;
+  --ink-3: #767167;
+  --hairline: rgba(24, 23, 21, 0.09);
+  --hairline-strong: rgba(24, 23, 21, 0.20);
+  --specular-top: rgba(255, 255, 255, 0.95);
+  --card-shadow: 0 12px 28px -16px rgba(24, 23, 21, 0.10), 0 1px 2px rgba(24, 23, 21, 0.04);
+  --copper-ink: #96541D;
+  --copper-soft: rgba(150, 84, 29, 0.10);
+  --patina: #246B58;
+  --patina-soft: rgba(36, 107, 88, 0.10);
+  --silver: #49545E;
+  --silver-soft: rgba(73, 84, 94, 0.10);
+  --enclave: #181715;
+  --enclave-soft: rgba(24, 23, 21, 0.06);
+  --brass: #966212;
+  --brass-soft: rgba(212, 155, 56, 0.14);
+  --brass-ink: #181205;
+  --crimson: #B83232;
+  --crimson-soft: rgba(184, 50, 50, 0.10);
+  --ambient-glow: radial-gradient(circle at 86% -4%, rgba(184, 115, 51, 0.08), transparent 42%);
+  color-scheme: light;
+}
+
 @layer base {
   :root {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family: 'Geist', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif;
   }
 
-  h1,
-  h2,
-  h3,
-  .font-display {
-    font-family: 'Space Grotesk', 'Inter', sans-serif;
+  body {
+    background-color: var(--bg);
+    background-image: var(--ambient-glow);
+    background-attachment: fixed;
+    color: var(--ink);
+    transition: background-color 220ms ease, color 220ms ease;
+  }
+
+  ::selection {
+    background: rgba(184, 115, 51, 0.26);
+    color: var(--ink);
+  }
+
+  .font-serif-display {
+    font-family: 'Newsreader', 'New York', Georgia, serif;
+    font-optical-sizing: auto;
   }
 
   code,
   pre,
   .font-mono {
-    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-  }
-
-  body {
-    background-color: #06070a;
-    background-image:
-      radial-gradient(circle at 14% -5%, rgba(200, 255, 46, 0.085), transparent 44%),
-      radial-gradient(circle at 86% 2%, rgba(56, 189, 248, 0.085), transparent 42%),
-      radial-gradient(circle at 52% 28%, rgba(168, 85, 247, 0.055), transparent 48%),
-      radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px);
-    background-size: 100% 100%, 100% 100%, 100% 100%, 24px 24px;
-    background-attachment: fixed;
-    color: #f4f4f5;
+    font-family: 'Geist Mono', ui-monospace, 'SF Mono', Menlo, monospace;
   }
 }
 
@@ -36,24 +94,110 @@
 }
 
 .ww-card {
-  background: linear-gradient(180deg, rgba(20, 22, 29, 0.92) 0%, rgba(12, 14, 19, 0.94) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.085);
+  background: var(--surface);
+  border: 1px solid var(--hairline);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.10),
-    0 18px 42px -18px rgba(0, 0, 0, 0.72);
+    inset 0 1px 0 var(--specular-top),
+    var(--card-shadow);
+}
+
+.ww-subpanel {
+  background: var(--surface-2);
+  border: 1px solid var(--hairline);
 }
 
 .ww-perforated {
-  border-top: 1px dashed rgba(255, 255, 255, 0.13);
+  border-top: 1px dashed var(--hairline-strong);
+}
+
+/* Authentic Montana EMC2050 (#B87333) Metallic Flake Copper CTA (WCAG AA Judge-fixed cylindrical roll) */
+.montana-copper {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  white-space: nowrap;
+  color: #FFFFFF;
+  text-shadow: 0 1px 1.5px rgba(28, 12, 3, 0.55);
+  background: linear-gradient(
+    96deg,
+    #4B2A14 0%,
+    #7E4720 34%,
+    #9E5C2A 54%,
+    #B87333 68%,
+    #985420 100%
+  );
+  border: 1px solid rgba(251, 228, 195, 0.32);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 218, 0.34),
+    inset 0 -1px 0 rgba(36, 18, 6, 0.42),
+    0 10px 24px -10px rgba(75, 42, 20, 0.55);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), filter 180ms ease;
+}
+
+.montana-copper::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: url('/copper-grain-256.png');
+  background-size: 128px 128px;
+  background-repeat: repeat;
+  mix-blend-mode: overlay;
+  opacity: 0.88;
+  pointer-events: none;
+}
+
+.montana-copper::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: url('/copper-glint-256.png');
+  background-size: 128px 128px;
+  background-repeat: repeat;
+  mix-blend-mode: screen;
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.montana-copper:hover:not(:disabled) {
+  filter: brightness(1.04);
+  transform: translateY(-1px);
+}
+
+.montana-copper:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+/* Double-hairline 0B PII Sovereign Seal */
+.ww-sovereign-seal {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  padding: 5px 11px;
+  border-radius: 8px;
+  border: 1px solid var(--hairline-strong);
+  color: var(--enclave);
+}
+
+.ww-sovereign-seal::after {
+  content: '';
+  position: absolute;
+  inset: 2.5px;
+  border-radius: 5.5px;
+  border: 0.75px dashed var(--hairline-strong);
+  pointer-events: none;
 }
 
 @keyframes wwRadar {
   0% {
     transform: scale(1);
-    opacity: 0.75;
+    opacity: 0.65;
   }
   100% {
-    transform: scale(2.8);
+    transform: scale(2.4);
     opacity: 0;
   }
 }
@@ -64,13 +208,13 @@
   inset: 0;
   border-radius: 9999px;
   background: currentColor;
-  animation: wwRadar 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+  animation: wwRadar 1.9s cubic-bezier(0, 0, 0.2, 1) infinite;
 }
 
 @keyframes wwFadeUp {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
@@ -79,5 +223,16 @@
 }
 
 .ww-fade-up {
-  animation: wwFadeUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: wwFadeUp 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ww-radar::after,
+  .ww-fade-up {
+    animation: none;
+  }
+
+  .montana-copper {
+    transition: none;
+  }
 }

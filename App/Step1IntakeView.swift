@@ -7,6 +7,8 @@ struct Step1IntakeView: View {
 
     @State private var copiedNotice: String?
     @State private var showExemptions = false
+    @FocusState private var isNumericFocused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var idNorm: EBEWERulesEngine.BuildingIDNormalization {
         EBEWERulesEngine.normalizeBuildingID(building.rawBuildingID)
@@ -19,17 +21,16 @@ struct Step1IntakeView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
-                // Live Eligibility Verdict Banner
                 eligibilityHeroCard
 
                 // LADBS Building ID & NTC Parity Card
                 WWCard {
                     WWSectionHeader(
-                        eyebrow: "Notice to Comply",
+                        eyebrow: "01 · Notice to Comply",
                         title: "LADBS Building ID & Address",
                         systemImage: "number.square.fill",
                         policyTag: "LOCAL RULES",
-                        policyColor: WWTheme.emerald
+                        policyColor: WWTheme.patina
                     )
 
                     WWFieldContainer(label: "Raw Building ID", hint: "12 digits or T00021") {
@@ -42,78 +43,81 @@ struct Step1IntakeView: View {
                     HStack(spacing: 10) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("NORMALIZED 12-DIGIT ID")
-                                .font(.system(size: 9.5, weight: .bold, design: .monospaced))
-                                .tracking(0.6)
-                                .foregroundStyle(WWTheme.inkSecondary)
+                                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                .tracking(0.5)
+                                .foregroundStyle(WWTheme.inkTertiary)
 
                             Text(idNorm.normalizedID.isEmpty ? "Invalid Building ID" : idNorm.normalizedID)
                                 .font(.system(size: 18, weight: .bold, design: .monospaced))
-                                .foregroundStyle(idNorm.isValid12Digit ? WWTheme.emeraldDeep : WWTheme.crimson)
+                                .foregroundStyle(idNorm.isValid12Digit ? WWTheme.patina : WWTheme.crimson)
                         }
 
                         Spacer()
 
                         Image(systemName: idNorm.isValid12Digit ? "checkmark.seal.fill" : "xmark.octagon.fill")
                             .font(.system(size: 22))
-                            .foregroundStyle(idNorm.isValid12Digit ? WWTheme.emerald : WWTheme.crimson)
+                            .foregroundStyle(idNorm.isValid12Digit ? WWTheme.patina : WWTheme.crimson)
                     }
                     .padding(12)
                     .background(
-                        (idNorm.isValid12Digit ? WWTheme.emerald : WWTheme.crimson).opacity(0.08),
+                        (idNorm.isValid12Digit ? WWTheme.patina : WWTheme.crimson).opacity(0.09),
                         in: RoundedRectangle(cornerRadius: 12, style: .continuous)
                     )
                     .overlay(
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .strokeBorder((idNorm.isValid12Digit ? WWTheme.emerald : WWTheme.crimson).opacity(0.24), lineWidth: 1)
+                            .strokeBorder((idNorm.isValid12Digit ? WWTheme.patina : WWTheme.crimson).opacity(0.24), lineWidth: 0.9)
                     )
 
                     if idNorm.wasTemporaryID {
                         HStack(spacing: 6) {
                             Image(systemName: "arrow.triangle.branch")
-                                .font(.system(size: 11, weight: .bold))
-                                .foregroundStyle(WWTheme.emeraldDeep)
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(WWTheme.patina)
                             Text("Legacy T-prefixed ID normalized to 999... per LADBS NTC rule.")
                                 .font(.system(size: 12, weight: .medium))
-                                .foregroundStyle(WWTheme.emeraldDeep)
+                                .foregroundStyle(WWTheme.patina)
                         }
                     }
 
                     HStack(spacing: 10) {
                         WWFieldContainer(label: "Street Address") {
                             TextField("Street Address", text: $building.address)
-                                .font(.system(size: 14, weight: .medium))
+                                .font(.system(size: 15, weight: .medium))
                         }
+                        .layoutPriority(1)
 
                         WWFieldContainer(label: "5-Digit ZIP") {
                             TextField("90010", text: $building.postalCode)
-                                .font(.system(size: 14, weight: .semibold, design: .monospaced))
+                                .font(.system(size: 15, weight: .semibold, design: .monospaced))
                                 .keyboardType(.numberPad)
+                                .focused($isNumericFocused)
                         }
-                        .frame(width: 112)
+                        .frame(minWidth: 96, idealWidth: 116, maxWidth: 132)
                     }
                 }
 
                 // CBC vs ESPM Floor Area & Scope
                 WWCard {
                     WWSectionHeader(
-                        eyebrow: "Property Scope",
+                        eyebrow: "02 · Property Scope",
                         title: "CBC vs ESPM Area & Meters",
                         systemImage: "square.split.2x2.fill",
-                        policyColor: WWTheme.cobalt
+                        policyColor: WWTheme.silver
                     )
 
-                    // Side-by-side Floor Area Comparison
                     HStack(spacing: 10) {
-                        WWFieldContainer(label: "CBC Gross Sq Ft", hint: "Incl. parking") {
+                        WWFieldContainer(label: "CBC Gross (ft²)", hint: "Incl. parking") {
                             TextField("84500", value: $building.cbcGrossSqFt, format: .number)
-                                .font(.system(size: 16, weight: .bold, design: .monospaced))
+                                .font(.system(size: 16, weight: .semibold, design: .monospaced))
                                 .keyboardType(.numberPad)
+                                .focused($isNumericFocused)
                         }
 
-                        WWFieldContainer(label: "ESPM Gross Sq Ft", hint: "Excl. parking") {
+                        WWFieldContainer(label: "ESPM Gross (ft²)", hint: "Excl. parking") {
                             TextField("72000", value: $building.espmGrossSqFt, format: .number)
-                                .font(.system(size: 16, weight: .bold, design: .monospaced))
+                                .font(.system(size: 16, weight: .semibold, design: .monospaced))
                                 .keyboardType(.numberPad)
+                                .focused($isNumericFocused)
                         }
                     }
 
@@ -143,11 +147,11 @@ struct Step1IntakeView: View {
                         Stepper(value: $building.reportingYear, in: 2023...2027) {
                             HStack {
                                 Text("Reporting Year")
-                                    .font(.system(size: 13.5, weight: .medium))
+                                    .font(.system(size: 14, weight: .medium))
                                     .foregroundStyle(WWTheme.inkPrimary)
                                 Spacer()
                                 Text(String(building.reportingYear))
-                                    .font(.system(size: 14, weight: .bold, design: .monospaced))
+                                    .font(.system(size: 14, weight: .semibold, design: .monospaced))
                                     .foregroundStyle(WWTheme.inkPrimary)
                             }
                         }
@@ -158,11 +162,11 @@ struct Step1IntakeView: View {
                         Stepper(value: $building.residentialAccountCount, in: 0...500) {
                             HStack {
                                 Text("Residential Accounts")
-                                    .font(.system(size: 13.5, weight: .medium))
+                                    .font(.system(size: 14, weight: .medium))
                                     .foregroundStyle(WWTheme.inkPrimary)
                                 Spacer()
                                 Text("\(building.residentialAccountCount)")
-                                    .font(.system(size: 14, weight: .bold, design: .monospaced))
+                                    .font(.system(size: 14, weight: .semibold, design: .monospaced))
                                     .foregroundStyle(WWTheme.inkPrimary)
                             }
                         }
@@ -171,15 +175,15 @@ struct Step1IntakeView: View {
                         Divider().overlay(WWTheme.border)
 
                         Toggle("Has Physical Gas Meter", isOn: $building.hasPhysicalGasMeter)
-                            .font(.system(size: 13.5, weight: .medium))
-                            .tint(WWTheme.emerald)
+                            .font(.system(size: 14, weight: .medium))
+                            .tint(WWTheme.patina)
                             .padding(.vertical, 8)
 
                         Divider().overlay(WWTheme.border)
 
                         Toggle("Enrolled in LADWP Water Sync", isOn: $building.enrolledLADWPWholeBuildingWaterSync)
-                            .font(.system(size: 13.5, weight: .medium))
-                            .tint(WWTheme.emerald)
+                            .font(.system(size: 14, weight: .medium))
+                            .tint(WWTheme.patina)
                             .padding(.vertical, 8)
                     }
                 }
@@ -188,20 +192,25 @@ struct Step1IntakeView: View {
                 WWCard {
                     Button {
                         WWHaptics.light()
-                        withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
+                        if reduceMotion {
                             showExemptions.toggle()
+                        } else {
+                            withAnimation(.spring(duration: 0.3, bounce: 0.12)) {
+                                showExemptions.toggle()
+                            }
                         }
                     } label: {
                         HStack {
                             WWSectionHeader(
-                                eyebrow: "Special Pathways",
+                                eyebrow: "03 · Special Pathways",
                                 title: "Exemptions & Time Extensions",
                                 systemImage: "doc.badge.gearshape.fill",
                                 policyColor: WWTheme.amber
                             )
-                            Image(systemName: showExemptions ? "chevron.up" : "chevron.down")
-                                .font(.system(size: 13, weight: .bold))
+                            Image(systemName: "chevron.down")
+                                .font(.system(size: 13, weight: .semibold))
                                 .foregroundStyle(WWTheme.inkSecondary)
+                                .rotationEffect(.degrees(showExemptions ? 180 : 0))
                         }
                     }
                     .buttonStyle(.plain)
@@ -210,7 +219,7 @@ struct Step1IntakeView: View {
                         Divider().overlay(WWTheme.border)
 
                         Toggle("Owner believes <50% occupancy / 100% vacancy exempts building", isOn: $building.exemption.claimsLowOccupancyOnly)
-                            .font(.system(size: 13, weight: .medium))
+                            .font(.system(size: 13.5, weight: .medium))
                             .tint(WWTheme.crimson)
 
                         if let warning = eligibility.lowOccupancyWarning {
@@ -220,7 +229,7 @@ struct Step1IntakeView: View {
                                     .foregroundStyle(WWTheme.crimson)
                                     .padding(.top, 1)
                                 Text(warning)
-                                    .font(.system(size: 12, weight: .semibold))
+                                    .font(.system(size: 12.5, weight: .semibold))
                                     .foregroundStyle(WWTheme.crimson)
                             }
                             .padding(10)
@@ -238,10 +247,10 @@ struct Step1IntakeView: View {
 
                         VStack(alignment: .leading, spacing: 4) {
                             Text("BASIS: \(building.exemption.selectedPathway.codeBasis)")
-                                .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                                .font(.system(size: 11, weight: .semibold, design: .monospaced))
                                 .foregroundStyle(WWTheme.amber)
                             Text(building.exemption.selectedPathway.requiredProof)
-                                .font(.system(size: 12))
+                                .font(.system(size: 12.5))
                                 .foregroundStyle(WWTheme.inkSecondary)
                         }
                         .padding(10)
@@ -250,42 +259,37 @@ struct Step1IntakeView: View {
 
                         WWFieldContainer(label: "Supporting Notes") {
                             TextField("Add permit numbers or documentation notes", text: $building.exemption.supportingNotes, axis: .vertical)
-                                .font(.system(size: 13))
+                                .font(.system(size: 14))
                                 .lineLimit(2...4)
                         }
 
                         if let draft = eligibility.exemptionEmailBody {
                             VStack(alignment: .leading, spacing: 8) {
                                 Text("LADBS EMAIL DRAFT")
-                                    .font(.system(size: 10, weight: .bold, design: .monospaced))
-                                    .foregroundStyle(WWTheme.inkSecondary)
+                                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                    .foregroundStyle(WWTheme.inkTertiary)
 
                                 Text(draft)
-                                    .font(.system(size: 11, design: .monospaced))
+                                    .font(.system(size: 11.5, design: .monospaced))
                                     .foregroundStyle(WWTheme.inkPrimary)
                                     .padding(10)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .background(WWTheme.surfaceSubtle, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                                     .overlay(
                                         RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                            .strokeBorder(WWTheme.border, lineWidth: 1)
+                                            .strokeBorder(WWTheme.border, lineWidth: 0.9)
                                     )
 
                                 Button {
                                     UIPasteboard.general.string = draft
-                                    WWHaptics.success()
-                                    copiedNotice = "Copied ladbs.ebewe@lacity.org email draft."
+                                    showCopied("Copied ladbs.ebewe@lacity.org email draft.")
                                 } label: {
-                                    Label("Copy LADBS Email Draft", systemImage: "doc.on.doc.fill")
+                                    Label("Copy LADBS Email Draft", systemImage: "doc.on.doc")
                                 }
-                                .buttonStyle(WWActionButtonStyle(variant: .primary(WWTheme.brandNavy)))
+                                .buttonStyle(WWActionButtonStyle(variant: .outline))
                             }
                         }
                     }
-                }
-
-                if let copiedNotice {
-                    WWToastBanner(message: copiedNotice)
                 }
 
                 if let onContinue {
@@ -297,42 +301,74 @@ struct Step1IntakeView: View {
                             Text("Continue to Field Walk")
                             Spacer()
                             Image(systemName: "arrow.right")
+                                .font(.system(size: 14, weight: .semibold))
                         }
                     }
-                    .buttonStyle(WWActionButtonStyle(variant: .volt))
+                    .buttonStyle(WWActionButtonStyle(variant: .copper))
                     .padding(.top, 4)
                 }
             }
             .padding(16)
-            .padding(.bottom, 20)
+            .padding(.bottom, 16)
         }
+        .scrollDismissesKeyboard(.interactively)
         .scrollContentBackground(.hidden)
+        .overlay(alignment: .top) {
+            if let copiedNotice {
+                WWToastBanner(message: copiedNotice, systemImage: "doc.on.clipboard.fill", tint: WWTheme.patina)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 8)
+                    .transition(.opacity)
+            }
+        }
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") { isNumericFocused = false }
+                    .fontWeight(.semibold)
+            }
+        }
+    }
+
+    private func showCopied(_ message: String) {
+        WWHaptics.success()
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.22)) {
+            copiedNotice = message
+        }
+        Task {
+            try? await Task.sleep(for: .seconds(3))
+            if copiedNotice == message {
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.22)) {
+                    copiedNotice = nil
+                }
+            }
+        }
     }
 
     private var eligibilityHeroCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        WWCard(accentBorder: (eligibility.isCovered ? WWTheme.patina : WWTheme.border).opacity(0.45)) {
             HStack(alignment: .top, spacing: 10) {
                 ZStack {
                     Circle()
-                        .fill((eligibility.isCovered ? WWTheme.emerald : WWTheme.inkSecondary).opacity(0.16))
+                        .fill((eligibility.isCovered ? WWTheme.patina : WWTheme.inkSecondary).opacity(0.14))
                         .frame(width: 38, height: 38)
                     Image(systemName: eligibility.isCovered ? "checkmark.shield.fill" : "info.circle.fill")
-                        .font(.system(size: 18, weight: .bold))
-                        .foregroundStyle(eligibility.isCovered ? WWTheme.emeraldDeep : WWTheme.inkSecondary)
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(eligibility.isCovered ? WWTheme.patina : WWTheme.inkSecondary)
                 }
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text("ON-DEVICE ELIGIBILITY VERDICT")
-                        .font(.system(size: 9.5, weight: .bold, design: .monospaced))
-                        .tracking(0.8)
-                        .foregroundStyle(WWTheme.inkSecondary)
+                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                        .tracking(0.6)
+                        .foregroundStyle(WWTheme.copperInk)
 
                     Text(
                         eligibility.isCovered
-                            ? "Covered under LA EBEWE (>= \(eligibility.thresholdSqFt.formatted()) sq ft CBC)"
-                            : "Below \(eligibility.thresholdSqFt.formatted()) sq ft CBC threshold"
+                            ? "Covered under LA EBEWE (>= \(eligibility.thresholdSqFt.formatted()) ft² CBC)"
+                            : "Below \(eligibility.thresholdSqFt.formatted()) ft² CBC threshold"
                     )
-                    .font(.system(size: 15, weight: .bold))
+                    .font(.system(size: 16, weight: .medium, design: .serif))
                     .foregroundStyle(WWTheme.inkPrimary)
                 }
                 Spacer(minLength: 0)
@@ -341,16 +377,16 @@ struct Step1IntakeView: View {
             if eligibility.satisfiesAB802 {
                 HStack(spacing: 6) {
                     Image(systemName: "checkmark.seal.fill")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(WWTheme.cobalt)
-                    Text("2026 CEC Rule: Filing LA EBEWE automatically satisfies California AB 802 (>= 50k sq ft).")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(WWTheme.cobalt)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(WWTheme.silver)
+                    Text("2026 CEC Rule: Filing LA EBEWE automatically satisfies California AB 802 (>= 50k ft²).")
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(WWTheme.inkSecondary)
                 }
                 .padding(.horizontal, 10)
-                .padding(.vertical, 7)
+                .padding(.vertical, 8)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(WWTheme.cobalt.opacity(0.09), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .background(WWTheme.surfaceSubtle, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
 
             if let parkingNote = eligibility.standaloneParkingNote {
@@ -359,27 +395,21 @@ struct Step1IntakeView: View {
                         .font(.system(size: 11))
                         .foregroundStyle(WWTheme.amber)
                     Text(parkingNote)
-                        .font(.system(size: 12, weight: .medium))
+                        .font(.system(size: 12.5, weight: .medium))
                         .foregroundStyle(WWTheme.amber)
                 }
             }
         }
-        .padding(16)
-        .background(WWTheme.surface, in: RoundedRectangle(cornerRadius: WWTheme.cardRadius, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: WWTheme.cardRadius, style: .continuous)
-                .strokeBorder((eligibility.isCovered ? WWTheme.emerald : WWTheme.border).opacity(0.35), lineWidth: 1.2)
-        )
     }
 
     private func labeledPickerRow<P: View>(_ title: String, @ViewBuilder picker: () -> P) -> some View {
         HStack {
             Text(title)
-                .font(.system(size: 13.5, weight: .medium))
+                .font(.system(size: 14, weight: .medium))
                 .foregroundStyle(WWTheme.inkPrimary)
             Spacer()
             picker()
-                .tint(WWTheme.cobalt)
+                .tint(WWTheme.copperInk)
         }
         .padding(.vertical, 6)
     }

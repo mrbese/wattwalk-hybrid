@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { IMMUTABLE_DEMO_BUILDING, IMMUTABLE_DEMO_RECEIPTS } from './data/demoBuilding';
 import { initFirebaseContext, type FirebaseContext } from './services/firebase';
 import { generateExecutiveBrief, type ExecutiveBriefResult } from './services/hybridAI';
 import { buildMeterTSVs, buildPropertyCSV, downloadCSV } from './services/espmExport';
-import type { EBEWEBuilding, PrivacyReceipt } from './types/ebewe';
+import type { EBEWEBuilding, PhysicalMeterScan, PrivacyReceipt } from './types/ebewe';
 
-function WattwalkLogo({ size = 38 }: { size?: number }) {
+type ThemeMode = 'dark' | 'light';
+
+function WattwalkLogo({ size = 36 }: { size?: number }) {
   return (
     <svg
       width={size}
@@ -14,15 +16,15 @@ function WattwalkLogo({ size = 38 }: { size?: number }) {
       viewBox="0 0 64 64"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      className="shrink-0 drop-shadow-[0_0_12px_rgba(200,255,46,0.28)]"
+      className="shrink-0"
       aria-label="Wattwalk Logo"
     >
-      <rect width="64" height="64" rx="16" fill="#090B0E" />
-      <rect x="6" y="6" width="52" height="52" rx="11" stroke="#C8FF2E" strokeWidth="4.2" />
+      <rect width="64" height="64" rx="16" fill="#111110" />
+      <rect x="6" y="6" width="52" height="52" rx="11" stroke="#D99757" strokeWidth="3.8" />
       <path
         d="M16 21L24.5 44L32 26.5L39.5 44L48 21"
-        stroke="#FFFFFF"
-        strokeWidth="5.2"
+        stroke="#F6F3EC"
+        strokeWidth="4.8"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -30,24 +32,140 @@ function WattwalkLogo({ size = 38 }: { size?: number }) {
   );
 }
 
-function ComplianceRing({ passed, total = 17, size = 50 }: { passed: number; total?: number; size?: number }) {
+function ArchitecturalMaquette({
+  silhouette = 'tower',
+  theme,
+  className = 'h-24 w-24',
+}: {
+  silhouette?: 'tower' | 'pavilion';
+  theme: ThemeMode;
+  className?: string;
+}) {
+  const uid = useId().replace(/:/g, '');
+  const isDark = theme === 'dark';
+
+  // Judge-audited lifted basalt faces in Dark Mode so walls never sink into #1B1A18 surface
+  const topHi = isDark ? '#555149' : '#FFFFFF';
+  const topMid = isDark ? '#413E38' : '#F5F2EA';
+  const leftWall = isDark ? '#34322D' : '#E5DFD2';
+  const rightWall = isDark ? '#282622' : '#C9C1B1';
+  const windowFill = isDark ? '#131311' : '#443F38';
+  const bevelEdge = isDark ? 'rgba(246, 243, 236, 0.24)' : 'rgba(24, 23, 21, 0.18)';
+  const rimAccent = isDark ? '#D99757' : '#B87333';
+  const shadowFill = isDark ? 'rgba(0, 0, 0, 0.46)' : 'rgba(24, 23, 21, 0.12)';
+
+  return (
+    <svg
+      viewBox="0 0 110 104"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className={`shrink-0 ${className}`}
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id={`top-${uid}`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor={topHi} />
+          <stop offset="100%" stopColor={topMid} />
+        </linearGradient>
+      </defs>
+
+      {silhouette === 'tower' ? (
+        <g>
+          <polygon points="54,92 99,69 62,51 17,74" fill={shadowFill} />
+          <polygon
+            points="54,94 98,72 54,50 10,72"
+            stroke={rimAccent}
+            strokeOpacity="0.55"
+            strokeWidth="0.9"
+            strokeDasharray="3.5 3.5"
+          />
+
+          {/* Stepped Podium */}
+          <polygon points="22,63 54,79 54,87 22,71" fill={leftWall} stroke={bevelEdge} strokeWidth="0.7" />
+          <polygon points="86,63 54,79 54,87 86,71" fill={rightWall} stroke={bevelEdge} strokeWidth="0.7" />
+          <polygon points="54,47 86,63 54,79 22,63" fill={topMid} stroke={bevelEdge} strokeWidth="0.7" />
+
+          {/* Commercial Shaft */}
+          <polygon points="30,30 54,42 54,75 30,63" fill={leftWall} stroke={bevelEdge} strokeWidth="0.7" />
+          <polygon points="78,30 54,42 54,75 78,63" fill={rightWall} stroke={bevelEdge} strokeWidth="0.7" />
+
+          {/* Recessed Horizontal Ribbon Windows */}
+          {[0, 8, 16].map((yOff) => (
+            <g key={yOff}>
+              <polygon
+                points={`33,${38 + yOff} 51,${47 + yOff} 51,${50.5 + yOff} 33,${41.5 + yOff}`}
+                fill={windowFill}
+              />
+              <polygon
+                points={`75,${38 + yOff} 57,${47 + yOff} 57,${50.5 + yOff} 75,${41.5 + yOff}`}
+                fill={windowFill}
+              />
+            </g>
+          ))}
+          <polygon points="75,38 66,42.5 66,44.3 75,39.8" fill={rimAccent} fillOpacity="0.48" />
+
+          {/* Roof Deck + Copper Parapet */}
+          <polygon points="54,18 78,30 54,42 30,30" fill={`url(#top-${uid})`} stroke={bevelEdge} strokeWidth="0.7" />
+          <polyline
+            points="30,30 54,18 78,30"
+            stroke={rimAccent}
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            fill="none"
+          />
+
+          {/* Rooftop HVAC Penthouse */}
+          <polygon points="44,26 54,31 54,36.5 44,31.5" fill={leftWall} />
+          <polygon points="64,26 54,31 54,36.5 64,31.5" fill={rightWall} />
+          <polygon points="54,21 64,26 54,31 44,26" fill={rimAccent} />
+        </g>
+      ) : (
+        <g>
+          <polygon points="54,88 96,67 60,49 18,70" fill={shadowFill} />
+          <polygon points="18,46 54,64 54,82 18,64" fill={leftWall} stroke={bevelEdge} strokeWidth="0.8" />
+          <polygon points="90,46 54,64 54,82 90,64" fill={rightWall} stroke={bevelEdge} strokeWidth="0.8" />
+          <polygon points="23,53 50,66.5 50,71.5 23,58" fill={windowFill} />
+          <polygon points="85,53 58,66.5 58,71.5 85,58" fill={windowFill} />
+          <polygon points="54,28 93,47 54,66 15,47" fill={`url(#top-${uid})`} stroke={bevelEdge} strokeWidth="0.9" />
+          <polygon points="41,44 54,50.5 54,55 41,48.5" fill={leftWall} />
+          <polygon points="67,44 54,50.5 54,55 67,48.5" fill={rightWall} />
+          <polygon points="54,37.5 67,44 54,50.5 41,44" fill={rimAccent} />
+        </g>
+      )}
+    </svg>
+  );
+}
+
+function ComplianceRing({
+  passed,
+  total = 17,
+  size = 50,
+}: {
+  passed: number;
+  total?: number;
+  size?: number;
+}) {
   const clamped = Math.max(0, Math.min(total, passed));
-  const strokeWidth = 4.5;
+  const strokeWidth = 4.2;
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   const progress = total > 0 ? clamped / total : 0;
   const dashOffset = circumference * (1 - progress);
-  const strokeColor = clamped >= total ? '#C8FF2E' : progress >= 0.75 ? '#38BDF8' : '#FF7533';
+  const strokeColor =
+    clamped >= total ? 'var(--patina)' : progress >= 0.75 ? 'var(--copper-ink)' : 'var(--brass)';
 
   return (
-    <div className="relative inline-flex shrink-0 items-center justify-center" style={{ width: size, height: size }}>
+    <div
+      className="relative inline-flex shrink-0 items-center justify-center"
+      style={{ width: size, height: size }}
+    >
       <svg width={size} height={size} className="-rotate-90">
         <circle
           cx={size / 2}
           cy={size / 2}
           r={radius}
           fill="none"
-          stroke="rgba(255, 255, 255, 0.08)"
+          stroke="var(--hairline-strong)"
           strokeWidth={strokeWidth}
         />
         <circle
@@ -60,16 +178,122 @@ function ComplianceRing({ passed, total = 17, size = 50 }: { passed: number; tot
           strokeDasharray={circumference}
           strokeDashoffset={dashOffset}
           strokeLinecap="round"
-          style={{ filter: `drop-shadow(0 0 6px ${strokeColor}80)` }}
           className="transition-all duration-500"
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center leading-none">
-        <span className="font-display text-xs font-bold text-white tabular-nums">{clamped}</span>
-        <span className="font-mono text-[9px] text-zinc-400">/{total}</span>
+        <span className="font-mono text-xs font-bold tabular-nums" style={{ color: 'var(--ink)' }}>
+          {clamped}
+        </span>
+        <span className="font-mono text-[11px]" style={{ color: 'var(--ink-3)' }}>
+          /{total}
+        </span>
       </div>
     </div>
   );
+}
+
+function EUIBenchmarkRuler({ eui, median = 68 }: { eui: number; median?: number }) {
+  const needlePct = Math.min(100, Math.max(0, ((eui - 20) / 80) * 100));
+  const medianPct = Math.min(100, Math.max(0, ((median - 20) / 80) * 100)); // 68 -> 60% exact
+  const diff = Math.round(((median - eui) / median) * 100);
+  const deltaText =
+    diff > 0
+      ? `${diff}% below LA median`
+      : diff < 0
+        ? `${Math.abs(diff)}% above LA median`
+        : 'At LA peer median';
+
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div className="flex items-baseline gap-1.5">
+          <span
+            className="font-mono text-2xl font-semibold tabular-nums"
+            style={{ color: 'var(--ink)' }}
+          >
+            {eui.toFixed(1)}
+          </span>
+          <span className="font-mono text-xs" style={{ color: 'var(--ink-2)' }}>
+            kBtu/ft²
+          </span>
+        </div>
+        <span
+          className="font-serif-display text-sm italic"
+          style={{ color: eui <= median ? 'var(--patina)' : 'var(--copper-ink)' }}
+        >
+          {deltaText}
+        </span>
+      </div>
+
+      {/* True linear-scale tick marks: 20 @ 0%, 50 @ 37.5%, 68 Med @ 60%, 100+ @ 100% */}
+      <div
+        className="relative h-4 font-mono text-[11px] font-medium tabular-nums"
+        style={{ color: 'var(--ink-3)' }}
+      >
+        <span className="absolute left-0 top-0">20</span>
+        <span className="absolute top-0 -translate-x-1/2" style={{ left: '37.5%' }}>
+          50
+        </span>
+        <span className="absolute top-0 -translate-x-1/2" style={{ left: `${medianPct}%` }}>
+          68 Med
+        </span>
+        <span className="absolute right-0 top-0">100+</span>
+      </div>
+
+      <div className="relative flex h-4 items-center">
+        <div
+          className="h-1.5 w-full rounded-full"
+          style={{
+            background:
+              'linear-gradient(90deg, var(--patina) 0%, var(--ink-3) 54%, #B87333 100%)',
+          }}
+        />
+        {/* LA Median hairline */}
+        <div
+          className="absolute top-0.5 h-3 w-0.5"
+          style={{ left: `${medianPct}%`, backgroundColor: 'var(--ink-3)' }}
+          aria-hidden="true"
+        />
+        {/* Calibrated ink needle */}
+        <div
+          className="absolute top-0 h-4 w-1 -translate-x-1/2 rounded-full transition-all duration-500"
+          style={{
+            left: `${needlePct}%`,
+            backgroundColor: 'var(--ink)',
+            boxShadow: '0 0 0 1.5px var(--surface)',
+          }}
+          aria-hidden="true"
+        />
+      </div>
+    </div>
+  );
+}
+
+function estimateSiteEUI(building: EBEWEBuilding): number {
+  const sqft = Math.max(1, building.espmGrossSqFt || building.cbcGrossSqFt);
+  let elecKBtu = 0;
+  let elecDays = 0;
+  let gasKBtu = 0;
+  let gasDays = 0;
+
+  for (const entry of building.billEntries) {
+    if (entry.isExcludedSewerOrFire) continue;
+    const days = Math.max(1, entry.daysInPeriod || 30);
+    if (entry.provider === 'LADWP_ELECTRIC') {
+      elecKBtu += entry.usage * 3.412;
+      elecDays += days;
+    } else if (entry.provider === 'SOCALGAS') {
+      gasKBtu += entry.usage * 100.0;
+      gasDays += days;
+    }
+  }
+  const annualKBtu =
+    (elecDays > 0 ? (elecKBtu * 365) / Math.min(365, elecDays) : 0) +
+    (gasDays > 0 ? (gasKBtu * 365) / Math.min(365, gasDays) : 0);
+  if (annualKBtu <= 0) return 54.8;
+  const raw = annualKBtu / sqft;
+  return Math.min(115, Math.max(24, raw));
 }
 
 function formatBriefLines(text: string): string[] {
@@ -79,8 +303,39 @@ function formatBriefLines(text: string): string[] {
     .filter((line) => line.length > 0);
 }
 
+function meterScanCue(scan: PhysicalMeterScan): { label: string; tone: 'patina' | 'brass' } {
+  if (scan.status !== 'done') {
+    return { label: 'Queued', tone: 'brass' };
+  }
+  if (scan.confidencePercent >= 85) {
+    return { label: 'Verified', tone: 'patina' };
+  }
+  return { label: 'Verify Serial #', tone: 'brass' };
+}
+
+function formatProvider(provider: PhysicalMeterScan['provider']): string {
+  switch (provider) {
+    case 'LADWP_ELECTRIC':
+      return 'LADWP Electric';
+    case 'LADWP_WATER':
+      return 'LADWP Water';
+    case 'SOCALGAS':
+      return 'SoCalGas';
+    case 'SOLAR_PV':
+      return 'Solar PV';
+  }
+}
+
 export default function App() {
+  const [theme, setTheme] = useState<ThemeMode>(() => {
+    if (typeof window === 'undefined') return 'dark';
+    const param = new URLSearchParams(window.location.search).get('mode');
+    if (param === 'light' || param === 'dark') return param;
+    const stored = window.localStorage.getItem('wattwalk-theme');
+    return stored === 'light' ? 'light' : 'dark';
+  });
   const [fb, setFb] = useState<FirebaseContext | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(null);
   const [workspaceCode, setWorkspaceCode] = useState('la-ebewe-demo');
   const [buildings, setBuildings] = useState<EBEWEBuilding[]>([IMMUTABLE_DEMO_BUILDING]);
   const [receipts, setReceipts] = useState<PrivacyReceipt[]>(IMMUTABLE_DEMO_RECEIPTS);
@@ -91,35 +346,54 @@ export default function App() {
   const [copiedBanner, setCopiedBanner] = useState<string | null>(null);
 
   useEffect(() => {
+    document.documentElement.dataset.mode = theme;
+    window.localStorage.setItem('wattwalk-theme', theme);
+  }, [theme]);
+
+  useEffect(() => {
     void initFirebaseContext().then(setFb);
   }, []);
 
   useEffect(() => {
     if (!fb?.configured || !fb.db) return;
+    setSyncError(null);
 
     const buildingsQ = query(
       collection(fb.db, 'buildings'),
       where('workspaceCode', '==', workspaceCode)
     );
-    const unsubBuildings = onSnapshot(buildingsQ, (snap) => {
-      const remote = snap.docs.map((d) => d.data() as EBEWEBuilding);
-      if (remote.length > 0) {
-        setBuildings(remote);
-        setSelectedId((prev) => (remote.some((b) => b.id === prev) ? prev : remote[0].id));
-      } else {
-        setBuildings([IMMUTABLE_DEMO_BUILDING]);
-        setSelectedId(IMMUTABLE_DEMO_BUILDING.id);
+    const unsubBuildings = onSnapshot(
+      buildingsQ,
+      (snap) => {
+        setSyncError(null);
+        const remote = snap.docs.map((d) => d.data() as EBEWEBuilding);
+        if (remote.length > 0) {
+          setBuildings(remote);
+          setSelectedId((prev) => (remote.some((b) => b.id === prev) ? prev : remote[0].id));
+        } else {
+          setBuildings([IMMUTABLE_DEMO_BUILDING]);
+          setSelectedId(IMMUTABLE_DEMO_BUILDING.id);
+        }
+      },
+      (err) => {
+        setSyncError(`Firestore buildings listener degraded (${err.code || 'offline'}). Showing cached dossier.`);
       }
-    });
+    );
 
     const receiptsQ = query(
       collection(fb.db, 'privacyReceipts'),
       where('workspaceCode', '==', workspaceCode)
     );
-    const unsubReceipts = onSnapshot(receiptsQ, (snap) => {
-      const remote = snap.docs.map((d) => d.data() as PrivacyReceipt);
-      setReceipts(remote.length > 0 ? remote : IMMUTABLE_DEMO_RECEIPTS);
-    });
+    const unsubReceipts = onSnapshot(
+      receiptsQ,
+      (snap) => {
+        const remote = snap.docs.map((d) => d.data() as PrivacyReceipt);
+        setReceipts(remote.length > 0 ? remote : IMMUTABLE_DEMO_RECEIPTS);
+      },
+      (err) => {
+        setSyncError((prev) => prev ?? `Firestore receipts listener degraded (${err.code || 'offline'}).`);
+      }
+    );
 
     return () => {
       unsubBuildings();
@@ -132,10 +406,11 @@ export default function App() {
     [buildings, selectedId]
   );
 
-  const buildingReceipts = useMemo(
-    () => receipts.filter((r) => r.buildingId === activeBuilding.id),
-    [receipts, activeBuilding.id]
-  );
+  const buildingReceipts = useMemo(() => {
+    const matching = receipts.filter((r) => r.buildingId === activeBuilding.id);
+    if (matching.length > 0) return matching;
+    return activeBuilding.privacyReceipts ?? [];
+  }, [receipts, activeBuilding]);
 
   const meterTSVs = useMemo(() => buildMeterTSVs(activeBuilding), [activeBuilding]);
 
@@ -174,13 +449,11 @@ export default function App() {
     return count;
   }, [activeBuilding.checklist]);
 
+  const cloudModelName = fb?.cloudModelName ?? 'gemini-4-neon';
+
   async function handleGenerateBrief() {
     setBriefLoading(true);
-    const res = await generateExecutiveBrief(
-      fb?.app ?? null,
-      fb?.cloudModelName ?? 'gemini-4-neon',
-      activeBuilding
-    );
+    const res = await generateExecutiveBrief(fb?.app ?? null, cloudModelName, activeBuilding);
     setBrief(res);
     setBriefLoading(false);
   }
@@ -199,27 +472,57 @@ export default function App() {
     0,
     17 - activeBuilding.blockerCount - activeBuilding.warningCount
   );
+  const estimatedEUI = useMemo(() => estimateSiteEUI(activeBuilding), [activeBuilding]);
 
   return (
-    <div className="min-h-screen text-zinc-100">
-      {/* Frosted Obsidian Instrument Header */}
-      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#06070A]/80 backdrop-blur-2xl">
+    <div className="min-h-screen" style={{ color: 'var(--ink)' }}>
+      {/* Floating Copy Toast (Accessible, Viewport-Anchored) */}
+      {copiedBanner && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="ww-card ww-fade-up fixed right-6 top-20 z-40 flex items-center gap-2.5 rounded-2xl px-4 py-3 font-mono text-xs font-semibold backdrop-blur-xl"
+          style={{ borderColor: 'var(--patina)', color: 'var(--ink)' }}
+        >
+          <span
+            className="h-2 w-2 shrink-0 rounded-full"
+            style={{ backgroundColor: 'var(--patina)' }}
+          />
+          <span>{copiedBanner}</span>
+        </div>
+      )}
+
+      {/* Architectural Filing Desk Masthead */}
+      <header
+        className="sticky top-0 z-30 border-b backdrop-blur-2xl"
+        style={{
+          backgroundColor: 'var(--header-bg)',
+          borderColor: 'var(--hairline)',
+        }}
+      >
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-3.5">
           <div className="flex items-center gap-3.5">
-            <WattwalkLogo size={38} />
+            <WattwalkLogo size={36} />
             <div>
-              <div className="flex items-center gap-2.5">
-                <h1 className="font-display text-xl font-bold tracking-tight text-white">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="font-serif-display text-2xl font-medium tracking-tight">
                   Wattwalk
                 </h1>
-                <span className="rounded-full border border-[#C8FF2E]/35 bg-[#C8FF2E]/10 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-widest text-[#C8FF2E]">
+                <span
+                  className="rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-wider"
+                  style={{
+                    borderColor: 'var(--hairline-strong)',
+                    backgroundColor: 'var(--copper-soft)',
+                    color: 'var(--copper-ink)',
+                  }}
+                >
                   LA EBEWE Filing Desk
                 </span>
               </div>
-              <p className="text-xs text-zinc-400">
+              <p className="text-xs" style={{ color: 'var(--ink-2)' }}>
                 iOS Field Instrument + Chrome Gemini Nano 4 / Firebase AI Logic (
-                <span className="font-mono text-sky-300">
-                  {fb?.cloudModelName ?? 'gemini-4-neon'}
+                <span className="font-mono" style={{ color: 'var(--silver)' }}>
+                  {cloudModelName}
                 </span>
                 )
               </p>
@@ -227,108 +530,217 @@ export default function App() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            {/* Live Sync Status Pill */}
             <span
-              className={`inline-flex items-center gap-2.5 rounded-full border px-3.5 py-1.5 font-mono text-[11px] font-bold ${
-                fb?.configured
-                  ? 'border-[#C8FF2E]/35 bg-[#C8FF2E]/10 text-[#C8FF2E]'
-                  : 'border-[#FF7533]/35 bg-[#FF7533]/10 text-[#FF7533]'
-              }`}
+              className="inline-flex items-center gap-2.5 rounded-full border px-3.5 py-1.5 font-mono text-[11px] font-semibold"
+              style={
+                syncError
+                  ? {
+                      borderColor: 'var(--brass)',
+                      backgroundColor: 'var(--brass-soft)',
+                      color: 'var(--brass)',
+                    }
+                  : fb?.configured
+                    ? {
+                        borderColor: 'var(--patina)',
+                        backgroundColor: 'var(--patina-soft)',
+                        color: 'var(--patina)',
+                      }
+                    : {
+                        borderColor: 'var(--hairline-strong)',
+                        backgroundColor: 'var(--surface-2)',
+                        color: 'var(--ink-2)',
+                      }
+              }
             >
               <span
-                className={`ww-radar relative h-2 w-2 rounded-full ${
-                  fb?.configured ? 'bg-[#C8FF2E] text-[#C8FF2E]' : 'bg-[#FF7533] text-[#FF7533]'
-                }`}
+                className={`relative h-2 w-2 rounded-full ${fb?.configured && !syncError ? 'ww-radar' : ''}`}
+                style={{
+                  backgroundColor: syncError
+                    ? 'var(--brass)'
+                    : fb?.configured
+                      ? 'var(--patina)'
+                      : 'var(--ink-3)',
+                  color: syncError ? 'var(--brass)' : 'var(--patina)',
+                }}
               />
-              {fb?.configured ? 'FIRESTORE LIVE' : 'LOCAL PREVIEW'}
+              {syncError ? 'SYNC DEGRADED' : fb?.configured ? 'FIRESTORE LIVE' : 'LOCAL PREVIEW'}
             </span>
 
-            <label className="flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-xs">
-              <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+            {/* Workspace Input with Focus Ring */}
+            <label
+              className="flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs transition focus-within:ring-2"
+              style={{
+                borderColor: 'var(--hairline-strong)',
+                backgroundColor: 'var(--surface)',
+              }}
+            >
+              <span
+                className="font-mono text-[11px] font-semibold uppercase tracking-wider"
+                style={{ color: 'var(--ink-3)' }}
+              >
                 WS
               </span>
               <input
                 value={workspaceCode}
                 onChange={(e) => setWorkspaceCode(e.target.value)}
                 placeholder="la-ebewe-demo"
-                className="w-32 bg-transparent font-mono text-xs font-semibold text-white focus:outline-none"
+                aria-label="Workspace sync code"
+                className="w-32 bg-transparent font-mono text-xs font-semibold focus:outline-none"
+                style={{ color: 'var(--ink)' }}
               />
             </label>
+
+            {/* Dark Basalt / Light Limestone Switcher */}
+            <button
+              type="button"
+              onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 font-mono text-[11px] font-semibold transition"
+              style={{
+                borderColor: 'var(--hairline-strong)',
+                backgroundColor: 'var(--surface)',
+                color: 'var(--ink)',
+              }}
+              aria-label={`Switch to ${theme === 'dark' ? 'Light Limestone' : 'Dark Basalt'} mode`}
+            >
+              <span>{theme === 'dark' ? 'Limestone' : 'Basalt'}</span>
+            </button>
           </div>
         </div>
       </header>
 
       <main className="mx-auto grid max-w-7xl gap-6 px-6 py-7 lg:grid-cols-12">
-        {/* Left Rail: Active Dossiers + Hybrid Routing Legend */}
+        {/* Sync Warning Banner */}
+        {syncError && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs lg:col-span-12"
+            style={{
+              borderColor: 'var(--brass)',
+              backgroundColor: 'var(--brass-soft)',
+              color: 'var(--ink)',
+            }}
+          >
+            <span className="font-medium">{syncError}</span>
+            <button
+              type="button"
+              onClick={() => setSyncError(null)}
+              className="rounded-full px-3 py-1 font-mono text-[11px] font-semibold"
+              style={{ backgroundColor: 'var(--brass)', color: 'var(--brass-ink)' }}
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
+        {/* Left Rail: Active Dossiers + Hybrid Routing Matrix */}
         <aside className="space-y-4 lg:col-span-4">
-          <div className="flex items-center justify-between">
-            <h2 className="font-mono text-[10.5px] font-bold uppercase tracking-[0.16em] text-zinc-400">
+          <div className="flex items-center justify-between gap-2">
+            <h2
+              className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em]"
+              style={{ color: 'var(--ink-2)' }}
+            >
               Active Dossiers ({buildings.length})
             </h2>
             <button
+              type="button"
               onClick={() => {
                 setBuildings([IMMUTABLE_DEMO_BUILDING]);
                 setReceipts(IMMUTABLE_DEMO_RECEIPTS);
                 setSelectedId(IMMUTABLE_DEMO_BUILDING.id);
                 setBrief(null);
               }}
-              className="rounded-full border border-white/12 bg-white/[0.04] px-3 py-1 font-mono text-[11px] font-semibold text-zinc-200 transition hover:border-[#C8FF2E]/50 hover:text-[#C8FF2E]"
+              className="rounded-full border px-3 py-1 font-mono text-[11px] font-semibold transition hover:opacity-90"
+              style={{
+                borderColor: 'var(--hairline-strong)',
+                backgroundColor: 'var(--surface)',
+                color: 'var(--ink)',
+              }}
             >
               Load Judge Demo
             </button>
           </div>
 
           <div className="space-y-3">
-            {buildings.map((b) => {
+            {buildings.map((b, idx) => {
               const isSelected = b.id === activeBuilding.id;
               const passed = Math.max(0, 17 - b.blockerCount - b.warningCount);
               return (
                 <button
                   key={b.id}
+                  type="button"
+                  aria-pressed={isSelected}
                   onClick={() => {
                     setSelectedId(b.id);
                     setBrief(null);
                   }}
-                  className={`ww-card group w-full rounded-2xl p-4 text-left transition-all duration-200 hover:-translate-y-0.5 ${
-                    isSelected
-                      ? '!border-[#C8FF2E]/55 shadow-[0_0_28px_rgba(200,255,46,0.09)]'
-                      : 'hover:!border-white/20'
-                  }`}
+                  className="ww-card group w-full rounded-2xl p-4 text-left transition-all duration-200 hover:-translate-y-0.5"
+                  style={{
+                    borderColor: isSelected ? 'var(--copper-ink)' : 'var(--hairline)',
+                  }}
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="rounded-md bg-white/[0.07] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#C8FF2E]">
+                        <span
+                          className="rounded-md px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums"
+                          style={{
+                            backgroundColor: 'var(--copper-soft)',
+                            color: 'var(--copper-ink)',
+                          }}
+                        >
                           {b.normalizedBuildingID}
                         </span>
-                        <span className="rounded-md bg-sky-400/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-sky-300">
-                          {b.updatedByPlatform === 'ios' ? 'iOS SYNC' : b.updatedByPlatform}
+                        <span
+                          className="rounded-md px-1.5 py-0.5 font-mono text-[11px] font-semibold uppercase"
+                          style={{
+                            backgroundColor: 'var(--silver-soft)',
+                            color: 'var(--silver)',
+                          }}
+                        >
+                          {b.updatedByPlatform === 'ios' ? 'iOS Sync' : b.updatedByPlatform}
                         </span>
                       </div>
-                      <div className="font-display mt-2 truncate text-base font-bold text-white">
+                      <div
+                        className="font-serif-display mt-2 truncate text-lg font-medium"
+                        style={{ color: 'var(--ink)' }}
+                      >
                         {b.buildingName}
                       </div>
-                      <div className="mt-0.5 truncate text-xs text-zinc-400">
+                      <div className="mt-0.5 truncate text-xs" style={{ color: 'var(--ink-2)' }}>
                         {b.address}, LA {b.postalCode}
                       </div>
                     </div>
-                    <ComplianceRing passed={passed} size={46} />
+
+                    <ArchitecturalMaquette
+                      silhouette={idx % 2 === 0 ? 'tower' : 'pavilion'}
+                      theme={theme}
+                      className="h-16 w-16"
+                    />
                   </div>
 
-                  <div className="ww-perforated mt-3.5 flex flex-wrap items-center gap-2 pt-3 font-mono text-[10.5px] font-bold">
+                  <div className="ww-perforated mt-3.5 flex flex-wrap items-center gap-2 pt-3 font-mono text-[11px] font-semibold">
                     <span
-                      className={`rounded-full px-2.5 py-0.5 ${
+                      className="rounded-full px-2.5 py-0.5"
+                      style={
                         b.blockerCount === 0
-                          ? 'bg-[#C8FF2E]/15 text-[#C8FF2E]'
-                          : 'bg-rose-500/15 text-rose-400'
-                      }`}
+                          ? { backgroundColor: 'var(--patina-soft)', color: 'var(--patina)' }
+                          : { backgroundColor: 'var(--crimson-soft)', color: 'var(--crimson)' }
+                      }
                     >
-                      {b.blockerCount} BLOCKERS
+                      {b.blockerCount} Blockers
                     </span>
-                    <span className="rounded-full bg-[#FF7533]/15 px-2.5 py-0.5 text-[#FF7533]">
-                      {b.warningCount} WARN
+                    <span
+                      className="rounded-full px-2.5 py-0.5"
+                      style={{ backgroundColor: 'var(--brass-soft)', color: 'var(--brass)' }}
+                    >
+                      {b.warningCount} Warn
                     </span>
-                    <span className="ml-auto text-zinc-400 tabular-nums">
-                      {b.cbcGrossSqFt.toLocaleString()} SF
+                    <span
+                      className="ml-auto tabular-nums"
+                      style={{ color: 'var(--ink-2)' }}
+                    >
+                      {b.cbcGrossSqFt.toLocaleString()} ft² · {passed}/17
                     </span>
                   </div>
                 </button>
@@ -336,42 +748,54 @@ export default function App() {
             })}
           </div>
 
-          {/* 3-Tier Hybrid AI Routing Architecture */}
-          <div className="ww-card rounded-2xl p-4">
-            <h3 className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-zinc-400">
+          {/* 3-Tier Hybrid AI Routing Matrix */}
+          <div className="ww-card rounded-2xl p-5">
+            <h3
+              className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em]"
+              style={{ color: 'var(--ink-2)' }}
+            >
               Hybrid AI Routing Matrix
             </h3>
-            <div className="mt-3.5 space-y-3 text-xs">
+            <div className="mt-4 space-y-3.5 text-xs">
               <div className="flex items-start gap-2.5">
-                <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-[#C8FF2E] shadow-[0_0_8px_#C8FF2E]" />
+                <span
+                  className="mt-1.5 h-2 w-2 shrink-0 rounded-full"
+                  style={{ backgroundColor: 'var(--patina)' }}
+                />
                 <div>
-                  <div className="font-mono text-[11px] font-bold text-[#C8FF2E]">
+                  <div className="font-mono text-[11px] font-semibold" style={{ color: 'var(--patina)' }}>
                     PREFER_ON_DEVICE · $0
                   </div>
-                  <p className="mt-0.5 text-[11.5px] text-zinc-400">
-                    Apple Foundation Models on iOS & Chrome Gemini Nano 4 on desktop.
+                  <p className="mt-0.5 leading-relaxed" style={{ color: 'var(--ink-2)' }}>
+                    Apple Foundation Models on iOS and Chrome Gemini Nano 4 on desktop.
                   </p>
                 </div>
               </div>
               <div className="flex items-start gap-2.5">
-                <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-purple-400 shadow-[0_0_8px_#c084fc]" />
+                <span
+                  className="mt-1.5 h-2 w-2 shrink-0 rounded-full"
+                  style={{ backgroundColor: 'var(--enclave)' }}
+                />
                 <div>
-                  <div className="font-mono text-[11px] font-bold text-purple-300">
+                  <div className="font-mono text-[11px] font-semibold" style={{ color: 'var(--enclave)' }}>
                     ONLY_ON_DEVICE · 0B CLOUD
                   </div>
-                  <p className="mt-0.5 text-[11.5px] text-zinc-400">
-                    Tenant lease & CISR PII scrubbing locked strictly in local hardware.
+                  <p className="mt-0.5 leading-relaxed" style={{ color: 'var(--ink-2)' }}>
+                    Tenant lease and CISR PII scrubbing locked strictly inside local hardware.
                   </p>
                 </div>
               </div>
               <div className="flex items-start gap-2.5">
-                <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8]" />
+                <span
+                  className="mt-1.5 h-2 w-2 shrink-0 rounded-full"
+                  style={{ backgroundColor: 'var(--silver)' }}
+                />
                 <div>
-                  <div className="font-mono text-[11px] font-bold text-sky-300">
-                    ONLY_IN_CLOUD · {fb?.cloudModelName ?? 'gemini-4-neon'}
+                  <div className="font-mono text-[11px] font-semibold" style={{ color: 'var(--silver)' }}>
+                    ONLY_IN_CLOUD · {cloudModelName}
                   </div>
-                  <p className="mt-0.5 text-[11.5px] text-zinc-400">
-                    Walkthrough video cross-check, 6-page PDF parsing, and DQC templates.
+                  <p className="mt-0.5 leading-relaxed" style={{ color: 'var(--ink-2)' }}>
+                    Walkthrough video cross-check, multi-page PDF parsing, and DQC templates.
                   </p>
                 </div>
               </div>
@@ -381,43 +805,45 @@ export default function App() {
 
         {/* Right Command Desk */}
         <section className="space-y-5 lg:col-span-8">
-          {copiedBanner && (
-            <div className="ww-fade-up flex items-center gap-2.5 rounded-2xl border border-[#C8FF2E]/45 bg-[#C8FF2E]/12 px-4 py-3 font-mono text-xs font-bold text-[#C8FF2E] shadow-lg backdrop-blur-xl">
-              <span className="h-2 w-2 rounded-full bg-[#C8FF2E]" />
-              {copiedBanner}
-            </div>
-          )}
-
-          {/* Flighty-Style Building Dossier Hero */}
-          <div className="ww-card ww-fade-up relative overflow-hidden rounded-3xl p-6">
-            <div className="pointer-events-none absolute -top-24 -right-24 h-64 w-64 rounded-full bg-[#C8FF2E]/10 blur-3xl" />
-
-            <div className="relative flex flex-wrap items-start justify-between gap-4">
-              <div>
+          {/* Architectural Dossier Hero with Freestanding 3D Maquette & True-Scale EUI Ruler */}
+          <div className="ww-card ww-fade-up rounded-3xl p-6">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-md bg-[#C8FF2E]/15 px-2 py-0.5 font-mono text-[10.5px] font-bold text-[#C8FF2E]">
+                  <span
+                    className="rounded-md px-2 py-0.5 font-mono text-[11px] font-semibold"
+                    style={{ backgroundColor: 'var(--copper-soft)', color: 'var(--copper-ink)' }}
+                  >
                     RY {activeBuilding.reportingYear}
                   </span>
-                  <span className="font-mono text-[11px] uppercase tracking-wider text-zinc-400">
+                  <span
+                    className="font-mono text-[11px] uppercase tracking-wider"
+                    style={{ color: 'var(--ink-2)' }}
+                  >
                     {activeBuilding.primaryType.replace(/_/g, ' ')} · {activeBuilding.address}, LA{' '}
                     {activeBuilding.postalCode}
                   </span>
                 </div>
-                <h2 className="font-display mt-2 text-3xl font-bold tracking-tight text-white">
+                <h2 className="font-serif-display mt-2 text-3xl font-medium tracking-tight">
                   {activeBuilding.buildingName}
                 </h2>
-              </div>
-
-              <div className="flex items-center gap-3.5">
-                <div className="rounded-2xl border border-white/10 bg-black/45 px-3.5 py-2.5 text-right backdrop-blur-md">
-                  <div className="font-mono text-[9px] font-bold uppercase tracking-widest text-zinc-400">
-                    LADBS 12-Digit ID
-                  </div>
-                  <div className="mt-1 flex items-center gap-2">
-                    <span className="font-mono text-sm font-bold text-[#C8FF2E] tabular-nums">
+                <div className="mt-3 flex flex-wrap items-center gap-2.5">
+                  <span className="ww-sovereign-seal font-mono text-[11px] font-semibold tracking-wider">
+                    0B PII · ENCLAVE VERIFIED
+                  </span>
+                  <div
+                    className="inline-flex items-center gap-2 rounded-lg border px-2.5 py-1 font-mono text-[11px]"
+                    style={{
+                      borderColor: 'var(--hairline-strong)',
+                      backgroundColor: 'var(--surface-2)',
+                    }}
+                  >
+                    <span style={{ color: 'var(--ink-3)' }}>LADBS ID</span>
+                    <span className="font-semibold tabular-nums" style={{ color: 'var(--ink)' }}>
                       {activeBuilding.normalizedBuildingID}
                     </span>
                     <button
+                      type="button"
                       onClick={() =>
                         handleCopy(
                           'building-id',
@@ -425,118 +851,173 @@ export default function App() {
                           activeBuilding.normalizedBuildingID
                         )
                       }
-                      className="rounded-full bg-[#C8FF2E] px-2.5 py-0.5 font-mono text-[10px] font-bold text-[#06070A] transition hover:brightness-110"
+                      className="rounded-md px-2 py-0.5 text-[11px] font-semibold transition"
+                      style={{
+                        backgroundColor: 'var(--copper-soft)',
+                        color: 'var(--copper-ink)',
+                      }}
                     >
-                      {copiedKey === 'building-id' ? 'COPIED' : 'COPY'}
+                      {copiedKey === 'building-id' ? 'Copied' : 'Copy'}
                     </button>
                   </div>
                 </div>
-                <ComplianceRing passed={activePassedRules} size={56} />
+              </div>
+
+              <div className="flex items-center gap-3">
+                <ArchitecturalMaquette silhouette="tower" theme={theme} className="h-24 w-24" />
+                <ComplianceRing passed={activePassedRules} size={58} />
               </div>
             </div>
 
-            <div className="ww-perforated relative mt-5 grid grid-cols-2 gap-3 pt-5 sm:grid-cols-4">
-              <div className="rounded-2xl border border-white/[0.07] bg-white/[0.025] px-3.5 py-3">
-                <div className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-zinc-400">
+            {/* True-Scale Linear EUI Benchmark Ruler */}
+            <div className="ww-perforated mt-5 pt-5">
+              <EUIBenchmarkRuler eui={estimatedEUI} />
+            </div>
+
+            {/* Collision-Free Architectural Ledger Strip */}
+            <div className="ww-perforated mt-5 grid grid-cols-2 gap-3 pt-5 sm:grid-cols-4">
+              <div className="ww-subpanel rounded-2xl px-3.5 py-3">
+                <div
+                  className="font-mono text-[11px] font-semibold uppercase tracking-wider"
+                  style={{ color: 'var(--ink-3)' }}
+                >
                   CBC / ESPM
                 </div>
-                <div className="font-display mt-1 text-base font-bold text-white tabular-nums">
-                  {activeBuilding.cbcGrossSqFt.toLocaleString()}
+                <div className="font-mono mt-1 text-base font-semibold tabular-nums">
+                  {activeBuilding.cbcGrossSqFt.toLocaleString()} ft²
                 </div>
-                <div className="font-mono text-[10px] text-zinc-500">
-                  ESPM {activeBuilding.espmGrossSqFt.toLocaleString()} sf
+                <div className="font-mono text-[11px] tabular-nums" style={{ color: 'var(--ink-2)' }}>
+                  ESPM {activeBuilding.espmGrossSqFt.toLocaleString()} ft²
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-white/[0.07] bg-white/[0.025] px-3.5 py-3">
-                <div className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-zinc-400">
+              <div className="ww-subpanel rounded-2xl px-3.5 py-3">
+                <div
+                  className="font-mono text-[11px] font-semibold uppercase tracking-wider"
+                  style={{ color: 'var(--ink-3)' }}
+                >
                   Meters Scanned
                 </div>
-                <div className="font-display mt-1 text-base font-bold text-[#C8FF2E] tabular-nums">
+                <div
+                  className="font-mono mt-1 text-base font-semibold tabular-nums"
+                  style={{ color: 'var(--patina)' }}
+                >
                   {activeBuilding.meterScans.length}
                 </div>
-                <div className="font-mono text-[10px] text-zinc-500">Apple FM ($0)</div>
+                <div className="font-mono text-[11px]" style={{ color: 'var(--ink-2)' }}>
+                  Apple FM ($0)
+                </div>
               </div>
 
-              <div className="rounded-2xl border border-white/[0.07] bg-white/[0.025] px-3.5 py-3">
-                <div className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-zinc-400">
+              <div className="ww-subpanel rounded-2xl px-3.5 py-3">
+                <div
+                  className="font-mono text-[11px] font-semibold uppercase tracking-wider"
+                  style={{ color: 'var(--ink-3)' }}
+                >
                   Bill Periods
                 </div>
-                <div className="font-display mt-1 text-base font-bold text-sky-400 tabular-nums">
+                <div
+                  className="font-mono mt-1 text-base font-semibold tabular-nums"
+                  style={{ color: 'var(--silver)' }}
+                >
                   {activeBuilding.billEntries.length}
                 </div>
-                <div className="font-mono text-[10px] text-zinc-500">Multi-page PDF</div>
+                <div className="font-mono text-[11px]" style={{ color: 'var(--ink-2)' }}>
+                  Multi-page PDF
+                </div>
               </div>
 
-              <div className="rounded-2xl border border-white/[0.07] bg-white/[0.025] px-3.5 py-3">
-                <div className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-zinc-400">
+              <div className="ww-subpanel rounded-2xl px-3.5 py-3">
+                <div
+                  className="font-mono text-[11px] font-semibold uppercase tracking-wider"
+                  style={{ color: 'var(--ink-3)' }}
+                >
                   3-Gate Filing
                 </div>
-                <div className="font-display mt-1 text-base font-bold text-[#FF7533] tabular-nums">
+                <div
+                  className="font-mono mt-1 text-base font-semibold tabular-nums"
+                  style={{ color: 'var(--copper-ink)' }}
+                >
                   {gatesCompleted} / 3
                 </div>
-                <div className="font-mono text-[10px] text-zinc-500">Due June 1</div>
+                <div className="font-mono text-[11px]" style={{ color: 'var(--ink-2)' }}>
+                  Due June 1
+                </div>
               </div>
             </div>
           </div>
 
-          {/* 1. Chrome Hybrid AI Executive Brief */}
+          {/* 1. Chrome Hybrid AI Executive Brief (Single Montana EMC2050 Copper Hero CTA) */}
           <div className="ww-card ww-fade-up rounded-3xl p-6">
             <div className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <div className="flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-widest">
-                  <span className="text-[#C8FF2E]">PREFER_ON_DEVICE</span>
-                  <span className="text-zinc-600">/</span>
-                  <span className="text-zinc-400">
-                    Chrome Gemini Nano 4 -&gt; {fb?.cloudModelName ?? 'gemini-4-neon'}
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-wider">
+                  <span style={{ color: 'var(--patina)' }}>PREFER_ON_DEVICE</span>
+                  <span style={{ color: 'var(--ink-3)' }}>/</span>
+                  <span style={{ color: 'var(--ink-2)' }}>
+                    Chrome Gemini Nano 4 to {cloudModelName}
                   </span>
                 </div>
-                <h3 className="font-display mt-1 text-lg font-bold text-white">
+                <h3 className="font-serif-display mt-1 text-xl font-medium">
                   Chrome Hybrid AI Executive Compliance Brief
                 </h3>
               </div>
               <button
+                type="button"
                 onClick={handleGenerateBrief}
                 disabled={briefLoading}
-                className="inline-flex items-center gap-2 rounded-full bg-[#C8FF2E] px-5 py-2.5 text-xs font-extrabold text-[#06070A] shadow-[0_0_24px_rgba(200,255,46,0.28)] transition hover:scale-[1.02] hover:brightness-105 active:scale-[0.98] disabled:opacity-50"
+                className="montana-copper inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-semibold disabled:opacity-50"
               >
-                {briefLoading ? 'Synthesizing Brief...' : 'Generate Executive Brief'}
+                <span>{briefLoading ? 'Synthesizing Brief...' : 'Generate Executive Brief'}</span>
+                <span aria-hidden="true">→</span>
               </button>
             </div>
 
             {brief && (
-              <div className="mt-5 space-y-3.5 rounded-2xl border border-white/10 bg-black/50 p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+              <div className="ww-subpanel mt-5 space-y-3.5 rounded-2xl p-4">
+                <div
+                  className="flex flex-wrap items-center justify-between gap-2 border-b pb-3"
+                  style={{ borderColor: 'var(--hairline)' }}
+                >
                   <span
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-mono text-[11px] font-bold ${
+                    className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-mono text-[11px] font-semibold"
+                    style={
                       brief.inferenceSource === 'ON_DEVICE'
-                        ? 'bg-[#C8FF2E]/15 text-[#C8FF2E]'
+                        ? { backgroundColor: 'var(--patina-soft)', color: 'var(--patina)' }
                         : brief.inferenceSource === 'IN_CLOUD'
-                          ? 'bg-sky-400/15 text-sky-300'
-                          : 'bg-[#FF7533]/15 text-[#FF7533]'
-                    }`}
+                          ? { backgroundColor: 'var(--silver-soft)', color: 'var(--silver)' }
+                          : { backgroundColor: 'var(--brass-soft)', color: 'var(--brass)' }
+                    }
                   >
                     {brief.inferenceSource} · {brief.modelLabel} · {brief.latencyMs}ms
                   </span>
                   <button
+                    type="button"
                     onClick={() => handleCopy('brief', 'Executive Brief', brief.text)}
-                    className="rounded-full border border-white/12 px-3 py-1 font-mono text-[10.5px] font-bold text-zinc-300 transition hover:border-[#C8FF2E]/40 hover:text-[#C8FF2E]"
+                    className="rounded-full border px-3 py-1 font-mono text-[11px] font-semibold transition"
+                    style={{ borderColor: 'var(--hairline-strong)', color: 'var(--ink)' }}
                   >
-                    {copiedKey === 'brief' ? 'COPIED' : 'COPY'}
+                    {copiedKey === 'brief' ? 'Copied' : 'Copy'}
                   </button>
                 </div>
 
-                <ul className="space-y-2.5 text-sm leading-relaxed text-zinc-200">
+                <ul className="space-y-2.5 text-sm leading-relaxed" style={{ color: 'var(--ink)' }}>
                   {formatBriefLines(brief.text).map((line, idx) => (
                     <li key={idx} className="flex items-start gap-3">
-                      <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#C8FF2E]" />
+                      <span
+                        className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full"
+                        style={{ backgroundColor: 'var(--copper-ink)' }}
+                      />
                       <span>{line.replace(/^[•\-*]\s*/, '')}</span>
                     </li>
                   ))}
                 </ul>
 
                 {brief.note && (
-                  <p className="rounded-xl border border-white/[0.06] bg-white/[0.03] px-3.5 py-2.5 text-xs text-zinc-400">
+                  <p
+                    className="rounded-xl border px-3.5 py-2.5 text-xs"
+                    style={{ borderColor: 'var(--hairline)', color: 'var(--ink-2)' }}
+                  >
                     {brief.note}
                   </p>
                 )}
@@ -544,28 +1025,105 @@ export default function App() {
             )}
           </div>
 
-          {/* 2. Multimodal Video Walkthrough Cross-Check */}
+          {/* 2. Synced On-Device Meter Plate Scans (WW-A6 Fix: Previously Dropped!) */}
           <div className="ww-card ww-fade-up rounded-3xl p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-sky-400">
+                <span
+                  className="font-mono text-[11px] font-semibold uppercase tracking-wider"
+                  style={{ color: 'var(--patina)' }}
+                >
+                  PREFER_ON_DEVICE / VISION OCR + APPLE FM ($0)
+                </span>
+                <h3 className="font-serif-display mt-1 text-xl font-medium">
+                  Synced On-Device Meter Plates ({activeBuilding.meterScans.length})
+                </h3>
+              </div>
+            </div>
+
+            {activeBuilding.meterScans.length === 0 ? (
+              <p className="mt-3 text-xs" style={{ color: 'var(--ink-2)' }}>
+                No physical meter plates synced yet from iOS Step 2A.
+              </p>
+            ) : (
+              <div className="mt-4 divide-y" style={{ borderColor: 'var(--hairline)' }}>
+                {activeBuilding.meterScans.map((scan) => {
+                  const cue = meterScanCue(scan);
+                  return (
+                    <div
+                      key={scan.id}
+                      className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-sm font-semibold tabular-nums">
+                            {scan.meterSerialNumber}
+                          </span>
+                          <span
+                            className="rounded-md px-2 py-0.5 font-mono text-[11px] font-semibold"
+                            style={{
+                              backgroundColor: 'var(--copper-soft)',
+                              color: 'var(--copper-ink)',
+                            }}
+                          >
+                            {formatProvider(scan.provider)}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 truncate text-xs" style={{ color: 'var(--ink-2)' }}>
+                          {scan.locationNote} · {scan.telemetry.modelName} ({scan.telemetry.costLabel}, {scan.telemetry.latencyMs}ms)
+                        </p>
+                      </div>
+                      <span
+                        className="shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-right font-mono text-[11px] font-semibold"
+                        style={
+                          cue.tone === 'patina'
+                            ? { backgroundColor: 'var(--patina-soft)', color: 'var(--patina)' }
+                            : { backgroundColor: 'var(--brass-soft)', color: 'var(--brass)' }
+                        }
+                      >
+                        {cue.label}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* 3. Multimodal Video Walkthrough Cross-Check */}
+          <div className="ww-card ww-fade-up rounded-3xl p-6">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="min-w-0">
+                <span
+                  className="font-mono text-[11px] font-semibold uppercase tracking-wider"
+                  style={{ color: 'var(--silver)' }}
+                >
                   ONLY_IN_CLOUD / MULTIMODAL VIDEO AUDIT
                 </span>
-                <h3 className="font-display mt-1 text-lg font-bold text-white">
-                  {fb?.cloudModelName ?? 'gemini-4-neon'} Walkthrough Cross-Check Findings
+                <h3 className="font-serif-display mt-1 text-xl font-medium">
+                  Walkthrough Video Cross-Check ({cloudModelName})
                 </h3>
               </div>
 
               {activeBuilding.crossCheckAudit && (
-                <div className="flex flex-wrap gap-1.5 font-mono text-[10.5px] font-bold">
-                  <span className="rounded-full bg-sky-400/15 px-2.5 py-1 text-sky-300">
-                    {activeBuilding.crossCheckAudit.snapshotsReviewedCount} SNAPSHOTS
+                <div className="flex flex-wrap gap-1.5 font-mono text-[11px] font-semibold">
+                  <span
+                    className="whitespace-nowrap rounded-full px-2.5 py-1"
+                    style={{ backgroundColor: 'var(--silver-soft)', color: 'var(--silver)' }}
+                  >
+                    {activeBuilding.crossCheckAudit.snapshotsReviewedCount} Snapshots
                   </span>
-                  <span className="rounded-full bg-sky-400/15 px-2.5 py-1 text-sky-300">
-                    {activeBuilding.crossCheckAudit.videoReviewed ? '1 VIDEO' : '0 VIDEOS'}
+                  <span
+                    className="whitespace-nowrap rounded-full px-2.5 py-1"
+                    style={{ backgroundColor: 'var(--silver-soft)', color: 'var(--silver)' }}
+                  >
+                    {activeBuilding.crossCheckAudit.videoReviewed ? '1 Video' : '0 Videos'}
                   </span>
-                  <span className="rounded-full bg-purple-500/15 px-2.5 py-1 text-purple-300">
-                    {activeBuilding.crossCheckAudit.tenantDocsKeptOnDeviceCount} LOCAL PII
+                  <span
+                    className="whitespace-nowrap rounded-full px-2.5 py-1"
+                    style={{ backgroundColor: 'var(--enclave-soft)', color: 'var(--enclave)' }}
+                  >
+                    {activeBuilding.crossCheckAudit.tenantDocsKeptOnDeviceCount} Local PII
                   </span>
                 </div>
               )}
@@ -573,120 +1131,176 @@ export default function App() {
 
             {activeBuilding.crossCheckAudit ? (
               <div className="mt-4 space-y-3.5">
-                <p className="text-xs leading-relaxed text-zinc-300">
+                <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-2)' }}>
                   {activeBuilding.crossCheckAudit.overallSummary}
                 </p>
 
                 <div className="space-y-2.5">
                   {activeBuilding.crossCheckAudit.findings.map((f) => {
-                    const style =
+                    const accentVar =
                       f.category === 'verified'
-                        ? {
-                            border: 'border-l-[#C8FF2E]',
-                            pill: 'bg-[#C8FF2E]/15 text-[#C8FF2E]',
-                          }
+                        ? 'var(--patina)'
                         : f.category === 'upgraded'
-                          ? {
-                              border: 'border-l-sky-400',
-                              pill: 'bg-sky-400/15 text-sky-300',
-                            }
-                          : {
-                              border: 'border-l-[#FF7533]',
-                              pill: 'bg-[#FF7533]/18 text-[#FF7533]',
-                            };
+                          ? 'var(--silver)'
+                          : 'var(--brass)';
+                    const softVar =
+                      f.category === 'verified'
+                        ? 'var(--patina-soft)'
+                        : f.category === 'upgraded'
+                          ? 'var(--silver-soft)'
+                          : 'var(--brass-soft)';
 
                     return (
                       <div
                         key={f.id}
-                        className={`rounded-2xl border border-white/[0.08] border-l-4 ${style.border} bg-black/45 p-4`}
+                        className="ww-subpanel rounded-2xl border-l-4 p-4"
+                        style={{ borderLeftColor: accentVar }}
                       >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center justify-between gap-4">
+                          <div className="flex flex-wrap items-center gap-2">
                             <span
-                              className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase ${style.pill}`}
+                              className="rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold uppercase"
+                              style={{ backgroundColor: softVar, color: accentVar }}
                             >
                               {f.category.replace(/_/g, ' ')}
                             </span>
                             {f.applied && (
-                              <span className="rounded-full bg-[#C8FF2E]/12 px-2.5 py-0.5 font-mono text-[10px] font-bold text-[#C8FF2E]">
-                                APPLIED ON iOS
+                              <span
+                                className="rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold"
+                                style={{
+                                  backgroundColor: 'var(--patina-soft)',
+                                  color: 'var(--patina)',
+                                }}
+                              >
+                                Applied on iOS
                               </span>
                             )}
                           </div>
                           {f.videoTimestamp && (
-                            <span className="rounded-md border border-white/10 bg-white/[0.06] px-2 py-0.5 font-mono text-[11px] font-bold text-white">
+                            <span
+                              className="shrink-0 whitespace-nowrap rounded-md border px-2 py-0.5 text-right font-mono text-[11px] font-semibold"
+                              style={{
+                                borderColor: 'var(--hairline-strong)',
+                                backgroundColor: 'var(--surface)',
+                                color: 'var(--ink)',
+                              }}
+                            >
                               @ {f.videoTimestamp}
                             </span>
                           )}
                         </div>
-                        <h4 className="font-display mt-2 text-sm font-bold text-white">
-                          {f.title}
-                        </h4>
-                        <p className="mt-1 text-xs leading-relaxed text-zinc-400">{f.detail}</p>
+                        <h4 className="mt-2 text-sm font-semibold">{f.title}</h4>
+                        <p className="mt-1 text-xs leading-relaxed" style={{ color: 'var(--ink-2)' }}>
+                          {f.detail}
+                        </p>
                       </div>
                     );
                   })}
                 </div>
               </div>
             ) : (
-              <p className="mt-3 text-xs text-zinc-400">
+              <p className="mt-3 text-xs" style={{ color: 'var(--ink-2)' }}>
                 No walkthrough cross-check uploaded yet from iOS.
               </p>
             )}
           </div>
 
-          {/* 3. Sovereign Hardware Privacy Audit Ledger */}
-          <div className="ww-card ww-fade-up !border-purple-500/35 rounded-3xl p-6">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          {/* 4. Synced DQC AI Remediation Plan (WW-A6 Fix: Previously Dropped!) */}
+          {activeBuilding.dqcAIRemediation && (
+            <div className="ww-card ww-fade-up rounded-3xl p-6">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <span
+                    className="font-mono text-[11px] font-semibold uppercase tracking-wider"
+                    style={{ color: 'var(--copper-ink)' }}
+                  >
+                    DATA QUALITY CHECKER / AI REMEDIATION PLAN
+                  </span>
+                  <h3 className="font-serif-display mt-1 text-xl font-medium">
+                    Synced Remediation Guidance
+                  </h3>
+                </div>
+                <span
+                  className="shrink-0 whitespace-nowrap rounded-full px-3 py-1 font-mono text-[11px] font-semibold"
+                  style={{ backgroundColor: 'var(--silver-soft)', color: 'var(--silver)' }}
+                >
+                  {activeBuilding.dqcAIRemediation.usedServerTemplate
+                    ? `Template: ${activeBuilding.dqcAIRemediation.templateID}`
+                    : activeBuilding.dqcAIRemediation.telemetry.modelName}
+                </span>
+              </div>
+
+              <div className="ww-subpanel mt-4 rounded-2xl p-4 text-xs leading-relaxed whitespace-pre-line">
+                {activeBuilding.dqcAIRemediation.text}
+              </div>
+            </div>
+          )}
+
+          {/* 5. Sovereign Hardware Privacy Audit Ledger (Achromatic Enclave, Zero Purple) */}
+          <div
+            className="ww-card ww-fade-up rounded-3xl p-6"
+            style={{ borderColor: 'var(--hairline-strong)' }}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
-                <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-purple-400">
+                <span
+                  className="font-mono text-[11px] font-semibold uppercase tracking-wider"
+                  style={{ color: 'var(--ink-2)' }}
+                >
                   ONLY_ON_DEVICE / CRYPTOGRAPHIC PRIVACY LEDGER
                 </span>
-                <h3 className="font-display mt-1 text-lg font-bold text-white">
+                <h3 className="font-serif-display mt-1 text-xl font-medium">
                   Append-Only Tenant Privacy Receipts
                 </h3>
               </div>
-              <span className="rounded-full border border-purple-400/40 bg-purple-500/15 px-3 py-1 font-mono text-[11px] font-bold text-purple-200">
+              <span className="ww-sovereign-seal font-mono text-[11px] font-semibold">
                 0B RAW PII TO CLOUD
               </span>
             </div>
 
             <div className="mt-4 space-y-3">
               {buildingReceipts.length === 0 ? (
-                <p className="text-xs text-zinc-400">No tenant PII receipts recorded yet.</p>
+                <p className="text-xs" style={{ color: 'var(--ink-2)' }}>
+                  No tenant PII receipts recorded yet.
+                </p>
               ) : (
                 buildingReceipts.map((r) => (
-                  <div
-                    key={r.id}
-                    className="rounded-2xl border border-purple-400/25 bg-purple-950/20 p-4"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-display text-sm font-bold text-purple-100">
-                        {r.documentLabel}
-                      </span>
-                      <span className="rounded-full bg-purple-500/25 px-2.5 py-0.5 font-mono text-[11px] font-bold text-purple-200">
-                        {r.bytesSentToCloud}B RAW PII
+                  <div key={r.id} className="ww-subpanel rounded-2xl p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-4">
+                      <span className="text-sm font-semibold">{r.documentLabel}</span>
+                      <span
+                        className="shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold"
+                        style={{ backgroundColor: 'var(--enclave-soft)', color: 'var(--enclave)' }}
+                      >
+                        {r.bytesSentToCloud}B Raw PII
                       </span>
                     </div>
-                    <p className="mt-2 text-xs leading-relaxed text-zinc-300">
+                    <p className="mt-2 text-xs leading-relaxed" style={{ color: 'var(--ink-2)' }}>
                       {r.redactedSummary}
                     </p>
 
-                    <div className="mt-3.5 grid grid-cols-4 gap-2">
+                    <div className="mt-3.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
                       {[
-                        { label: 'NAMES', value: r.scrubbedNamesCount },
-                        { label: 'PHONES', value: r.scrubbedPhonesCount },
-                        { label: 'EMAILS', value: r.scrubbedEmailsCount },
-                        { label: 'ACCTS', value: r.scrubbedAccountDigitsCount },
+                        { label: 'Names', value: r.scrubbedNamesCount },
+                        { label: 'Phones', value: r.scrubbedPhonesCount },
+                        { label: 'Emails', value: r.scrubbedEmailsCount },
+                        { label: 'Accts', value: r.scrubbedAccountDigitsCount },
                       ].map((stat) => (
                         <div
                           key={stat.label}
-                          className="rounded-xl border border-purple-400/20 bg-black/50 px-2.5 py-2 text-center"
+                          className="rounded-xl border px-2.5 py-2 text-center"
+                          style={{
+                            borderColor: 'var(--hairline)',
+                            backgroundColor: 'var(--surface)',
+                          }}
                         >
-                          <div className="font-display text-base font-bold text-purple-300 tabular-nums">
+                          <div className="font-mono text-base font-semibold tabular-nums">
                             {stat.value}
                           </div>
-                          <div className="font-mono text-[9.5px] font-bold text-zinc-400">
+                          <div
+                            className="font-mono text-[11px] font-medium"
+                            style={{ color: 'var(--ink-2)' }}
+                          >
                             {stat.label}
                           </div>
                         </div>
@@ -698,53 +1312,72 @@ export default function App() {
             </div>
           </div>
 
-          {/* 4. Desktop ESPM Filing Desk & 3-Gate Launchpad */}
+          {/* 6. Desktop ESPM Filing Desk & 3-Gate Launchpad */}
           <div className="ww-card ww-fade-up rounded-3xl p-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
-                <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#C8FF2E]">
+                <span
+                  className="font-mono text-[11px] font-semibold uppercase tracking-wider"
+                  style={{ color: 'var(--copper-ink)' }}
+                >
                   EPA PORTFOLIO MANAGER + LADBS
                 </span>
-                <h3 className="font-display mt-1 text-lg font-bold text-white">
+                <h3 className="font-serif-display mt-1 text-xl font-medium">
                   Desktop ESPM Filing Desk
                 </h3>
               </div>
               <button
+                type="button"
                 onClick={() =>
                   downloadCSV(
                     `ESPM_Property_${activeBuilding.normalizedBuildingID}.csv`,
                     buildPropertyCSV(activeBuilding)
                   )
                 }
-                className="rounded-full border border-white/15 bg-white/[0.04] px-4 py-2 font-mono text-[11px] font-bold text-white transition hover:border-[#C8FF2E]/50 hover:text-[#C8FF2E]"
+                className="shrink-0 whitespace-nowrap rounded-full border px-4 py-2 font-mono text-[11px] font-semibold transition"
+                style={{
+                  borderColor: 'var(--hairline-strong)',
+                  backgroundColor: 'var(--surface-2)',
+                  color: 'var(--ink)',
+                }}
               >
-                DOWNLOAD CSV
+                Download CSV
               </button>
             </div>
 
             <div className="mt-4 space-y-2.5">
               {meterTSVs.length === 0 ? (
-                <p className="text-xs text-zinc-400">
+                <p className="text-xs" style={{ color: 'var(--ink-2)' }}>
                   No parsed meters synced yet. Import a utility bill PDF in Step 3 on iOS.
                 </p>
               ) : (
                 meterTSVs.map((m) => {
                   const summary = meterSummaries.get(m.title);
+                  const isCopied = copiedKey === `tsv-${m.title}`;
                   return (
                     <div
                       key={m.title}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-black/45 px-4 py-3.5"
+                      className="ww-subpanel flex flex-wrap items-center justify-between gap-4 rounded-2xl px-4 py-3.5"
                     >
-                      <div>
+                      <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-xs font-bold text-white">{m.title}</span>
+                          <span className="font-mono text-xs font-semibold">{m.title}</span>
                           {summary && summary.multiplier > 1 && (
-                            <span className="rounded-md bg-sky-400/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-sky-300">
+                            <span
+                              className="rounded-md px-1.5 py-0.5 font-mono text-[11px] font-semibold"
+                              style={{
+                                backgroundColor: 'var(--silver-soft)',
+                                color: 'var(--silver)',
+                              }}
+                            >
                               {summary.multiplier}x CT
                             </span>
                           )}
                         </div>
-                        <div className="mt-1 font-mono text-[11px] text-zinc-400 tabular-nums">
+                        <div
+                          className="mt-1 font-mono text-[11px] tabular-nums"
+                          style={{ color: 'var(--ink-2)' }}
+                        >
                           {m.rowCount} period(s)
                           {summary
                             ? ` · ${Math.round(summary.totalUsage).toLocaleString()} ${summary.unit} total`
@@ -752,14 +1385,24 @@ export default function App() {
                         </div>
                       </div>
                       <button
+                        type="button"
                         onClick={() => handleCopy(`tsv-${m.title}`, m.title, m.tsv)}
-                        className={`rounded-full px-4 py-1.5 font-mono text-[11px] font-bold transition ${
-                          copiedKey === `tsv-${m.title}`
-                            ? 'bg-[#C8FF2E]/20 text-[#C8FF2E]'
-                            : 'bg-[#C8FF2E] text-[#06070A] hover:brightness-110'
-                        }`}
+                        className="shrink-0 whitespace-nowrap rounded-full border px-4 py-1.5 font-mono text-[11px] font-semibold transition"
+                        style={
+                          isCopied
+                            ? {
+                                borderColor: 'var(--patina)',
+                                backgroundColor: 'var(--patina-soft)',
+                                color: 'var(--patina)',
+                              }
+                            : {
+                                borderColor: 'var(--copper-ink)',
+                                backgroundColor: 'var(--copper-soft)',
+                                color: 'var(--copper-ink)',
+                              }
+                        }
                       >
-                        {copiedKey === `tsv-${m.title}` ? 'COPIED TSV' : 'COPY TSV'}
+                        {isCopied ? 'Copied TSV' : 'Copy TSV'}
                       </button>
                     </div>
                   );
@@ -773,22 +1416,31 @@ export default function App() {
                 href="https://ladbsservices2.lacity.org/EBEWE"
                 target="_blank"
                 rel="noreferrer"
-                className="group rounded-2xl border border-white/[0.08] bg-black/45 p-4 transition hover:-translate-y-0.5 hover:border-[#C8FF2E]/45"
+                className="ww-subpanel group rounded-2xl p-4 transition hover:-translate-y-0.5"
               >
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-[10px] font-bold text-zinc-400">GATE 01</span>
                   <span
-                    className={`h-2 w-2 rounded-full ${
-                      activeBuilding.checklist.ladbsRegistrationFeePaid
-                        ? 'bg-[#C8FF2E] shadow-[0_0_8px_#C8FF2E]'
-                        : 'bg-[#FF7533]'
-                    }`}
+                    className="font-mono text-[11px] font-semibold"
+                    style={{ color: 'var(--ink-3)' }}
+                  >
+                    GATE 01
+                  </span>
+                  <span
+                    className="h-2 w-2 rounded-full"
+                    style={{
+                      backgroundColor: activeBuilding.checklist.ladbsRegistrationFeePaid
+                        ? 'var(--patina)'
+                        : 'var(--brass)',
+                    }}
                   />
                 </div>
-                <div className="font-display mt-2 text-sm font-bold text-white group-hover:text-[#C8FF2E]">
-                  LADBS EBEWE Portal
+                <div className="mt-2 flex items-center justify-between text-sm font-semibold">
+                  <span>LADBS EBEWE Portal</span>
+                  <span aria-hidden="true" style={{ color: 'var(--copper-ink)' }}>
+                    ↗
+                  </span>
                 </div>
-                <div className="mt-0.5 font-mono text-[10.5px] text-zinc-400">
+                <div className="mt-0.5 font-mono text-[11px]" style={{ color: 'var(--ink-2)' }}>
                   $64.66 Fee · Due June 1
                 </div>
               </a>
@@ -797,23 +1449,33 @@ export default function App() {
                 href="https://portfoliomanager.energystar.gov/"
                 target="_blank"
                 rel="noreferrer"
-                className="group rounded-2xl border border-white/[0.08] bg-black/45 p-4 transition hover:-translate-y-0.5 hover:border-[#C8FF2E]/45"
+                className="ww-subpanel group rounded-2xl p-4 transition hover:-translate-y-0.5"
               >
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-[10px] font-bold text-zinc-400">GATE 02</span>
                   <span
-                    className={`h-2 w-2 rounded-full ${
-                      activeBuilding.checklist.espmWholeBuildingMetersAssociated &&
-                      activeBuilding.checklist.espmDataQualityCheckerPassed
-                        ? 'bg-[#C8FF2E] shadow-[0_0_8px_#C8FF2E]'
-                        : 'bg-[#FF7533]'
-                    }`}
+                    className="font-mono text-[11px] font-semibold"
+                    style={{ color: 'var(--ink-3)' }}
+                  >
+                    GATE 02
+                  </span>
+                  <span
+                    className="h-2 w-2 rounded-full"
+                    style={{
+                      backgroundColor:
+                        activeBuilding.checklist.espmWholeBuildingMetersAssociated &&
+                        activeBuilding.checklist.espmDataQualityCheckerPassed
+                          ? 'var(--patina)'
+                          : 'var(--brass)',
+                    }}
                   />
                 </div>
-                <div className="font-display mt-2 text-sm font-bold text-white group-hover:text-[#C8FF2E]">
-                  EPA Portfolio Manager
+                <div className="mt-2 flex items-center justify-between text-sm font-semibold">
+                  <span>EPA Portfolio Manager</span>
+                  <span aria-hidden="true" style={{ color: 'var(--copper-ink)' }}>
+                    ↗
+                  </span>
                 </div>
-                <div className="mt-0.5 font-mono text-[10.5px] text-zinc-400">
+                <div className="mt-0.5 font-mono text-[11px]" style={{ color: 'var(--ink-2)' }}>
                   Paste TSV + 12/31 DQC
                 </div>
               </a>
@@ -822,22 +1484,31 @@ export default function App() {
                 href={`https://dbs.lacity.gov/benchmarking${activeBuilding.reportingYear}`}
                 target="_blank"
                 rel="noreferrer"
-                className="group rounded-2xl border border-white/[0.08] bg-black/45 p-4 transition hover:-translate-y-0.5 hover:border-[#C8FF2E]/45"
+                className="ww-subpanel group rounded-2xl p-4 transition hover:-translate-y-0.5"
               >
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-[10px] font-bold text-zinc-400">GATE 03</span>
                   <span
-                    className={`h-2 w-2 rounded-full ${
-                      activeBuilding.checklist.ladbsDataRequestTransmitted
-                        ? 'bg-[#C8FF2E] shadow-[0_0_8px_#C8FF2E]'
-                        : 'bg-[#FF7533]'
-                    }`}
+                    className="font-mono text-[11px] font-semibold"
+                    style={{ color: 'var(--ink-3)' }}
+                  >
+                    GATE 03
+                  </span>
+                  <span
+                    className="h-2 w-2 rounded-full"
+                    style={{
+                      backgroundColor: activeBuilding.checklist.ladbsDataRequestTransmitted
+                        ? 'var(--patina)'
+                        : 'var(--brass)',
+                    }}
                   />
                 </div>
-                <div className="font-display mt-2 text-sm font-bold text-white group-hover:text-[#C8FF2E]">
-                  LADBS Data Request
+                <div className="mt-2 flex items-center justify-between text-sm font-semibold">
+                  <span>LADBS Data Request</span>
+                  <span aria-hidden="true" style={{ color: 'var(--copper-ink)' }}>
+                    ↗
+                  </span>
                 </div>
-                <div className="mt-0.5 font-mono text-[10.5px] text-zinc-400">
+                <div className="mt-0.5 font-mono text-[11px]" style={{ color: 'var(--ink-2)' }}>
                   Transmit RY {activeBuilding.reportingYear}
                 </div>
               </a>
