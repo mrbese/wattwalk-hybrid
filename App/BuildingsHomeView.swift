@@ -502,6 +502,7 @@ private struct NewBuildingSheet: View {
                             TextField("T00021", text: $rawID)
                                 .font(.system(size: 15, weight: .semibold, design: .monospaced))
                                 .textInputAutocapitalization(.characters)
+                                .autocorrectionDisabled(true)
                         }
 
                         WWFieldContainer(label: "Street Address") {
@@ -679,6 +680,7 @@ private struct AboutView: View {
                             ))
                             .font(.system(size: 14, weight: .semibold, design: .monospaced))
                             .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled(true)
                         }
 
                         HStack {

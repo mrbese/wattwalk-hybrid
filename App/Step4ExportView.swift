@@ -183,6 +183,7 @@ struct Step4ExportView: View {
                         TextField("compliance@building.com", text: $building.checklist.sharedCorporatePortalEmail)
                             .font(.system(size: 14, design: .monospaced))
                             .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled(true)
                             .keyboardType(.emailAddress)
                             .focused($isFieldFocused)
                     }
@@ -203,11 +204,15 @@ struct Step4ExportView: View {
                                 WWFieldContainer(label: "Receipt #") {
                                     TextField("Receipt #", text: $building.checklist.ladbsRegistrationReceiptNumber)
                                         .font(.system(size: 13.5, design: .monospaced))
+                                        .textInputAutocapitalization(.characters)
+                                        .autocorrectionDisabled(true)
                                         .focused($isFieldFocused)
                                 }
                                 WWFieldContainer(label: "LADWP Admin ID") {
                                     TextField("Admin ID", text: $building.checklist.ladbsPropertyAdminID)
                                         .font(.system(size: 13.5, design: .monospaced))
+                                        .textInputAutocapitalization(.characters)
+                                        .autocorrectionDisabled(true)
                                         .focused($isFieldFocused)
                                 }
                             }

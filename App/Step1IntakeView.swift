@@ -37,6 +37,7 @@ struct Step1IntakeView: View {
                         TextField("e.g. T00021", text: $building.rawBuildingID)
                             .font(.system(size: 15, weight: .semibold, design: .monospaced))
                             .textInputAutocapitalization(.characters)
+                            .autocorrectionDisabled(true)
                     }
 
                     // Visual Normalization Preview
