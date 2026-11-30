@@ -145,7 +145,13 @@ export interface SpatialZoneRecord {
   areaSqFt: number;
   conditioning: 'heated_and_cooled' | 'heated_only' | 'cooled_only' | 'unconditioned' | 'enclosed_parking';
   windowToWallRatioPercent: number;
-  measurementSource: 'lidar_roomplan' | 'gemini_classified' | 'parcel_cbc';
+  measurementSource:
+    | 'lidar_roomplan'
+    | 'arkit_mesh'
+    | 'mapkit_footprint'
+    | 'gemini_classified'
+    | 'auditor_entered'
+    | 'parcel_cbc';
   hvacVisualEvidence: string;
 }
 
@@ -155,10 +161,31 @@ export interface EquipmentItem {
   category: string;
   manufacturer: string;
   modelNumber: string;
+  serialNumber?: string;
   capacityLabel: string;
   roomOrZone: string;
+  voltagePhase?: string;
   hasVFD: boolean;
+  qualityFlag?: string | null;
+  captureStatus?: 'done' | 'queued_for_cloud' | 'upgrading';
   confirmed: boolean;
+  telemetry?: InferenceTelemetry;
+}
+
+export interface SolarRooftopAssessment {
+  assessedAt: string;
+  roofGroundAreaSqFt: number;
+  estimatedStories: number;
+  cbcImpliedFootprintSqFt: number;
+  usableSolarAreaSqFt: number;
+  maxPanelCount: number;
+  systemCapacityKWdc: number;
+  annualEnergyAcKWh: number;
+  annualCarbonOffsetMTCO2e: number;
+  siteContextSummary: string;
+  mapsCitationsCount: number;
+  sourceLabel: string;
+  telemetry: InferenceTelemetry;
 }
 
 export interface WaterFixtureGroup {
@@ -235,4 +262,5 @@ export interface EBEWEBuilding {
   waterFixtures?: WaterFixtureGroup[];
   rcxFindings?: RCxFinding[];
   ashraeMeasures?: ASHRAEConservationMeasure[];
+  solarAssessment?: SolarRooftopAssessment | null;
 }

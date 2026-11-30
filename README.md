@@ -18,14 +18,27 @@ Wattwalk is a native iOS 27 field compliance app (paired with a thin Chrome `/ju
 
 | File & Line | Platform | API & Mode | Purpose |
 | --- | --- | --- | --- |
-| [`App/HybridAI.swift#L14-L15`](App/HybridAI.swift#L14-L15) | iOS 27 | `FirebaseAI.firebaseAI(backend: .googleAI(), useLimitedUseAppCheckTokens: true)` | App Check replay-protected Firebase AI Logic client |
-| [`App/HybridAI.swift#L246`](App/HybridAI.swift#L246) | iOS 27 | `firebaseAI.geminiLanguageModel(name:)` inside `LanguageModelSession` | Cloud escalation for low-confidence meter plate OCR (`PREFER_ON_DEVICE`) |
-| [`App/HybridAI.swift#L335`](App/HybridAI.swift#L335) | iOS 27 | `firebaseAI.geminiLanguageModel(name:)` inside `LanguageModelSession` | Cloud fallback for lobby hours & Property Use Details (`PREFER_ON_DEVICE`) |
-| [`App/CloudComplianceService.swift#L76`](App/CloudComplianceService.swift#L76) | iOS 27 | `firebaseAI.generativeModel(modelName:generationConfig:)` | `gemini-4-neon` walkthrough video + snapshot Cross-Check (`ONLY_IN_CLOUD`) |
-| [`App/CloudComplianceService.swift#L212`](App/CloudComplianceService.swift#L212) | iOS 27 | `firebaseAI.generativeModel(modelName:generationConfig:)` | Multi-page LADWP & SoCalGas PDF Service Account extraction (`ONLY_IN_CLOUD`) |
-| [`App/CloudComplianceService.swift#L302`](App/CloudComplianceService.swift#L302) | iOS 27 | `firebaseAI.templateGenerativeModel().generateContent(templateID:inputs:)` | Server Prompt Template DQC remediation (`prompts/ebewe-espm-dqc-audit-v1.md`) |
-| [`App/CloudComplianceService.swift#L333`](App/CloudComplianceService.swift#L333) | iOS 27 | `firebaseAI.generativeModel(modelName:)` | In-repo prompt fallback when server template is not provisioned |
-| [`web/src/services/hybridAI.ts#L43-L45`](web/src/services/hybridAI.ts#L43-L45) | Chrome Web | `getAI` + `getGenerativeModel(ai, { mode: InferenceMode.PREFER_ON_DEVICE })` | Chrome Gemini Nano 4 on-device brief with `gemini-4-neon` cloud fallback |
+| [`App/HybridAI.swift#L17`](App/HybridAI.swift#L17) | iOS 27 | `FirebaseAI.firebaseAI(backend: .googleAI(), useLimitedUseAppCheckTokens: true)` | App Check replay-protected Firebase AI Logic client |
+| [`App/HybridAI.swift#L354`](App/HybridAI.swift#L354) | iOS 27 | `firebaseAI.generativeModel` (`cloudScanMeterPlate`) | Cloud vision escalation & Wi-Fi upgrade for meter plates (`PREFER_ON_DEVICE`) |
+| [`App/HybridAI.swift#L467`](App/HybridAI.swift#L467) | iOS 27 | `firebaseAI.geminiLanguageModel(name:)` inside `LanguageModelSession` | Cloud fallback for lobby hours & Property Use Details (`PREFER_ON_DEVICE`) |
+| [`App/HybridAI.swift#L758`](App/HybridAI.swift#L758) | iOS 27 | `firebaseAI.generativeModel` (`cloudScanEquipmentPlate`) | Cloud escalation & Wi-Fi upgrade for glared/obscured chiller & RTU nameplates (`PREFER_ON_DEVICE`) |
+| [`App/HybridFieldTools.swift#L268`](App/HybridFieldTools.swift#L268) | iOS 27 | `firebaseAI.geminiLanguageModel(name:)` inside `LanguageModelSession(model:tools:)` | Hybrid Field Copilot sharing 3 `FoundationModels.Tool` implementations across on-device & cloud Gemini |
+| [`App/LiveLadderSessionService.swift#L125`](App/LiveLadderSessionService.swift#L125) | iOS 27 | `ai.liveModel(modelName:)` (`LiveSession`) | Live Ladder Mode: 16 kHz PCM audio, 1 fps camera frames, and 4 live audit function calls |
+| [`App/SolarScreeningService.swift#L104-L110`](App/SolarScreeningService.swift#L104-L110) | iOS 27 | Cloud Function + `ai.generativeModel(..., tools: [.googleMaps()])` + offline math | 3-tier rooftop solar screening producing ASHRAE `ECM-PV` |
+| [`App/CloudComplianceService.swift#L235-L287`](App/CloudComplianceService.swift#L235-L287) | iOS 27 | `agentPlatformAI` / `firebaseAI.generativeModel` | Walkthrough video + meter & nameplate snapshot Cross-Check (`ONLY_IN_CLOUD`) |
+| [`App/CloudComplianceService.swift#L422`](App/CloudComplianceService.swift#L422) | iOS 27 | `firebaseAI.generativeModel` | Multi-page LADWP & SoCalGas PDF Service Account extraction (`ONLY_IN_CLOUD`) |
+| [`App/CloudComplianceService.swift#L493`](App/CloudComplianceService.swift#L493) | iOS 27 | `firebaseAI.templateGenerativeModel()` | Server Prompt Template DQC remediation (`prompts/ebewe-espm-dqc-audit-v1.md`) |
+| [`App/CloudComplianceService.swift#L730`](App/CloudComplianceService.swift#L730) | iOS 27 | `firebaseAI.generativeModel(..., tools: [.googleMaps()])` | Maps Grounding site verification (`ONLY_IN_CLOUD`) |
+| [`App/CloudComplianceService.swift#L908`](App/CloudComplianceService.swift#L908) | iOS 27 | `firebaseAI.generativeModel` | ASHRAE Level II ECM synthesis preserving `ECM-PV` (`ONLY_IN_CLOUD`) |
+| [`App/CloudComplianceService.swift#L1013`](App/CloudComplianceService.swift#L1013) | iOS 27 | `firebaseAI.generativeModel` (Code Execution) | Python code execution verification for ASHRAE payback math (`ONLY_IN_CLOUD`) |
+| [`web/src/services/hybridAI.ts#L42`](web/src/services/hybridAI.ts#L42) | Chrome Web | `getAI(app, { backend: new GoogleAIBackend(), useLimitedUseAppCheckTokens: true })` | Shared limited-use App Check client |
+| [`web/src/services/hybridAI.ts#L106`](web/src/services/hybridAI.ts#L106) | Chrome Web | `getGenerativeModel(ai, { mode: InferenceMode })` (`streamExecutiveBrief`) | Streaming Chrome Gemini Nano brief (`PREFER_ON_DEVICE` / `PREFER_IN_CLOUD` / `ONLY_ON_DEVICE`) reading `response.inferenceSource === InferenceSource.ON_DEVICE` |
+| [`web/src/services/hybridAI.ts#L231`](web/src/services/hybridAI.ts#L231) | Chrome Web | `getGenerativeModel(ai, { mode, inCloudParams, onDeviceParams })` | Hybrid chiller nameplate extraction using `responseSchema` (cloud) and `responseConstraint` (on-device Nano) |
+
+### Key Architectural Pattern (Firebase iOS SDK 13.1.1 + Web SDK 13.4.0)
+
+- **Bridging the `LanguageModelSession` Multimodal Gap:** In Firebase iOS SDK 13.1.1, `GeminiTranscriptTranslator` rejects iOS 27 `Attachment` image segments inside `LanguageModelSession`. Wattwalk handles image inspection cleanly by pairing on-device Vision OCR + `SystemLanguageModel.default` offline, then escalating obscured or glared meter and equipment nameplates to `firebaseAI.generativeModel` (`InlineDataPart`) when back on Wi-Fi, while sharing pure `FoundationModels.Tool` calling identically across `SystemLanguageModel.default` and `firebaseAI.geminiLanguageModel(name:)`.
+- **Two Offline-to-Cloud Capture Modes:** Sub-meter and equipment plate captures queue on-device Vision guesses locally when disconnected (`QUEUED`), then automatically batch-upgrade in the cloud (`CLOUD UPGRADED`) when Wi-Fi returns. Live Ladder Mode uses `LiveSession` (`gemini-3.1-flash-live-preview` with automatic fallback) for hands-free voice, 1 fps video, and barge-in tool calls when online.
 
 ## Why Hybrid AI Here
 

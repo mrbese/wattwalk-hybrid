@@ -361,7 +361,42 @@ export const IMMUTABLE_DEMO_BUILDING: EBEWEBuilding = {
       simplePaybackYears: 2.3,
       annualMTCO2eReduction: 1.8,
     },
+    {
+      id: 'ecm-pv',
+      code: 'ECM-PV',
+      track: 'capital_energy_retrofit',
+      title: 'Rooftop Solar PV Array (228.3 kWdc / 550 Panels)',
+      annualCostSavingsUSD: 73960,
+      estimatedCapexUSD: 455459,
+      simplePaybackYears: 6.2,
+      annualMTCO2eReduction: 105.4,
+    },
   ],
+  solarAssessment: {
+    assessedAt: '2026-11-30T08:00:00Z',
+    roofGroundAreaSqFt: 21125,
+    estimatedStories: 4,
+    cbcImpliedFootprintSqFt: 21125,
+    usableSolarAreaSqFt: 11830,
+    maxPanelCount: 550,
+    systemCapacityKWdc: 228.3,
+    annualEnergyAcKWh: 369846,
+    annualCarbonOffsetMTCO2e: 105.4,
+    siteContextSummary:
+      'Flat commercial office roof along Wilshire Corridor; 20% LAFD fire-access setback and penthouse chiller clearance applied (0.78 DC-to-AC derate, LADWP NEM).',
+    mapsCitationsCount: 2,
+    sourceLabel: 'Google Maps Grounding + LA NREL PV',
+    telemetry: {
+      taskName: 'Rooftop Solar Screening',
+      routingMode: 'ONLY_IN_CLOUD',
+      engine: 'cloud_gemini',
+      modelName: 'gemini-4-neon',
+      latencyMs: 920,
+      costLabel: '~$0.002',
+      fallbackReason: 'Grounded via Google Maps (2 citations) + 20% LAFD setback',
+      upgradedFromLocal: false,
+    },
+  },
 };
 
 export const IMMUTABLE_DEMO_RECEIPTS: PrivacyReceipt[] = [

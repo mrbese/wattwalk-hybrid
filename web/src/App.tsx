@@ -2,7 +2,14 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { IMMUTABLE_DEMO_BUILDING, IMMUTABLE_DEMO_RECEIPTS } from './data/demoBuilding';
 import { initFirebaseContext, type FirebaseContext } from './services/firebase';
-import { generateExecutiveBrief, type ExecutiveBriefResult } from './services/hybridAI';
+import {
+  generateExecutiveBrief,
+  inspectSampleNameplateHybrid,
+  renderSyntheticChillerPlateBase64,
+  type ExecutiveBriefResult,
+  type NameplateInspectionResult,
+  type WebHybridMode,
+} from './services/hybridAI';
 import { buildMeterTSVs, buildPropertyCSV, downloadCSV } from './services/espmExport';
 import type { EBEWEBuilding, PhysicalMeterScan, PrivacyReceipt } from './types/ebewe';
 
@@ -360,6 +367,11 @@ export default function App() {
   const [selectedId, setSelectedId] = useState<string>(IMMUTABLE_DEMO_BUILDING.id);
   const [brief, setBrief] = useState<ExecutiveBriefResult | null>(null);
   const [briefLoading, setBriefLoading] = useState(false);
+  const [briefMode, setBriefMode] = useState<WebHybridMode>('PREFER_ON_DEVICE');
+  const [nanoProgress, setNanoProgress] = useState<number | null>(null);
+  const [plateCheck, setPlateCheck] = useState<NameplateInspectionResult | null>(null);
+  const [plateLoading, setPlateLoading] = useState(false);
+  const [phaseIITab, setPhaseIITab] = useState<'equipment' | 'water_rcx' | 'ecms' | 'solar'>('equipment');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [copiedBanner, setCopiedBanner] = useState<string | null>(null);
 
@@ -471,9 +483,41 @@ export default function App() {
 
   async function handleGenerateBrief() {
     setBriefLoading(true);
-    const res = await generateExecutiveBrief(fb?.app ?? null, cloudModelName, activeBuilding);
+    setBrief({
+      text: '',
+      inferenceSource: briefMode === 'PREFER_IN_CLOUD' ? 'IN_CLOUD' : 'ON_DEVICE',
+      modelLabel: 'Streaming...',
+      latencyMs: 0,
+    });
+    const res = await generateExecutiveBrief(fb?.app ?? null, cloudModelName, activeBuilding, {
+      mode: briefMode,
+      onStreamChunk: (accumulated) => {
+        setBrief((prev) => ({
+          text: accumulated,
+          inferenceSource: prev?.inferenceSource ?? 'ON_DEVICE',
+          modelLabel: 'Streaming...',
+          latencyMs: prev?.latencyMs ?? 0,
+        }));
+      },
+      onDeviceDownloadProgress: (pct) => {
+        setNanoProgress(pct < 100 ? pct : null);
+      },
+    });
     setBrief(res);
     setBriefLoading(false);
+  }
+
+  async function handleInspectSamplePlate() {
+    setPlateLoading(true);
+    const base64 = renderSyntheticChillerPlateBase64();
+    const res = await inspectSampleNameplateHybrid(
+      fb?.app ?? null,
+      cloudModelName,
+      base64,
+      (pct) => setNanoProgress(pct < 100 ? pct : null)
+    );
+    setPlateCheck(res);
+    setPlateLoading(false);
   }
 
   function handleCopy(key: string, label: string, text: string) {
@@ -970,26 +1014,90 @@ export default function App() {
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-wider">
-                  <span style={{ color: 'var(--patina)' }}>PREFER_ON_DEVICE</span>
+                  <span style={{ color: 'var(--patina)' }}>{briefMode}</span>
                   <span style={{ color: 'var(--ink-3)' }}>/</span>
                   <span style={{ color: 'var(--ink-2)' }}>
-                    Chrome Gemini Nano 4 to {cloudModelName}
+                    Chrome Gemini Nano to {cloudModelName}
                   </span>
                 </div>
                 <h3 className="font-serif-display mt-1 text-xl font-medium">
                   Chrome Hybrid AI Executive Compliance Brief
                 </h3>
               </div>
-              <button
-                type="button"
-                onClick={handleGenerateBrief}
-                disabled={briefLoading}
-                className="montana-copper inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-semibold disabled:opacity-50"
-              >
-                <span>{briefLoading ? 'Synthesizing Brief...' : 'Generate Executive Brief'}</span>
-                <span aria-hidden="true">→</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleInspectSamplePlate}
+                  disabled={plateLoading}
+                  className="inline-flex items-center gap-1.5 rounded-full border px-4 py-2 font-mono text-[11px] font-semibold transition disabled:opacity-50"
+                  style={{
+                    borderColor: 'var(--hairline-strong)',
+                    backgroundColor: 'var(--surface-2)',
+                    color: 'var(--ink)',
+                  }}
+                >
+                  <span>{plateLoading ? 'Checking Plate...' : 'Verify Chiller Plate'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleGenerateBrief}
+                  disabled={briefLoading}
+                  className="montana-copper inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-semibold disabled:opacity-50"
+                >
+                  <span>{briefLoading ? 'Streaming Brief...' : 'Generate Executive Brief'}</span>
+                  <span aria-hidden="true">→</span>
+                </button>
+              </div>
             </div>
+
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {(['PREFER_ON_DEVICE', 'PREFER_IN_CLOUD', 'ONLY_ON_DEVICE'] as WebHybridMode[]).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setBriefMode(m)}
+                  className="rounded-full border px-3 py-1 font-mono text-[11px] font-semibold transition"
+                  style={
+                    briefMode === m
+                      ? {
+                          borderColor: 'var(--patina)',
+                          backgroundColor: 'var(--patina-soft)',
+                          color: 'var(--patina)',
+                        }
+                      : {
+                          borderColor: 'var(--hairline-strong)',
+                          backgroundColor: 'var(--surface-2)',
+                          color: 'var(--ink-2)',
+                        }
+                  }
+                >
+                  {m}
+                </button>
+              ))}
+              {nanoProgress !== null && (
+                <span className="font-mono text-[11px]" style={{ color: 'var(--brass)' }}>
+                  Chrome Nano download: {nanoProgress}%
+                </span>
+              )}
+            </div>
+
+            {plateCheck && (
+              <div className="ww-subpanel mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3 text-xs">
+                <div>
+                  <span className="font-mono font-semibold" style={{ color: 'var(--patina)' }}>
+                    {plateCheck.inferenceSource} · {plateCheck.modelLabel} · {plateCheck.latencyMs}ms
+                  </span>
+                  <div className="mt-1 font-mono text-[11px]" style={{ color: 'var(--ink)' }}>
+                    {plateCheck.tagName} · {plateCheck.manufacturer} {plateCheck.modelNumber} · {plateCheck.capacityLabel} · VFD: {plateCheck.hasVFD ? 'Yes' : 'No'}
+                  </div>
+                </div>
+                {plateCheck.note && (
+                  <span className="text-[11px]" style={{ color: 'var(--ink-2)' }}>
+                    {plateCheck.note}
+                  </span>
+                )}
+              </div>
+            )}
 
             {brief && (
               <div className="ww-subpanel mt-5 space-y-3.5 rounded-2xl p-4">
@@ -1403,6 +1511,132 @@ export default function App() {
                     <div className="font-mono text-[11px]" style={{ color: 'var(--ink-2)' }}>
                       per year (LA EBEWE)
                     </div>
+                  </div>
+                </div>
+
+                {/* Compact 4-Tab Phase II & Solar Inspector */}
+                <div className="ww-perforated mt-4 pt-4">
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      { key: 'equipment' as const, label: `Equipment (${equipment.length})` },
+                      { key: 'water_rcx' as const, label: `Water & RCx (${waterFixtures.length + rcxFindings.length})` },
+                      { key: 'ecms' as const, label: `ASHRAE ECMs (${measures.length})` },
+                      { key: 'solar' as const, label: activeBuilding.solarAssessment ? `Solar (${activeBuilding.solarAssessment.systemCapacityKWdc.toFixed(1)} kW)` : 'Solar Roof' },
+                    ].map((tab) => (
+                      <button
+                        key={tab.key}
+                        type="button"
+                        onClick={() => setPhaseIITab(tab.key)}
+                        className="rounded-full border px-3 py-1 font-mono text-[11px] font-semibold transition"
+                        style={
+                          phaseIITab === tab.key
+                            ? {
+                                borderColor: 'var(--copper-ink)',
+                                backgroundColor: 'var(--copper-soft)',
+                                color: 'var(--copper-ink)',
+                              }
+                            : {
+                                borderColor: 'var(--hairline-strong)',
+                                backgroundColor: 'var(--surface-2)',
+                                color: 'var(--ink-2)',
+                              }
+                        }
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="mt-3 space-y-2 text-xs">
+                    {phaseIITab === 'equipment' &&
+                      (equipment.length === 0 ? (
+                        <p style={{ color: 'var(--ink-2)' }}>No equipment plates synced yet.</p>
+                      ) : (
+                        equipment.map((eq) => (
+                          <div key={eq.id} className="ww-subpanel flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2.5">
+                            <div>
+                              <span className="font-mono font-semibold">{eq.tagName}</span>
+                              <span className="ml-2" style={{ color: 'var(--ink-2)' }}>
+                                {eq.manufacturer} {eq.modelNumber} · {eq.capacityLabel}
+                              </span>
+                            </div>
+                            <span className="font-mono text-[11px]" style={{ color: 'var(--patina)' }}>
+                              {eq.roomOrZone}
+                            </span>
+                          </div>
+                        ))
+                      ))}
+
+                    {phaseIITab === 'water_rcx' && (
+                      <>
+                        {waterFixtures.map((wf) => (
+                          <div key={wf.id} className="ww-subpanel flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5">
+                            <span>
+                              <strong className="font-mono">{wf.quantity}x</strong> {wf.kind.replace(/_/g, ' ')} @ {wf.flowRateValue} {wf.flowRateUnit}
+                            </span>
+                            <span className="font-mono text-[11px]" style={{ color: 'var(--copper-ink)' }}>
+                              {wf.roomOrZone}
+                            </span>
+                          </div>
+                        ))}
+                        {rcxFindings.map((r) => (
+                          <div key={r.id} className="ww-subpanel rounded-xl px-3.5 py-2.5">
+                            <div className="font-semibold" style={{ color: 'var(--brass)' }}>
+                              RCx · {r.title}
+                            </div>
+                            <div className="mt-0.5 text-[11px]" style={{ color: 'var(--ink-2)' }}>
+                              {r.roomOrZone} · {r.observation}
+                            </div>
+                          </div>
+                        ))}
+                      </>
+                    )}
+
+                    {phaseIITab === 'ecms' &&
+                      measures.map((m) => (
+                        <div key={m.id} className="ww-subpanel flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2.5">
+                          <div>
+                            <span className="font-mono font-semibold" style={{ color: 'var(--patina)' }}>
+                              {m.code}
+                            </span>
+                            <span className="ml-2 font-medium">{m.title}</span>
+                          </div>
+                          <span className="font-mono text-[11px] font-semibold" style={{ color: 'var(--copper-ink)' }}>
+                            ${Math.round(m.annualCostSavingsUSD).toLocaleString()}/yr · {m.simplePaybackYears.toFixed(1)} yr
+                          </span>
+                        </div>
+                      ))}
+
+                    {phaseIITab === 'solar' &&
+                      (activeBuilding.solarAssessment ? (
+                        <div className="ww-subpanel space-y-2 rounded-xl p-3.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
+                            <span style={{ color: 'var(--brass)' }}>{activeBuilding.solarAssessment.sourceLabel}</span>
+                            <span style={{ color: 'var(--patina)' }}>
+                              {activeBuilding.solarAssessment.maxPanelCount} Panels · {activeBuilding.solarAssessment.systemCapacityKWdc.toFixed(1)} kWdc
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-3 gap-2 font-mono text-[11px]">
+                            <div>
+                              <span style={{ color: 'var(--ink-3)' }}>ROOF: </span>
+                              <strong>{activeBuilding.solarAssessment.roofGroundAreaSqFt.toLocaleString()} ft²</strong>
+                            </div>
+                            <div>
+                              <span style={{ color: 'var(--ink-3)' }}>YIELD: </span>
+                              <strong>{Math.round(activeBuilding.solarAssessment.annualEnergyAcKWh).toLocaleString()} kWh/yr</strong>
+                            </div>
+                            <div>
+                              <span style={{ color: 'var(--ink-3)' }}>OFFSET: </span>
+                              <strong>-{activeBuilding.solarAssessment.annualCarbonOffsetMTCO2e.toFixed(1)} MT/yr</strong>
+                            </div>
+                          </div>
+                          <p className="text-[11px]" style={{ color: 'var(--ink-2)' }}>
+                            {activeBuilding.solarAssessment.siteContextSummary}
+                          </p>
+                        </div>
+                      ) : (
+                        <p style={{ color: 'var(--ink-2)' }}>Run Screen Rooftop Solar in iOS Step 1 to sync satellite PV sizing.</p>
+                      ))}
                   </div>
                 </div>
               </div>
